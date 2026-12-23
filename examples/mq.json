@@ -1,0 +1,11 @@
+{
+  "service": "billing-consumer",
+  "start": "2026-01-08T09:00:00+08:00",
+  "minutes": 5,
+  "entry": "mq",
+  "signals": {
+    "mq": {"previous_lag": 50, "lag": 90050, "in_per_s": 500, "out_per_s": 200},
+    "host": {"cpu_pct": 40, "memory_pct": 64},
+    "logs": {"pool_timeouts": 0, "upstream_errors": 0, "consumer_errors": 130}
+  }
+}

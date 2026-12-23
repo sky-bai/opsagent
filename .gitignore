@@ -1,0 +1,15 @@
+/opsagent
+/ops-agent
+/bin/
+/private/
+.env
+.env.*
+!.env.example
+*.db
+*.db.*
+*.test
+*.out
+*.log
+*.pem
+*.key
+.DS_Store

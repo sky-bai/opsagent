@@ -1,0 +1,14 @@
+{
+  "service": "orders-api",
+  "start": "2026-01-08T18:00:00+08:00",
+  "minutes": 15,
+  "entry": "api",
+  "signals": {
+    "api": {"previous_p95_ms": 120, "p95_ms": 3200, "requests": 10000, "errors_5xx": 35},
+    "host": {"cpu_pct": 32, "memory_pct": 56},
+    "logs": {"pool_timeouts": 86, "upstream_errors": 0, "consumer_errors": 0},
+    "db": {"in_use": 100, "capacity": 100, "wait_ms": 1450},
+    "sql": {"previous_count": 3, "count": 3, "max_ms": 650},
+    "mysql": {"oldest_trx_ms": 800, "lock_waiters": 0, "max_lock_wait_ms": 0}
+  }
+}

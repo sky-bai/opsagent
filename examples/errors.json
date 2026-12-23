@@ -1,0 +1,12 @@
+{
+  "service": "checkout-api",
+  "start": "2026-01-08T11:30:00+08:00",
+  "minutes": 15,
+  "entry": "api",
+  "signals": {
+    "api": {"previous_p95_ms": 160, "p95_ms": 185, "requests": 2000, "errors_5xx": 310},
+    "host": {"cpu_pct": 38, "memory_pct": 62},
+    "logs": {"pool_timeouts": 0, "upstream_errors": 295, "consumer_errors": 0},
+    "network": {"egress_mbps": 120, "limit_mbps": 1000, "loss_pct": 0, "rtt_ms": 12}
+  }
+}

@@ -1,0 +1,23 @@
+# OpsAgent
+
+[中文使用指南](README.md) · [Design notes in Chinese](DESIGN.md) · [Contributing](CONTRIBUTING.md)
+
+OpsAgent is a Go command-line tool and loopback HTTP service for read-only incident triage. It records which metrics it checked, identifies missing evidence and suggests follow-up checks. Reports contain hypotheses, not confirmed causes. This repository is a private development preview.
+
+## Quick start
+
+Run from the repository root with Go 1.22 or later. The first build may download Go modules. The following commands use fictional examples and require no model or credentials.
+
+```sh
+go run . -case slow
+go run . -case missing -json
+go run . collect -case slow -at 2026-01-08T14:17:00+08:00
+go run . eval -check
+go test ./...
+```
+
+In the slow example, request P95 rises from 120 to 3,200 ms while database waits and slow queries increase. Compare the missing example to see how the report handles unavailable evidence. The collect command starts a temporary loopback HTTP server with synthetic metrics. It does not query a production monitoring system. Tests require loopback networking.
+
+## Data and model use
+
+Use sanitized snapshots with `go run . -file examples/slow.json`. Keep incident data and credentials outside version control. The default CLI uses deterministic rules. Model integrations are optional. Read the [usage guide](README.md) before enabling any model flags. Cloud experiments can send data to a provider and incur charges. The HTTP service is intended for local experiments.

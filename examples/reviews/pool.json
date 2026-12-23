@@ -1,0 +1,17 @@
+{
+  "incident_id": "incident-007",
+  "environment": "lab",
+  "service": "orders-api",
+  "entry": "api",
+  "status": "confirmed",
+  "reviewed_at": "2026-01-07T19:00:00+08:00",
+  "valid_until": "2026-02-07T19:00:00+08:00",
+  "symptoms": {
+    "logs": {"pool_timeouts": 41, "upstream_errors": 0, "consumer_errors": 0},
+    "db": {"in_use": 98, "capacity": 100, "wait_ms": 980}
+  },
+  "confirmed_cause": "旧订单任务在事务中等待外部调用，长时间占用连接。",
+  "verified_by": "虚构复盘中，请求追踪与事务记录显示外部等待覆盖了连接持有时段，移出事务后等待恢复。",
+  "check_tool": "mysql",
+  "check": "核对当前事务持续时间与锁等待，再按请求追踪核实连接持有时段。"
+}

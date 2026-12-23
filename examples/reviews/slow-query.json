@@ -1,0 +1,17 @@
+{
+  "incident_id": "incident-008",
+  "environment": "lab",
+  "service": "orders-api",
+  "entry": "api",
+  "status": "confirmed",
+  "reviewed_at": "2026-01-07T20:00:00+08:00",
+  "valid_until": "2026-02-07T20:00:00+08:00",
+  "symptoms": {
+    "logs": {"pool_timeouts": 33, "upstream_errors": 0, "consumer_errors": 0},
+    "sql": {"previous_count": 3, "count": 92, "max_ms": 3500}
+  },
+  "confirmed_cause": "列表查询缺少合适索引，慢查询长时间占用连接。",
+  "verified_by": "虚构复盘中，慢请求追踪与查询指纹相符，修正索引后查询耗时和连接等待同时下降。",
+  "check_tool": "sql",
+  "check": "核对同一窗口慢查询数量，再按请求追踪核对具体查询。"
+}

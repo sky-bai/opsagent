@@ -1,0 +1,10 @@
+{
+  "service": "media-api",
+  "start": "2026-01-08T20:00:00+08:00",
+  "minutes": 15,
+  "entry": "network",
+  "signals": {
+    "network": {"egress_mbps": 975, "limit_mbps": 1000, "loss_pct": 3, "rtt_ms": 210},
+    "host": {"cpu_pct": 22, "memory_pct": 45}
+  }
+}

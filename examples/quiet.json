@@ -1,0 +1,9 @@
+{
+  "service": "catalog-api",
+  "start": "2026-01-08T16:00:00+08:00",
+  "minutes": 10,
+  "entry": "api",
+  "signals": {
+    "api": {"previous_p95_ms": 130, "p95_ms": 145, "requests": 1000, "errors_5xx": 1}
+  }
+}

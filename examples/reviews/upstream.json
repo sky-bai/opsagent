@@ -1,0 +1,16 @@
+{
+  "incident_id": "incident-009",
+  "environment": "lab",
+  "service": "orders-api",
+  "entry": "api",
+  "status": "confirmed",
+  "reviewed_at": "2026-01-07T21:00:00+08:00",
+  "valid_until": "2026-02-07T21:00:00+08:00",
+  "symptoms": {
+    "logs": {"pool_timeouts": 0, "upstream_errors": 80, "consumer_errors": 0}
+  },
+  "confirmed_cause": "到上游服务的网络链路异常引起连接超时。",
+  "verified_by": "虚构复盘中，上游调用失败与链路丢包时间吻合，切换线路后恢复。",
+  "check_tool": "network",
+  "check": "核对上游调用失败与出口丢包是否同时出现。"
+}

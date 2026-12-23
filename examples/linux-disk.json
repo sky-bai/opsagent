@@ -1,0 +1,15 @@
+{
+  "service": "media-api",
+  "start": "2026-01-08T19:00:00+08:00",
+  "minutes": 1,
+  "entry": "api",
+  "signals": {
+    "api": {"previous_p95_ms": 120, "p95_ms": 3000, "requests": 1000, "errors_5xx": 2},
+    "host": {"cpu_pct": 20, "memory_pct": 58},
+    "linux": {"cpu_cores": 4, "load1_x100": 850, "cpu_some_pct": 2, "memory_some_pct": 1, "io_some_pct": 35, "disk_await_ms": 85},
+    "logs": {"pool_timeouts": 0, "upstream_errors": 0, "consumer_errors": 0},
+    "db": {"in_use": 25, "capacity": 100, "wait_ms": 4},
+    "sql": {"previous_count": 2, "count": 2, "max_ms": 550},
+    "network": {"egress_mbps": 120, "limit_mbps": 1000, "loss_pct": 0, "rtt_ms": 12}
+  }
+}
