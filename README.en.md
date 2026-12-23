@@ -1,6 +1,6 @@
 # OpsAgent
 
-[中文使用指南](README.md) · [Design notes in Chinese](DESIGN.md) · [Contributing](CONTRIBUTING.md)
+[中文使用指南](README.md) · [Architecture in Chinese](ARCHITECTURE.md) · [Design notes in Chinese](DESIGN.md) · [Contributing](CONTRIBUTING.md)
 
 OpsAgent is a Go command-line tool and loopback HTTP service for read-only incident triage. It records which metrics it checked, identifies missing evidence and suggests follow-up checks. Reports contain hypotheses, not confirmed causes. This repository is a private development preview.
 

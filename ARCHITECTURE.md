@@ -1,0 +1,58 @@
+# OpsAgent 架构与扩展边界
+
+[快速开始](README.md) · [设计与行为细节](DESIGN.md) · [贡献指南](CONTRIBUTING.md)
+
+读一次 `collect` 的排查路径，就能看出新增代码应该放在哪里。这个命令将虚构的本机 HTTP 监控数据转成快照，再用离线规则生成只读报告。文件回放从同一种快照开始。模型与历史检索有各自的命令入口。
+
+## 当前实现
+
+```mermaid
+flowchart LR
+    cli["main.go / collect.go"] --> adapter["httpMetrics"]
+    cli --> join["Registry.collectSnapshot"]
+    join --> read["collection.Read"]
+    read -->|"Provider.Fetch"| adapter
+    adapter -->|"Window"| read
+    join --> validate["Registry.load"]
+    file["-file"] --> validate
+    validate --> snapshot["Snapshot"]
+    snapshot --> run["diagnose / run"]
+    run --> report["Report"]
+```
+
+图中的箭头表示执行或数据流。Go 的导入关系只有根包导入 `internal/collection`。采集包定义自己使用的 `Provider` 接口，调用方把实现传给 `Read`。采集包无需导入根包、HTTP 客户端、数据库或模型。
+
+| 变更需求 | 代码入口 | 保持的约束 |
+|---|---|---|
+| 修改命令、超时、临时服务生命周期 | [main.go](main.go)、[collect.go](collect.go) | 在入口创建和关闭资源，传递取消信号 |
+| 调整窗口与返回身份核对 | [internal/collection](internal/collection/window.go) | 同一服务、固定区间，错窗或取消的结果不可进入报告 |
+| 实现新监控协议 | [datasource.go](datasource.go) 中的 `httpMetrics` 可作示例 | 适配器负责协议、单位和错误转换，返回单窗聚合值 |
+| 合并基线和验证快照 | [collectSnapshot](datasource.go)、[snapshot.go](snapshot.go)、[registry.go](registry.go) | 按工具字段决定基线需求，区分零值、缺失与非法数据 |
+| 调整排查步骤和证据 | [agent.go](agent.go)、[tools.go](tools.go)、[report.go](report.go) | 决策只依据已读证据，报告能追溯到工具结果 |
+
+### 增加一种来源
+
+1. 在适配器实现 `Fetch(context.Context, collection.Query) (collection.Window, error)`。检查源系统实际返回的服务和时间范围。不要给错窗数据贴上请求中的时间标签。
+2. 在入口装配实现，向 `collectSnapshot` 传入 `collection.Provider`。使用 `var _ collection.Provider = httpMetrics{}` 这类编译期断言检查方法签名。
+3. 先用[内存实现](internal/collection/window_test.go)测试取消、错窗与空响应，再用[协议和集成测试](datasource_test.go)验证实际解析、零值、前窗和快照。签名匹配无法保证单位正确。
+4. 原生指标如果使用秒，适配器应明确转换到项目字段规定的毫秒单位，保留缺失状态并处理范围错误。私有部署的地址和凭据留在部署环境。
+
+`internal/collection` 只能在其父目录所界定的 Go 导入范围内使用。独立仓库不能直接依赖它。对外 SDK 和第三方注册接口尚未发布。当前仓库根目录仍是可执行程序，继续使用 `go run .`。
+
+## 如何验证边界
+
+```sh
+go list -f '{{.ImportPath}} -> {{join .Imports ", "}}' ./internal/collection
+go test ./internal/collection
+go test -count=1 -run '^TestDataSource' .
+go test ./...
+go run . eval -check
+```
+
+采集包的生产代码只依赖 `context`、`errors`、`time`。该包单测无需网络。根包的集成测试会使用本机回环端口。额外验证可用相同的 `-case` 和固定 `-at` 分别比较 `collect -snapshot`、`collect` 和 `-case … -json` 的输出，避免因当前时间变化得到无关差异。
+
+## 后续演进
+
+- 先把命令装配与业务包隔开，保留已有 CLI 参数、快照和报告格式。每一步都应能独立编译、回放和测试。
+- 对外扩展需要稳定的输入输出、错误约定和示例。等外部调用场景明确后，再提取小型公共包并用独立 Go 模块验证。目录名 `pkg` 本身不提供兼容性保证。
+- 通用仓库只依赖可公开复现的样例。业务专有适配器、真实事件和凭据由部署方维护。通用实现不导入部署方模块。

@@ -1,6 +1,6 @@
 # OpsAgent · Go 只读运维排障助手
 
-[English quick start](README.en.md) · [设计说明](DESIGN.md) · [贡献指南](CONTRIBUTING.md)
+[English quick start](README.en.md) · [架构与扩展](ARCHITECTURE.md) · [设计说明](DESIGN.md) · [贡献指南](CONTRIBUTING.md)
 
 OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积压、网络与主机指标。每份报告保留取证顺序、缺失数据、可疑方向和建议的验证步骤。项目处于私有开发预览阶段，内置样例均为虚构数据。
 

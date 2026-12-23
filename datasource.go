@@ -12,24 +12,12 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/sky-bai/opsagent/internal/collection"
 )
 
-// WindowQuery 使用左闭右开区间。时间由采集方一次固定，各数据源不能自行滚动。
-type WindowQuery struct {
-	Service string    `json:"service"`
-	Start   time.Time `json:"start"`
-	End     time.Time `json:"end"`
-}
-
-type MetricWindow struct {
-	WindowQuery
-	Metrics map[string]map[string]int `json:"metrics"`
-}
-
-// MetricsProvider 返回单个窗口的聚合值，前后窗如何比较交给采集方。
-type MetricsProvider interface {
-	Fetch(context.Context, WindowQuery) (MetricWindow, error)
-}
+// HTTP 适配器实现采集方需要的接口。协议细节保留在这里。
+var _ collection.Provider = httpMetrics{}
 
 type httpMetrics struct {
 	endpoint string
@@ -43,68 +31,52 @@ func newHTTPMetrics(endpoint string) httpMetrics {
 	}}
 }
 
-func (p httpMetrics) Fetch(ctx context.Context, q WindowQuery) (MetricWindow, error) {
+func (p httpMetrics) Fetch(ctx context.Context, q collection.Query) (collection.Window, error) {
 	params := url.Values{"service": {q.Service}, "start": {q.Start.Format(time.RFC3339)}, "end": {q.End.Format(time.RFC3339)}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.endpoint+"?"+params.Encode(), nil)
 	if err != nil {
-		return MetricWindow{}, errors.New("监控请求构造失败")
+		return collection.Window{}, errors.New("监控请求构造失败")
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return MetricWindow{}, ctx.Err()
+			return collection.Window{}, ctx.Err()
 		}
-		return MetricWindow{}, errors.New("监控接口不可用")
+		return collection.Window{}, errors.New("监控接口不可用")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return MetricWindow{}, fmt.Errorf("监控接口返回 HTTP %d", resp.StatusCode)
+		return collection.Window{}, fmt.Errorf("监控接口返回 HTTP %d", resp.StatusCode)
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxSnapshotBytes+1))
 	if err != nil {
 		if ctx.Err() != nil {
-			return MetricWindow{}, ctx.Err()
+			return collection.Window{}, ctx.Err()
 		}
-		return MetricWindow{}, errors.New("监控响应读取失败")
+		return collection.Window{}, errors.New("监控响应读取失败")
 	}
-	var w MetricWindow
+	var w collection.Window
 	if len(b) > maxSnapshotBytes || strictJSON(b, &w) != nil {
-		return MetricWindow{}, errors.New("监控响应无效或超过 64 KiB")
-	}
-	return w, nil
-}
-
-func readWindow(ctx context.Context, p MetricsProvider, q WindowQuery) (MetricWindow, error) {
-	if err := ctx.Err(); err != nil {
-		return MetricWindow{}, err
-	}
-	w, err := p.Fetch(ctx, q)
-	if err != nil {
-		return MetricWindow{}, err
-	}
-	if err := ctx.Err(); err != nil {
-		return MetricWindow{}, err
-	}
-	if w.Service != q.Service || !w.Start.Equal(q.Start) || !w.End.Equal(q.End) || w.Metrics == nil {
-		return MetricWindow{}, errors.New("监控响应的服务、时间窗口或指标集合与请求不符")
+		return collection.Window{}, errors.New("监控响应无效或超过 64 KiB")
 	}
 	return w, nil
 }
 
 // 从当前窗实际出现的指标组推导所需的前窗值，缺失与合法零值分别处理。
-func (reg *Registry) collectSnapshot(ctx context.Context, p MetricsProvider, service, entry string, minutes int, at time.Time) (Snapshot, error) {
-	if !servicePattern.MatchString(service) || minutes < 1 || minutes > 1440 || at.IsZero() || !reg.byName[entry].Entry {
+func (reg *Registry) collectSnapshot(ctx context.Context, p collection.Provider, service, entry string, minutes int, at time.Time) (Snapshot, error) {
+	if !servicePattern.MatchString(service) || !reg.byName[entry].Entry {
 		return Snapshot{}, errors.New("服务、采集时间、窗口长度或入口无效")
 	}
-	span := time.Duration(minutes) * time.Minute
-	end := at.UTC().Truncate(span)
-	q := WindowQuery{service, end.Add(-span), end}
-	current, err := readWindow(ctx, p, q)
+	q, err := collection.Latest(service, minutes, at)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	current, err := collection.Read(ctx, p, q)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("当前窗采集失败: %w", err)
 	}
 	s := Snapshot{Service: service, Entry: entry, Start: q.Start, Minutes: minutes, Signals: make(map[string]map[string]int)}
-	var previous *MetricWindow
+	var previous *collection.Window
 	for _, name := range reg.order {
 		group, ok := current.Metrics[name]
 		if !ok {
@@ -125,7 +97,7 @@ func (reg *Registry) collectSnapshot(ctx context.Context, p MetricsProvider, ser
 				continue
 			}
 			if previous == nil {
-				prev, err := readWindow(ctx, p, WindowQuery{service, q.Start.Add(-span), q.Start})
+				prev, err := collection.Read(ctx, p, q.Previous())
 				if err != nil {
 					return Snapshot{}, fmt.Errorf("前窗采集失败: %w", err)
 				}

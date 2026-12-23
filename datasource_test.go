@@ -15,32 +15,36 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/sky-bai/opsagent/internal/collection"
 )
 
-type windowFunc func(context.Context, WindowQuery) (MetricWindow, error)
+type windowFunc func(context.Context, collection.Query) (collection.Window, error)
 
-func (f windowFunc) Fetch(ctx context.Context, q WindowQuery) (MetricWindow, error) { return f(ctx, q) }
+func (f windowFunc) Fetch(ctx context.Context, q collection.Query) (collection.Window, error) {
+	return f(ctx, q)
+}
 
 func TestDataSourceWindows(t *testing.T) {
 	at := time.Date(2026, 1, 8, 14, 17, 9, 0, time.FixedZone("UTC+8", 8*3600))
 	want := time.Date(2026, 1, 8, 6, 0, 0, 0, time.UTC)
-	var queries []WindowQuery
+	var queries []collection.Query
 	current := map[string]map[string]int{
 		"api": {"p95_ms": 3200, "requests": 10000, "errors_5xx": 35},
 		"sql": {"count": 156, "max_ms": 2750},
 	}
-	provider := windowFunc(func(_ context.Context, q WindowQuery) (MetricWindow, error) {
+	provider := windowFunc(func(_ context.Context, q collection.Query) (collection.Window, error) {
 		queries = append(queries, q)
 		if len(queries) == 1 {
-			return MetricWindow{q, current}, nil
+			return collection.Window{Query: q, Metrics: current}, nil
 		}
-		return MetricWindow{q, map[string]map[string]int{"api": {"p95_ms": 120}, "sql": {"count": 0}}}, nil
+		return collection.Window{Query: q, Metrics: map[string]map[string]int{"api": {"p95_ms": 120}, "sql": {"count": 0}}}, nil
 	})
 	got, err := builtins.collectSnapshot(context.Background(), provider, "orders-api", "api", 15, at)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(queries, []WindowQuery{{"orders-api", want, want.Add(15 * time.Minute)}, {"orders-api", want.Add(-15 * time.Minute), want}}) {
+	if !slices.Equal(queries, []collection.Query{{Service: "orders-api", Start: want, End: want.Add(15 * time.Minute)}, {Service: "orders-api", Start: want.Add(-15 * time.Minute), End: want}}) {
 		t.Fatal(queries)
 	}
 	if n, ok := got.Signals["sql"]["previous_count"]; !ok || n != 0 || got.Signals["api"]["previous_p95_ms"] != 120 || len(current["api"]) != 3 {
@@ -87,9 +91,9 @@ func TestDataSourceReject(t *testing.T) {
 	for _, mode := range []string{"wrong_service", "skew", "stale_previous", "no_baseline", "invalid_current", "injected", "empty", "unknown", "out_of_range"} {
 		t.Run(mode, func(t *testing.T) {
 			calls := 0
-			p := windowFunc(func(_ context.Context, q WindowQuery) (MetricWindow, error) {
+			p := windowFunc(func(_ context.Context, q collection.Query) (collection.Window, error) {
 				calls++
-				w := MetricWindow{q, map[string]map[string]int{"api": {"p95_ms": 120, "requests": 10, "errors_5xx": 0}}}
+				w := collection.Window{Query: q, Metrics: map[string]map[string]int{"api": {"p95_ms": 120, "requests": 10, "errors_5xx": 0}}}
 				switch mode {
 				case "wrong_service":
 					w.Service = "another"
@@ -145,7 +149,7 @@ func TestDataSourceProtocol(t *testing.T) {
 	defer s.Close()
 	for _, path := range []string{"/redirect", "/error", "/large", "/duplicate", "/null"} {
 		p := newHTTPMetrics(s.URL + path)
-		_, err := p.Fetch(context.Background(), WindowQuery{})
+		_, err := p.Fetch(context.Background(), collection.Query{})
 		p.client.CloseIdleConnections()
 		if err == nil || strings.Contains(err.Error(), "private") || redirects.Load() != 0 {
 			t.Fatal(path, err)

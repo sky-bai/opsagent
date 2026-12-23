@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/sky-bai/opsagent/internal/collection"
 )
 
 // 演示数据来自内置虚构快照。把前窗字段拆到独立响应，按指定时间重放。
@@ -32,7 +34,7 @@ func demoMetrics(s Snapshot, at time.Time, fault string) http.Handler {
 			}
 			return
 		}
-		window := MetricWindow{WindowQuery: WindowQuery{s.Service, start, stop}, Metrics: map[string]map[string]int{}}
+		window := collection.Window{Query: collection.Query{Service: s.Service, Start: start, End: stop}, Metrics: map[string]map[string]int{}}
 		if fault == "skew" {
 			window.Start = window.Start.Add(-time.Minute)
 		}
