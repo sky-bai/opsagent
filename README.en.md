@@ -20,6 +20,18 @@ Build with `go build -o opsagent ./cmd/opsagent`. The root command `go run .` re
 
 In the slow example, request P95 rises from 120 to 3,200 ms while database waits and slow queries increase. Compare the missing example to see how the report handles unavailable evidence. The collect command starts a temporary loopback HTTP server with synthetic metrics. It does not query a production monitoring system. Tests require loopback networking.
 
+## Go SDK preview
+
+Import [pkg/sdk](pkg/sdk/sdk.go) for in-process, offline diagnosis. Call `sdk.New().Diagnose(ctx, snapshot)` for a Go value or `DiagnoseJSON(ctx, raw)` to validate the original bytes. Both accept up to 64 KiB of encoded input. Check invalid input with `errors.Is(err, sdk.ErrInvalidSnapshot)`. Omit unavailable metric groups and check `report.Missing` for missing evidence. Each finding includes a hypothesis, its sources and a verification step.
+
+The [standalone example](examples/sdk-client/main.go) uses a local module replacement. No version has been published. Run its tests separately from the root module.
+
+```sh
+cd examples/sdk-client
+GOWORK=off go test -mod=readonly ./...
+GOWORK=off go run -mod=readonly .
+```
+
 ## Data and model use
 
 Use sanitized snapshots with `go run . -file examples/slow.json`. Keep incident data and credentials outside version control. The default CLI uses deterministic rules. Model integrations are optional. Read the [usage guide](README.md) before enabling any model flags. Cloud experiments can send data to a provider and incur charges. The HTTP service is intended for local experiments.

@@ -23,6 +23,8 @@ OpsAgent 帮助值班工程师用只读指标排查故障。每项新功能都�
 
 新脚本优先构建 `./cmd/opsagent`。兼容入口 `go run .` 共享相同的 `command.Main`。保持参数与信号处理只有一份实现。业务命令返回错误，由进程边界转换成退出码。在模块根目录运行 `go test ./...`，只测命令边界用 `go test ./internal/command`，只测应用用 `go test ./internal/app`。仅执行 `go test .` 不会覆盖内部包。
 
+修改 [Go SDK](pkg/sdk/sdk.go) 或诊断行为时，维护结构化报告和错误约定。运行 `go test ./pkg/sdk ./internal/app` 后，再从根目录运行 `(cd examples/sdk-client && GOWORK=off go test -mod=readonly ./...)`。示例有自己的 `go.mod`，主模块的 `go test ./...` 不会进入该目录。
+
 ## 提交改动
 
 每个 **Pull Request（合并请求）** 聚焦一个可验证的变化。说明关联问题、改动前后的结果、对已有用户的影响及验证情况。若改变命令参数、快照字段或报告格式，写出旧用法是否仍然有效，必要时附迁移示例。

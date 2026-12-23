@@ -4,11 +4,11 @@
 
 OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积压、网络与主机指标。每份报告保留取证顺序、缺失数据、可疑方向和建议的验证步骤。项目处于私有开发预览阶段，内置样例均为虚构数据。
 
-[快速开始](#第一次运行) · [监控采集演示](#模拟监控采集) · [本机 HTTP 服务](#本机-http-服务) · [根因分析](#根因分析实验) · [离线评估](#复核结果评估)
+[快速开始](#第一次运行) · [Go SDK](#go-sdk) · [监控采集演示](#模拟监控采集) · [本机 HTTP 服务](#本机-http-服务) · [根因分析](#根因分析实验) · [离线评估](#复核结果评估)
 
 ## 第一次运行
 
-正式入口为 [cmd/opsagent](cmd/opsagent/main.go)。在仓库根目录执行 `go run ./cmd/opsagent -case slow`，或使用 `go build -o opsagent ./cmd/opsagent` 构建。下文的 `go run .` 保留兼容，两者共用相同的命令和参数。完整测试用 `go test ./...`，按名称筛选业务测试时指定 `./internal/app`。
+正式入口为 [cmd/opsagent](cmd/opsagent/main.go)。在仓库根目录执行 `go run ./cmd/opsagent -case slow`，或使用 `go build -o opsagent ./cmd/opsagent` 构建。下文的 `go run .` 保留兼容，两者共用相同的命令和参数。主模块测试用 `go test ./...`，按名称筛选业务测试时指定 `./internal/app`。
 
 Go 1.22 或更高版本。首次构建需要获取 [go.mod](go.mod) 中的 bbolt 等依赖，运行时无需单独安装数据库。以下命令从仓库根目录开始。默认使用虚构数据和离线规则，不需要密钥。
 
@@ -33,6 +33,38 @@ go run . -case mq
 | [带宽异常](examples/network.json) | `go run . -case network` | network → host |
 | [证据缺失](examples/missing.json) | `go run . -case missing` | api → host → logs 缺失 → db 缺失 → sql 缺失 |
 | [入口平稳](examples/quiet.json) | `go run . -case quiet` | api，停止 |
+
+## Go SDK
+
+在 Go 服务中直接导入 [pkg/sdk](pkg/sdk/sdk.go)，传入同一服务、同一时间窗的指标。客户端使用进程内的离线规则，无需启动服务或配置模型。当前为预览接口，暂未发布版本。用[独立示例模块](examples/sdk-client/main.go)从本地源码试用。
+
+```sh
+cd examples/sdk-client
+GOWORK=off go test -mod=readonly ./...
+GOWORK=off go run -mod=readonly .
+```
+
+示例的 [go.mod](examples/sdk-client/go.mod) 用 `replace` 指向仓库根目录，`v0.0.0` 只是占位符。示例中 `orders()` 构造一份 `sdk.Snapshot`。在已有返回 `error` 的函数内可以这样处理。
+
+```go
+client := sdk.New()
+report, err := client.Diagnose(ctx, orders())
+if err != nil {
+    return err
+}
+if len(report.Missing) > 0 {
+    fmt.Println("待补数据", report.Missing)
+}
+for _, finding := range report.Findings {
+    fmt.Println(finding.Sources, finding.Hypothesis, finding.Verify)
+}
+return nil
+```
+
+- 已有原始 JSON 时直接调用 `client.DiagnoseJSON(ctx, raw)`，保留重复键和 `null` 检查。原始 JSON 或 Go 快照编码后最多 64 KiB。输入字段与[虚构快照](examples/slow.json)一致。
+- 输入无效可用 `errors.Is(err, sdk.ErrInvalidSnapshot)` 判断。请求取消和超时保留上下文错误。出现错误时报告为零值。
+- 缺整组时省略该键。被查到的缺组列入 `Missing`。已提供的组要填全所需字段，零计数按实际值填写。`Evidence` 记录取证顺序，`Findings` 提供待验证的假设。`Status` 和 `Window` 仅用于显示。
+- 客户端可并发复用。调用期间保持输入只读，返回的报告归调用方独立使用。SDK 不采集指标、不请求模型、不执行修复。
 
 ## 使用方式
 
