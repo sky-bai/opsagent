@@ -9,12 +9,14 @@ OpsAgent is a Go command-line tool and loopback HTTP service for read-only incid
 Run from the repository root with Go 1.22 or later. The first build may download Go modules. The following commands use fictional examples and require no model or credentials.
 
 ```sh
-go run . -case slow
+go run ./cmd/opsagent -case slow
 go run . -case missing -json
 go run . collect -case slow -at 2026-01-08T14:17:00+08:00
 go run . eval -check
 go test ./...
 ```
+
+Build with `go build -o opsagent ./cmd/opsagent`. The root command `go run .` remains available and shares the same implementation. Run `go test ./...` to include the internal packages.
 
 In the slow example, request P95 rises from 120 to 3,200 ms while database waits and slow queries increase. Compare the missing example to see how the report handles unavailable evidence. The collect command starts a temporary loopback HTTP server with synthetic metrics. It does not query a production monitoring system. Tests require loopback networking.
 

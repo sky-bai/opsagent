@@ -6,7 +6,7 @@ cd -- "${0:A:h:h}"
 work=$(mktemp -d "${TMPDIR:-/tmp}/opsagent-live.XXXXXXXX")
 trap 'rm -f -- "$work/opsagent"; rmdir -- "$work"' EXIT
 unset DEEPSEEK_API_KEY
-GOMAXPROCS=1 go build -p=1 -o "$work/opsagent" .
+GOMAXPROCS=1 go build -p=1 -o "$work/opsagent" ./cmd/opsagent
 if [[ ! -t 0 ]]; then
   print -u2 "请在自己的交互式终端运行。"
   exit 1

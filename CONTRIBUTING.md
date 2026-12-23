@@ -10,14 +10,18 @@ OpsAgent 帮助值班工程师用只读指标排查故障。每项新功能都�
 
 ## 新增排障工具
 
-先读 [redisTool](tools.go) 和 [diskSpaceTool 测试](registry_test.go)。对于一个只依赖自身数值的工具，可以按下列步骤接入。
+先读 [redisTool](internal/app/tools.go) 和 [diskSpaceTool 测试](internal/app/registry_test.go)。对于一个只依赖自身数值的工具，可以按下列步骤接入。
 
-1. 在同一个 Go 包内实现 [Tool 接口](registry.go)。Spec 声明唯一名称、用途及字段单位、上限。名称不可用 `finish`。如有跨字段约束，提供 Validate。Execute 只使用本组指标并返回信号。
-2. 按需设置 Entry、Optional 与 Priority。说明何时能查、缺组后如何处理、优先级并列时排在哪里。触发条件只依赖已读信号和组是否存在。独立建议可填 Verify，需要联合其他证据时再补 [报告规则](report.go)。
-3. 将实现加入 [builtinTools](tools.go) 后重新编译。`-tools`、`-tool` 帮助、校验、模型候选说明和补查上限共用这个目录。使用 `NewRegistry` 创建独立测试目录，避免改写全局状态。
-4. 给出虚构快照和可复现命令。新增内置场景还需更新 [嵌入清单](snapshot.go)。只在本地测试注入的工具无需加入内置目录。
+1. 在 `internal/app` 包内实现 [Tool 接口](internal/app/registry.go)。Spec 声明唯一名称、用途及字段单位、上限。名称不可用 `finish`。如有跨字段约束，提供 Validate。Execute 只使用本组指标并返回信号。
+2. 按需设置 Entry、Optional 与 Priority。说明何时能查、缺组后如何处理、优先级并列时排在哪里。触发条件只依赖已读信号和组是否存在。独立建议可填 Verify，需要联合其他证据时再补 [报告规则](internal/app/report.go)。
+3. 将实现加入 [builtinTools](internal/app/tools.go) 后重新编译。`-tools`、`-tool` 帮助、校验、模型候选说明和补查上限共用这个目录。使用 `NewRegistry` 创建独立测试目录，避免改写全局状态。
+4. 给出虚构快照和可复现命令。新增内置场景还需更新 [嵌入清单](examples/embed.go)和[资源测试](examples/embed_test.go)。只在本地测试注入的工具无需加入内置目录。
 
 保持默认路径离线、只读。示例仅使用虚构数据，保留本地文件与模型请求的隔离。不要把真实日志、凭据、内部地址或客户数据放入代码、提交历史、问题描述和截图。业务特有配置留在部署侧，文档写明默认值及适用范围。
+
+## 运行入口和测试
+
+新脚本优先构建 `./cmd/opsagent`。兼容入口 `go run .` 共享相同的 `command.Main`。保持参数与信号处理只有一份实现。业务命令返回错误，由进程边界转换成退出码。在模块根目录运行 `go test ./...`，只测命令边界用 `go test ./internal/command`，只测应用用 `go test ./internal/app`。仅执行 `go test .` 不会覆盖内部包。
 
 ## 提交改动
 

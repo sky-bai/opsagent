@@ -8,6 +8,8 @@ OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积�
 
 ## 第一次运行
 
+正式入口为 [cmd/opsagent](cmd/opsagent/main.go)。在仓库根目录执行 `go run ./cmd/opsagent -case slow`，或使用 `go build -o opsagent ./cmd/opsagent` 构建。下文的 `go run .` 保留兼容，两者共用相同的命令和参数。完整测试用 `go test ./...`，按名称筛选业务测试时指定 `./internal/app`。
+
 Go 1.22 或更高版本。首次构建需要获取 [go.mod](go.mod) 中的 bbolt 等依赖，运行时无需单独安装数据库。以下命令从仓库根目录开始。默认使用虚构数据和离线规则，不需要密钥。
 
 ```sh
@@ -74,7 +76,7 @@ curl -i -H 'Content-Type: application/json' \
 | 503 | `diagnosis_timeout` | 排查超时，检查负载与执行时间 |
 | 500 | `diagnosis_failed` | 内部排查失败，保留可复现的脱敏输入 |
 
-未知路径与方法不匹配由标准库路由分别返回 404、405。运行 `go test -v -count=1 -run '^TestHTTP' .` 检查协议、两种入口的一致性、并发隔离、取消与服务关闭。测试只使用虚构数据及本机临时端口。
+未知路径与方法不匹配由标准库路由分别返回 404、405。运行 `go test -v -count=1 -run '^TestHTTP' ./internal/app` 检查协议、两种入口的一致性、并发隔离、取消与服务关闭。测试只使用虚构数据及本机临时端口。
 
 ## 用自己的脱敏快照练习
 
@@ -124,7 +126,7 @@ go run . -case mysql-pool
 go run . -case mysql-lock
 go run . -case mysql-lock -tool mysql -json
 go run . -case slow -tool mysql -json
-go test -v -count=1 -run '^TestMySQL' .
+go test -v -count=1 -run '^TestMySQL' ./internal/app
 ```
 
 两份模拟快照的接口 P95 都为 3200 ms。第一份有连接池占满及等待证据，只给出 `[db]` 方向。第二份产生 `[sql]` 和 `[mysql]` 两条线索。单查 mysql 保留信号、隐藏综合建议。最后一份旧样例未提供 mysql，单查时返回缺失。
@@ -140,7 +142,7 @@ go run . -case linux-disk
 go run . -case linux-net
 go run . -case linux-disk -tool linux -json
 go run . -case slow -tool linux -json
-go test -v -count=1 -run '^TestLinux' .
+go test -v -count=1 -run '^TestLinux' ./internal/app
 ```
 
 两份虚构数据的接口 P95 同为 3000 ms，CPU 使用率同为 20%。第一份报告提示核对慢请求的读写与目标设备队列，第二份提示核对出口带宽、丢包和重传。第三条命令只展示 Linux 证据和标签，第四条返回 `missing`。本工具只读快照，不执行主机命令。
@@ -159,7 +161,7 @@ go test -race ./...
 go vet ./...
 ```
 
-[测试](agent_test.go)包含六条路径、连接池无等待时仍能发现慢 SQL、拒绝未知动作和重复选择、取消任务、检验文件输入与模型隔离。模型协议测试只在回环地址短暂启动模拟服务。
+[测试](internal/app/agent_test.go)包含六条路径、连接池无等待时仍能发现慢 SQL、拒绝未知动作和重复选择、取消任务、检验文件输入与模型隔离。模型协议测试只在回环地址短暂启动模拟服务。
 
 **范围**　当前版本读取本地指标快照。没有生产凭据、实时采集、云告警对接或自动修复。用 `-file` 读取样例会显示「本地快照」，文件本身仍是模拟数据。
 
@@ -168,7 +170,7 @@ go vet ./...
 ```sh
 go run . -tools
 go run . -case slow -tool redis
-go test -v -count=1 -run '^TestRegistry' .
+go test -v -count=1 -run '^TestRegistry' ./internal/app
 ```
 
 第一条列出十个内置工具。第二条会显示 Redis 缺少数据，自动排查该样例会跳过 Redis。第三条演示 linux-disk 在查过 host 后才推荐 linux，以及在测试中临时注册 diskspace。注册发生在启动时，当前版本无需加载外部插件。每轮只给模型提供当轮允许的动作说明，单项查询仍然由用户直接指定工具。
@@ -193,10 +195,10 @@ done
 同步和异步告警共用一个工作池。同步请求等报告最多 3 秒，取消或等待超时后，已接收的排查仍可完成。容量不足或关停中断时返回 503 和 `retry_alert`，响应头 `Retry-After: 1` 提示稍后退避重试。同步等待超时返回 503 和 `diagnosis_timeout`。同步等待期间收到排查失败终态会返回 500 和任务详情，需人工复核。服务无鉴权，切勿接入公网或上传真实敏感数据。
 
 ```sh
-go test -v -count=1 -run '^TestWebhook' .
+go test -v -count=1 -run '^TestWebhook' ./internal/app
 ```
 
-[测试](webhook_test.go)使用模拟时钟验证第 59 秒与第 60 秒的边界，使用 1000 个并发处理函数调用验证重复排查次数，另用本机回环端口验证两次 HTTP 投递。详见[设计取舍](DESIGN.md#告警去重)。
+[测试](internal/app/webhook_test.go)使用模拟时钟验证第 59 秒与第 60 秒的边界，使用 1000 个并发处理函数调用验证重复排查次数，另用本机回环端口验证两次 HTTP 投递。详见[设计取舍](DESIGN.md#告警去重)。
 
 ## 异步告警与任务查询
 
@@ -224,14 +226,14 @@ curl -i "$base$path"
 | `GET /v1/tasks/{id}` | 找到任务返回 200。`state` 为 `queued`、`running` 或 `retry_wait` 时稍后再查，`succeeded` 时读取 `report`，`partial` 时同时核对 `report.unavailable` 和 `needs_review`，`failed` 时读取 `error` |
 | 未知或过期任务 | 404、`task_not_found`。不能由此断言任务从未执行 |
 
-[工作池](pool.go)最多同时执行 8 个告警任务，有 32 个排队位置，任务索引最多保留 1024 条记录。每次排查单独设置 3 秒超时，工具需要配合取消。默认内存模式中，所有终态从完成起可查询 60 秒，部分报告和失败任务立即释放去重键。过期记录按需清理。手动 `/v1/diagnose` 不经过此池。停止服务时尝试排完已入队任务，等待重试的任务交由下次启动恢复。不指定 `-db` 时任务状态只保存在内存中，重启即丢失。任务 ID 不提供鉴权，请仅在本机用虚构快照练习。
+[工作池](internal/app/pool.go)最多同时执行 8 个告警任务，有 32 个排队位置，任务索引最多保留 1024 条记录。每次排查单独设置 3 秒超时，工具需要配合取消。默认内存模式中，所有终态从完成起可查询 60 秒，部分报告和失败任务立即释放去重键。过期记录按需清理。手动 `/v1/diagnose` 不经过此池。停止服务时尝试排完已入队任务，等待重试的任务交由下次启动恢复。不指定 `-db` 时任务状态只保存在内存中，重启即丢失。任务 ID 不提供鉴权，请仅在本机用虚构快照练习。
 
 ```sh
-go test -v -count=1 -run '^TestPool' .
+go test -v -count=1 -run '^TestPool' ./internal/app
 go test -race -count=1 ./...
 ```
 
-[测试](pool_test.go)固定首批任务在执行中，重现满队列、重复投递、调用方分批重试、失败后查询与重新提交、请求取消和停机。容量取值和实验条件见[设计说明](DESIGN.md#工作池)。
+[测试](internal/app/pool_test.go)固定首批任务在执行中，重现满队列、重复投递、调用方分批重试、失败后查询与重新提交、请求取消和停机。容量取值和实验条件见[设计说明](DESIGN.md#工作池)。
 
 ## 持久化与重启恢复
 
@@ -253,7 +255,7 @@ curl -i -H 'Content-Type: application/json' \
 按 Ctrl+C 让服务正常退出，再用同一个数据库路径启动。将回执中的 Location 接在本机地址后查询。想验证来不及正常退出时的行为，可以运行下面的实验，它只终止测试自己创建的子进程，文件保存在临时目录中。
 
 ```sh
-go test -v -count=1 -run '^TestPersistence' .
+go test -v -count=1 -run '^TestPersistence' ./internal/app
 ```
 
 | 持久化模式下的情况 | 服务行为 |
@@ -266,17 +268,17 @@ go test -v -count=1 -run '^TestPersistence' .
 | 完成后 24 小时 | 原 ID 查询返回 404。启动时清理过期记录，持续运行时每隔至少一小时由下一次写入触发清理 |
 | 写库失败 | 拒绝新告警，健康检查返回 503 和 `storage_unavailable`。确认磁盘及路径可用后，用原库重启恢复 |
 
-只有告警任务入库，手动 `/v1/diagnose` 和一次性命令行排查不写任务库。程序创建的目录和文件权限分别为 0700、0600，库内含明文指标与报告，限本机虚构或脱敏数据使用。存储不能防止磁盘丢失。排查可能重新执行，勿将写操作直接加入恢复路径。详见[存储实现](store.go)、[故障实验](store_test.go)和[设计说明](DESIGN.md#任务持久化)。
+只有告警任务入库，手动 `/v1/diagnose` 和一次性命令行排查不写任务库。程序创建的目录和文件权限分别为 0700、0600，库内含明文指标与报告，限本机虚构或脱敏数据使用。存储不能防止磁盘丢失。排查可能重新执行，勿将写操作直接加入恢复路径。详见[存储实现](internal/app/store.go)、[故障实验](internal/app/store_test.go)和[设计说明](DESIGN.md#任务持久化)。
 
 ## 自动重试与人工复核
 
 从 仓库根目录复现实验。测试用本地快照、临时任务库和模拟故障，无需模型密钥。
 
 ```sh
-go test -v -count=1 -run '^TestRetry' .
+go test -v -count=1 -run '^TestRetry' ./internal/app
 ```
 
-[重试策略](retry.go)只用于告警排查。快照里的慢 SQL、业务 5xx 和超时日志不会触发重试。排查自身超时、明确的临时依赖故障或可接受的限流等待可以重试。每个任务 ID 最多执行 3 次，含首次。普通重试依次等待 1 至 1.5 秒、2 至 3 秒，加入随机抖动。限流要求的最短等待若超过 30 秒则停止并标记复核。当前没有真实云端取证接口，依赖故障和限流由测试注入。
+[重试策略](internal/app/retry.go)只用于告警排查。快照里的慢 SQL、业务 5xx 和超时日志不会触发重试。排查自身超时、明确的临时依赖故障或可接受的限流等待可以重试。每个任务 ID 最多执行 3 次，含首次。普通重试依次等待 1 至 1.5 秒、2 至 3 秒，加入随机抖动。限流要求的最短等待若超过 30 秒则停止并标记复核。当前没有真实云端取证接口，依赖故障和限流由测试注入。
 
 | 查询字段 | 如何判断 |
 | --- | --- |
@@ -289,11 +291,11 @@ go test -v -count=1 -run '^TestRetry' .
 
 ## 工具熔断与恢复探测
 
-[熔断器](breaker.go)保护同步和异步告警使用的取证工具。同一进程内所有告警任务按工具名共享状态。命令行和手动诊断保持原有行为。本地快照里的慢 SQL、连接等待超时、消息堆积等是业务证据，读取成功不会引发熔断。
+[熔断器](internal/app/breaker.go)保护同步和异步告警使用的取证工具。同一进程内所有告警任务按工具名共享状态。命令行和手动诊断保持原有行为。本地快照里的慢 SQL、连接等待超时、消息堆积等是业务证据，读取成功不会引发熔断。
 
 ```sh
-go test -v -count=1 -run '^TestBreaker' .
-go test -race -count=5 -run '^TestBreaker' .
+go test -v -count=1 -run '^TestBreaker' ./internal/app
+go test -race -count=5 -run '^TestBreaker' ./internal/app
 ```
 
 | 状态 | 收到新的读取请求时 |
@@ -304,18 +306,18 @@ go test -race -count=5 -run '^TestBreaker' .
 
 `GET /v1/tasks/{id}` 返回 `blocked_tool=sql` 时，表示某次读取在进入 sql 工具前被拒绝。`attempts` 记录已领取的排查次数，该轮仍占一次。非入口工具熔断可以生成部分报告。入口工具熔断仍返回 `state=failed`、`error=circuit_open` 和 `needs_review=true`。先确认依赖状态和复核结果，避免高频重投。启用 `-db` 可保留任务结果，熔断状态只在内存中。
 
-[实验](breaker_test.go)用模拟时钟和工具替身复现依赖故障，无需云密钥。顺序实验的 10000 次是工具读取尝试次数。并发调用可能在达到失败阈值前就已进入工具。详见[设计与限制](DESIGN.md#熔断)。
+[实验](internal/app/breaker_test.go)用模拟时钟和工具替身复现依赖故障，无需云密钥。顺序实验的 10000 次是工具读取尝试次数。并发调用可能在达到失败阈值前就已进入工具。详见[设计与限制](DESIGN.md#熔断)。
 
 ## 部分排查报告
 
 在 仓库根目录查看同一份快照的对照实验。故障由包内测试模拟，服务没有对外开放故障开关。
 
 ```sh
-go test -v -count=1 -run '^TestDegradationSQL$' .
-go test -race -count=5 -run '^TestDegradation|^TestBreakerAlertLifecycle' .
+go test -v -count=1 -run '^TestDegradationSQL$' ./internal/app
+go test -race -count=5 -run '^TestDegradation|^TestBreakerAlertLifecycle' ./internal/app
 ```
 
-[告警排查](degradation.go)允许非入口工具熔断后继续检查其他候选。临时故障有重试机会时先退避，机会耗尽或限流等待超出预算时允许降级。任务上下文已取消或超时、入口工具执行失败、取证结果与请求不符、未知错误均不生成部分报告。命令行与手动诊断保持原行为。
+[告警排查](internal/app/degradation.go)允许非入口工具熔断后继续检查其他候选。临时故障有重试机会时先退避，机会耗尽或限流等待超出预算时允许降级。任务上下文已取消或超时、入口工具执行失败、取证结果与请求不符、未知错误均不生成部分报告。命令行与手动诊断保持原行为。
 
 | 看到的字段 | 如何使用 |
 | --- | --- |
@@ -325,7 +327,7 @@ go test -race -count=5 -run '^TestDegradation|^TestBreakerAlertLifecycle' .
 
 同步 `POST /v1/alerts` 在等待期内拿到完整或部分报告都返回 200，包含 `event_id`、`duplicate`、`task_id`、`state` 和 `report`。异步提交按原方式查询任务。部分报告会结束该任务，工具恢复后需要重新投递以取得新结果。旧 ID 的报告在保留期内仍可查询。客户端应限制重投频率。使用 `-db` 升级前先备份，旧程序无法识别含 `partial` 的任务库。
 
-[测试](degradation_test.go)核对报告引用、重试隔离及任务库重开。详见[降级规则](DESIGN.md#部分报告)。
+[测试](internal/app/degradation_test.go)核对报告引用、重试隔离及任务库重开。详见[降级规则](DESIGN.md#部分报告)。
 
 ## 观察告警工作池
 
@@ -355,11 +357,11 @@ curl -s "$base/v1/events"
 | `/v1/tasks/{id}/trace` | 本进程内指定任务的阶段与工具记录。历史轨迹不可用返回 404，报告另查 `/v1/tasks/{id}` |
 
 ```sh
-go test -v -count=1 -run '^TestObservability' .
-go test -race -count=5 -run '^TestObservability' .
+go test -v -count=1 -run '^TestObservability' ./internal/app
+go test -race -count=5 -run '^TestObservability' ./internal/app
 ```
 
-[故障实验](observability_test.go)不依赖模型、云接口或监控平台。只统计告警路径，手动诊断、读取报告与抓取指标不会增加投递数。所有观测数据都在内存中，重启即清零。`-db` 只保留任务和报告。规则按需计算，没有启动后台通知。长期报表需由独立采集端持续留存数据。
+[故障实验](internal/app/observability_test.go)不依赖模型、云接口或监控平台。只统计告警路径，手动诊断、读取报告与抓取指标不会增加投递数。所有观测数据都在内存中，重启即清零。`-db` 只保留任务和报告。规则按需计算，没有启动后台通知。长期报表需由独立采集端持续留存数据。
 
 ### 值班排查顺序
 
@@ -375,7 +377,7 @@ go test -race -count=5 -run '^TestObservability' .
 在 仓库根目录运行。先用可控的模拟服务验证决策、回退和请求隔离，不需要安装模型。
 
 ```sh
-go test -v -count=1 -run '^TestPlanner(Alert|Fallback|Limits|Busy|Flags)$' .
+go test -v -count=1 -run '^TestPlanner(Alert|Fallback|Limits|Busy|Flags)$' ./internal/app
 ```
 
 **可选实机回放**　只使用虚构样例。在已安装 Ollama 的电脑上，确认使用本地模型并关闭云端推理。若还没有启动本机服务，在单独终端运行 `OLLAMA_NO_CLOUD=1 ollama serve`。首次拉取模型需要联网，已有模型可以跳过第一行。
@@ -384,7 +386,7 @@ go test -v -count=1 -run '^TestPlanner(Alert|Fallback|Limits|Busy|Flags)$' .
 ollama pull qwen2.5:0.5b
 curl -fsS http://127.0.0.1:11434/api/generate \
   -d '{"model":"qwen2.5:0.5b","stream":false,"keep_alive":"15m"}'
-OPSAGENT_LIVE_MODEL=qwen2.5:0.5b go test -v -count=1 -run '^TestPlannerLive$' .
+OPSAGENT_LIVE_MODEL=qwen2.5:0.5b go test -v -count=1 -run '^TestPlannerLive$' ./internal/app
 ```
 
 测试启动临时告警服务，对照规则与实机的工具顺序，结束后关闭告警服务。未设置环境变量时跳过此测试。本机一次回放中，slow 的前两次模型选择为 logs、host，errors 选择 host，mysql-lock 选择 logs、host，mq 选择 logs，quiet 无模型调用。五份快照共 6 次选择、输入 882 个词元、输出 36 个词元。两组各读 19 次工具。不同机器、模型和加载状态会影响结果，超时回退会令这项实机验收失败。
@@ -412,7 +414,7 @@ go run . -case slow -after api,logs
 go run . -case slow -after api,logs,db
 go run . -case errors -after api,logs
 go run . -case quiet -after api
-go test -v -count=1 -run '^TestReplay(CLI|Evidence|Bounds)$' .
+go test -v -count=1 -run '^TestReplay(CLI|Evidence|Bounds)$' ./internal/app
 ```
 
 默认离线，输出 JSON。`observations` 仅含已执行的工具，`after_reads` 为读取次数，`allowed` 是下一步的候选，`next` 是尚未执行的建议。订单样例读完 api、logs 后应看到 86 条等待连接超时、候选 host/db/sql、规则首选 host。直到指定第三步 db 才能看到 98/100 的占用。正常样例返回空候选和 `finish`。工具顺序非法、重复或提前使用时命令报错，例如 `-case errors -after api,network`。
@@ -423,7 +425,7 @@ go test -v -count=1 -run '^TestReplay(CLI|Evidence|Bounds)$' .
 
 ```sh
 go run . -case slow -after api,logs -model qwen2.5:0.5b
-OPSAGENT_LIVE_MODEL=qwen2.5:0.5b go test -v -count=1 -run '^TestReplayLive$' .
+OPSAGENT_LIVE_MODEL=qwen2.5:0.5b go test -v -count=1 -run '^TestReplayLive$' ./internal/app
 ```
 
 每次单步回放有多个候选时最多问一次模型，不自动执行建议。`source=model` 表示采纳了模型选择，`source=rules` 如有 `fallback` 可查看回退原因。实机测试只改日志中的等待超时计数，分别设为 0 和 86。保留两次实际选择，不要求模型一定改变答案。[实验设计](DESIGN.md#单步回放的边界)说明如何解释结果。
@@ -440,7 +442,7 @@ go run . -case quiet -after api -prompt B
 
 显式设置 `-prompt` 并省略 `-model` 时，输出将要发送的消息，不调用模型。第一条是原版，第二条在系统消息中增加一条连接池检查偏好。用户消息保持相同。第三条没有多选，`messages` 为空，直接建议结束。
 
-参数只用于内置场景的 `-after` 回放，不能用于文件、告警或单工具查询。普通命令、告警和省略版本的模型回放仍用 A。显式结合 `-model` 会发起本机推理，这里仅演示预览。参见[提示词构造](prompt.go)。B 的效果尚未实测。
+参数只用于内置场景的 `-after` 回放，不能用于文件、告警或单工具查询。普通命令、告警和省略版本的模型回放仍用 A。显式结合 `-model` 会发起本机推理，这里仅演示预览。参见[提示词构造](internal/app/prompt.go)。B 的效果尚未实测。
 
 ## 离线上下文预览
 
@@ -457,10 +459,10 @@ go run . -case mysql-lock -after api,logs,db -context
 
 订单样例中，读完 api 和 logs，当前候选为 host、db、sql。db 的 `wait_ms` 只说明能查获取连接的 P95 毫秒数。追加 db 后，观测里才有 `wait_ms=1450`，候选只剩 host、sql。对含 MySQL 明细的锁等待样例，同样的前缀还能开放 mysql。缺日志的样例保留 `missing=true`。
 
-此参数要求 `-after`，拒绝与 `-model`、`-file`、`-prompt` 或服务模式同时使用。它输出供人检查的上下文视图，无模型建议。原有模型的消息内容不变，实际消息预览仍使用 [`-prompt A`](#离线预览提示词)。见[实现](context_preview.go)与[边界测试](context_preview_test.go)。
+此参数要求 `-after`，拒绝与 `-model`、`-file`、`-prompt` 或服务模式同时使用。它输出供人检查的上下文视图，无模型建议。原有模型的消息内容不变，实际消息预览仍使用 [`-prompt A`](#离线预览提示词)。见[实现](internal/app/context_preview.go)与[边界测试](internal/app/context_preview_test.go)。
 
 ```sh
-GOMAXPROCS=1 go test -p=1 -parallel=1 -count=1 -run '^TestContext' .
+GOMAXPROCS=1 go test -p=1 -parallel=1 -count=1 -run '^TestContext' ./internal/app
 ```
 
 ## 上下文预算与压缩
@@ -483,10 +485,10 @@ go run . -case mysql-pool -after api,logs,host,db -context -budget-bytes 546
 
 `-budget-bytes` 要求正整数，限内置 `-after ... -context` 预览。原始大小、上限、实际大小分别是 `original_bytes`、`budget_bytes`、`used_bytes`。只计 `context` 值经 Go 紧凑 JSON 序列化后的 UTF-8 字节数，不含外层统计、末尾换行或模型消息模板。省略此参数仍输出原始视图。
 
-`no_signal` 只表示该工具没有触发当时的规则，原数值已从这份预览省略。不要用它断言主机健康。对照[实现](context_budget.go)、[测试](context_budget_test.go)和[设计取舍](DESIGN.md#压缩时保留什么)。此功能未接入正式告警或模型调用。
+`no_signal` 只表示该工具没有触发当时的规则，原数值已从这份预览省略。不要用它断言主机健康。对照[实现](internal/app/context_budget.go)、[测试](internal/app/context_budget_test.go)和[设计取舍](DESIGN.md#压缩时保留什么)。此功能未接入正式告警或模型调用。
 
 ```sh
-GOMAXPROCS=1 go test -p=1 -parallel=1 -count=1 -run '^TestBudget' .
+GOMAXPROCS=1 go test -p=1 -parallel=1 -count=1 -run '^TestBudget' ./internal/app
 ```
 
 ## 跨任务记忆与历史复盘
@@ -507,10 +509,10 @@ go run . memory recall -db private/lesson23.db -env lab -case mysql-pool -after 
 
 将第三条命令中的环境改成 `test` 应当无匹配。改成 `-case slow` 则仍可找到相似症状，但候选中没有 mysql，状态为 `not_allowed`。`missing` 表示指定复核工具已尝试但无数据。
 
-复盘文件上限 64 KiB。仅导入可信、已脱敏的练习记录，数据库是明文。`confirmed` 是提交者的声明，程序不校验人员身份或因果关系。与 `-serve -db` 的任务库使用不同文件。召回按场景的开始时间回放，返回最近三份匹配记录，过期只影响匹配，不自动清除。详见[设计边界](DESIGN.md#跨任务记忆)和[离线测试](memory_test.go)。
+复盘文件上限 64 KiB。仅导入可信、已脱敏的练习记录，数据库是明文。`confirmed` 是提交者的声明，程序不校验人员身份或因果关系。与 `-serve -db` 的任务库使用不同文件。召回按场景的开始时间回放，返回最近三份匹配记录，过期只影响匹配，不自动清除。详见[设计边界](DESIGN.md#跨任务记忆)和[离线测试](internal/app/memory_test.go)。
 
 ```sh
-GOMAXPROCS=1 go test -p=1 -parallel=1 -count=1 -run '^TestMemory' .
+GOMAXPROCS=1 go test -p=1 -parallel=1 -count=1 -run '^TestMemory' ./internal/app
 ```
 
 ## 历史故障向量检索
@@ -531,7 +533,7 @@ go run . memory search -db private/lesson24.db -env lab -case mysql-pool -after 
 - `timeout` 只说连接超时。默认阈值 0.75 时返回空列表，降至 0.7 后 007 和 009 同为 0.7071。`-top` 可设为 1 到 3，同分时先返回编号较小的记录。
 - `upstream` 表示调用上游时连接超时。009 得分 1，但当前日志里上游错误为 0，`evidence_state` 为 `not_observed`。最高分也不能确认根因。
 
-[教学向量](vector_search.go)由人工指定，未实现任意文本编码。`check_state` 仅说明复核工具当前的状态。检索不会执行建议。详见[设计说明](DESIGN.md#历史故障向量检索)和[测试](vector_search_test.go)。
+[教学向量](internal/app/vector_search.go)由人工指定，未实现任意文本编码。`check_state` 仅说明复核工具当前的状态。检索不会执行建议。详见[设计说明](DESIGN.md#历史故障向量检索)和[测试](internal/app/vector_search_test.go)。
 
 ## 检索增强生成离线预览
 
@@ -554,7 +556,7 @@ go run . memory rag -db private/lesson25.db -env lab -case mysql-pool -after api
 go run . memory rag -db private/lesson25.db -env lab -case mysql-pool -after api,logs -query wait -reply '{"incident_id":"incident-007","next":"sql"}'
 ```
 
-回复上限 4096 字节，只接受示例中的两个字符串字段。`-reply` 仅供虚构数据实验，命令行参数可能留在历史记录中。检索使用预置查询名，未接入真实模型，建议不会执行。详见[设计说明](DESIGN.md#检索增强生成)、[源码](rag.go)与[测试](rag_test.go)。
+回复上限 4096 字节，只接受示例中的两个字符串字段。`-reply` 仅供虚构数据实验，命令行参数可能留在历史记录中。检索使用预置查询名，未接入真实模型，建议不会执行。详见[设计说明](DESIGN.md#检索增强生成)、[源码](internal/app/rag.go)与[测试](internal/app/rag_test.go)。
 
 ## 运维手册分块
 
@@ -574,7 +576,7 @@ go run . chunk -mode section -size 120 -find MySQL
 | 结构 100 | 4 | 348 | 第 2 块保留第 1、2、4、5 行 |
 | 结构 120 | 3 | 289 | 第 1 块保留整个连接池章节 |
 
-`-size` 以 Unicode 码点计，包含换行。`-find` 只做区分大小写的字面匹配，`total_chunks` 和 `total_chunk_runes` 始终统计全部块。支持 `-file` 指定本地脱敏 UTF-8 纯文本，最多 64 KiB。默认 `section` 模式只接受示例中的手册格式，章节内的每行核查项应能独立阅读。普通文本可用 `fixed`。分块预览不向量化，不调用模型，也不写入知识库。详见[设计说明](DESIGN.md#运维手册分块)和[测试](chunk_test.go)。
+`-size` 以 Unicode 码点计，包含换行。`-find` 只做区分大小写的字面匹配，`total_chunks` 和 `total_chunk_runes` 始终统计全部块。支持 `-file` 指定本地脱敏 UTF-8 纯文本，最多 64 KiB。默认 `section` 模式只接受示例中的手册格式，章节内的每行核查项应能独立阅读。普通文本可用 `fixed`。分块预览不向量化，不调用模型，也不写入知识库。详见[设计说明](DESIGN.md#运维手册分块)和[测试](internal/app/chunk_test.go)。
 
 ## 手册元数据过滤
 
@@ -598,7 +600,7 @@ go run . knowledge -case prod -find MySQL -top 1
 | guest | 没有读组，返回空数组 |
 | prod 查 MySQL | orders-guide v2 第 2 块，源行 1、2、4、5 |
 
-`-find` 区分大小写，`-top` 取值 1 到 10。所有数据均为[教学样例](knowledge_examples.go)。手册按租户、环境、服务、状态、有效期和读组过滤，然后按字面子串出现次数排序。`-case` 只是本地情景切换，不能当作实际授权接口。此命令独立于 `memory rag`，不会发送模型请求。参见[设计](DESIGN.md#手册元数据过滤)和[测试](knowledge_test.go)。
+`-find` 区分大小写，`-top` 取值 1 到 10。所有数据均为[教学样例](internal/app/knowledge_examples.go)。手册按租户、环境、服务、状态、有效期和读组过滤，然后按字面子串出现次数排序。`-case` 只是本地情景切换，不能当作实际授权接口。此命令独立于 `memory rag`，不会发送模型请求。参见[设计](DESIGN.md#手册元数据过滤)和[测试](internal/app/knowledge_test.go)。
 
 ## 混合检索实验
 
@@ -615,7 +617,7 @@ go run . hybrid -case guest
 
 默认问题下，精确检索返回第 1、2 块，教学向量检索返回第 3、2 块，融合后依次为第 2、1、3 块。即使设 `-top 1`，也会保留两路都排第二的第 2 块。查看 `matched_terms`、`cosine`、`exact_rank`、`semantic_rank` 和 `rrf` 核对分数。无命中的通道省略相应字段。
 
-`-query` 最多 1024 字节，`-top` 取 1 到 10。只有 prod 可以读取普通手册。这里用有限词表模拟语义，不需要模型或密钥，查询会原样回显，请只输入虚构或已脱敏内容。见[设计](DESIGN.md#混合检索)和[测试](hybrid_test.go)。
+`-query` 最多 1024 字节，`-top` 取 1 到 10。只有 prod 可以读取普通手册。这里用有限词表模拟语义，不需要模型或密钥，查询会原样回显，请只输入虚构或已脱敏内容。见[设计](DESIGN.md#混合检索)和[测试](internal/app/hybrid_test.go)。
 
 ## 重排序实验
 
@@ -631,7 +633,7 @@ go run . rerank -case guest
 
 前两条分别返回块号 1、2、3 和 2、3、1。对照 `original_rank`、`final_rank`、`rule_points` 及 `reason`。`-candidates` 限制进入重排序的数量，`-top` 限制最终展示数量，取值均为 1 到 10，默认分别为 3 和 1。默认定义问题只保留一个候选时，第 1 块已丢失，第 2 块即使排首位也没有定义线索。访客得到空列表。
 
-本命令使用 [Go 教学规则](rerank.go)，不调用模型、不生成故障结论。查询会回显，请使用虚构或脱敏输入。见[设计](DESIGN.md#重排序实验)与[测试](rerank_test.go)。
+本命令使用 [Go 教学规则](internal/app/rerank.go)，不调用模型、不生成故障结论。查询会回显，请使用虚构或脱敏输入。见[设计](DESIGN.md#重排序实验)与[测试](internal/app/rerank_test.go)。
 
 ## DeepSeek 单步实验
 
@@ -639,7 +641,7 @@ go run . rerank -case guest
 
 ```sh
 go run . deepseek
-go test -p=1 -count=1 -run '^TestDeepSeek' -v .
+go test -p=1 -count=1 -run '^TestDeepSeek' -v ./internal/app
 ```
 
 预览 `request_preview` 中的消息、候选和输出预算。默认规则选 host。可用 `-case` 和 `-after` 切换内置样例及合法读取顺序。没有候选或只有一个可选项时，`mode=rules_only`，不读取密钥也不调用模型。
@@ -655,7 +657,7 @@ go test -p=1 -count=1 -run '^TestDeepSeek' -v .
 - `request_attempts` 是程序尝试次数，`http_status` 是收到的状态码，`usage` 是通过一致性检查的服务端用量，缺失表示未知。
 - `mode=live` 且 `step.source=model` 表示模型建议已通过校验。`step.next` 只展示动作，不执行工具。
 - `step.source=rules` 时查看 `step.fallback`。`auth` 表示鉴权或权限问题，`balance` 表示余额问题，`rate_limit` 表示限流，`not_found` 表示资源未找到，`bad_request` 表示请求有误，`timeout` 表示超时，`invalid` 表示结果无效，其他依赖故障为 `unavailable`。回退也可能已经产生费用。
-- 仅支持内置场景，不能搭配 `-file`、`-serve`、自定义地址或任意提示词。请勿将真实生产数据替换进内置样例。见[适配器](deepseek.go)、[设计](DESIGN.md#deepseek-单步实验)和[测试](deepseek_test.go)。
+- 仅支持内置场景，不能搭配 `-file`、`-serve`、自定义地址或任意提示词。请勿将真实生产数据替换进内置样例。见[适配器](internal/app/deepseek.go)、[设计](DESIGN.md#deepseek-单步实验)和[测试](internal/app/deepseek_test.go)。
 
 ## Ollama Cloud 单步实验
 
@@ -663,7 +665,7 @@ go test -p=1 -count=1 -run '^TestDeepSeek' -v .
 
 ```sh
 go run . ollama-cloud
-go test -p=1 -count=1 -run '^Test(DeepSeek|OllamaCloud)' -v .
+go test -p=1 -count=1 -run '^Test(DeepSeek|OllamaCloud)' -v ./internal/app
 ```
 
 **可选的真实请求**　确认可以外发内置虚构数据后，在 macOS 终端执行一次。先到 [Ollama 密钥管理](https://ollama.com/settings/keys)撤销泄露过的密钥并创建新密钥。在隐藏提示处仅粘贴新密钥，直接回车取消。不要把密钥粘进聊天、命令行或脚本。运行会消耗云端额度，可能产生费用。
@@ -676,7 +678,7 @@ go test -p=1 -count=1 -run '^Test(DeepSeek|OllamaCloud)' -v .
 
 - 核对 `provider=ollama-cloud`、`request_attempts=1`、`http_status=200` 和 `step.source=model`。`next` 可以是任一合法候选。
 - 若 `step.source=rules`，查看 `step.fallback` 和 [HTTP 状态](https://docs.ollama.com/api/errors)。401 检查密钥来源，403 检查权限，402 检查付费资格和额度，404 核对模型可用性，429 检查限流和用量。200 加 `invalid` 表示未通过动作校验。
-- 等待上限 15 秒，不重试、不切换平台。用量未知时省略 `usage`。更多见[设计](DESIGN.md#ollama-cloud-单步实验)及[离线测试](ollama_cloud_test.go)。
+- 等待上限 15 秒，不重试、不切换平台。用量未知时省略 `usage`。更多见[设计](DESIGN.md#ollama-cloud-单步实验)及[离线测试](internal/app/ollama_cloud_test.go)。
 
 ## 多轮排查实验
 
@@ -686,7 +688,7 @@ go test -p=1 -count=1 -run '^Test(DeepSeek|OllamaCloud)' -v .
 go run . loop
 go run . loop -case mysql-lock
 go run . loop -max-rounds 1
-go test -p=1 -count=1 -run '^TestLoop' -v .
+go test -p=1 -count=1 -run '^TestLoop' -v ./internal/app
 ```
 
 | 样例 | 顺序，见 `report.evidence[].tool` |
@@ -699,7 +701,7 @@ go test -p=1 -count=1 -run '^TestLoop' -v .
 
 **可选云端实验**　[多轮脚本](scripts/ollama-cloud-loop.zsh) 在 macOS 终端运行 `./scripts/ollama-cloud-loop.zsh`，隐藏输入 Ollama 密钥，空输入取消。它执行 `loop -live`，只发送内置虚构样例已读的观测和候选描述，最多向 Ollama Cloud 请求三次，可能收费。请先确认内置数据没有被替换为真实业务数据。不要将密钥写入命令或聊天。
 
-`-max-rounds` 可设 1–3，`-token-limit` 可设 1–1200。后者是根据已返回用量停止后续调用的阈值，最后一次请求可能跨过它。`usage_incomplete=true` 表示有请求缺少可信用量，`known_tokens` 只统计已知部分。详见[设计](DESIGN.md#多轮排查实验)、[实现](loop.go)和[测试](loop_test.go)。
+`-max-rounds` 可设 1–3，`-token-limit` 可设 1–1200。后者是根据已返回用量停止后续调用的阈值，最后一次请求可能跨过它。`usage_incomplete=true` 表示有请求缺少可信用量，`known_tokens` 只统计已知部分。详见[设计](DESIGN.md#多轮排查实验)、[实现](internal/app/loop.go)和[测试](internal/app/loop_test.go)。
 
 ## 函数调用实验
 
@@ -707,7 +709,7 @@ go test -p=1 -count=1 -run '^TestLoop' -v .
 
 ```sh
 go run . loop -functions
-go test -p=1 -count=1 -run '^TestFunction' -v .
+go test -p=1 -count=1 -run '^TestFunction' -v ./internal/app
 ```
 
 查看 `rounds` 中的 `call.name`、`call.arguments.metric` 与 `result`。默认离线演示选择 `db.wait_ms`、`sql.count`、`mysql.lock_waiters`，依次得到 1450、3 和 0。单个零值和指标缺失分开表示。`report.evidence` 仍保留本机读取的完整指标组。
@@ -720,7 +722,7 @@ go test -p=1 -count=1 -run '^TestFunction' -v .
 
 本命令使用 [Ollama 原生工具调用](https://docs.ollama.com/capabilities/tool-calling)，为每轮请求附上工具定义，只接收一项调用。服务、时间范围和快照固定。已自动读取的初始证据会发送给模型，后续采用函数调用的步骤只回传选中指标的值或缺失状态。每个工具组最多读一次。最终报告由 Go 汇总，最后一项结果不额外请求模型总结。原来的 `loop` 和 `ollama-cloud` 命令继续使用原有协议。
 
-[原生调用实现](functions.go) · [测试](functions_test.go) · [设计说明](DESIGN.md#函数调用实验)
+[原生调用实现](internal/app/functions.go) · [测试](internal/app/functions_test.go) · [设计说明](DESIGN.md#函数调用实验)
 
 ## 检索与排查循环
 
@@ -730,7 +732,7 @@ go test -p=1 -count=1 -run '^TestFunction' -v .
 go run . loop -functions
 go run . loop -rag
 go run . loop -rag -case mysql-lock
-go test -p=1 -count=1 -run '^TestLoopRAG' -v .
+go test -p=1 -count=1 -run '^TestLoopRAG' -v ./internal/app
 ```
 
 `-rag` 自动启用函数调用。默认样例中，离线策略查完 `db` 后，从先查 `sql` 改为先查 `mysql`，复核事务持续时间。两条路径都读六组指标。`mysql-lock` 样例不满足旧案例的症状条件，按原流程继续。
@@ -742,7 +744,7 @@ go test -p=1 -count=1 -run '^TestLoopRAG' -v .
 
 **可选云端实验**　仅在确认内置快照和复盘仍为虚构数据且允许外发后，用 macOS 终端运行 `./scripts/ollama-cloud-loop.zsh -rag`，在隐藏提示处输入 Ollama 密钥，空输入取消。会向 Ollama Cloud 发送已读观测、工具声明和本轮匹配的历史摘要，最多三次可能计费的请求。复用多轮实验的用量阈值和回退策略。不要把密钥发到聊天或放进代码。
 
-[复盘样例](examples/reviews) · [检索实现](loop_rag.go) · [测试](loop_rag_test.go) · [设计](DESIGN.md#检索与排查循环)
+[复盘样例](examples/reviews) · [检索实现](internal/app/loop_rag.go) · [测试](internal/app/loop_rag_test.go) · [设计](DESIGN.md#检索与排查循环)
 
 ## 根因分析实验
 
@@ -753,7 +755,7 @@ go run . rca
 go run . rca -case mysql-lock
 go run . rca -case mq
 go run . rca -case missing
-go test -p=1 -count=1 -run '^TestRCA' -v .
+go test -p=1 -count=1 -run '^TestRCA' -v ./internal/app
 ```
 
 - `analysis.facts` 保存实际读取的工具结果，`analysis.candidates` 给出可验证的假设、支持依据、反证、局限和检查步骤。
@@ -764,7 +766,7 @@ go test -p=1 -count=1 -run '^TestRCA' -v .
 
 `source=model` 表示优先级和引用通过校验。`source=rules` 时查看 `fallback` 和 `request_attempts`，区分离线、跳过和调用失败。`usage` 缺失时实际用量未知。取证无需重复之前的云端多轮实验。
 
-[分析实现](rca.go) · [离线测试](rca_test.go) · [设计](DESIGN.md#根因分析实验)
+[分析实现](internal/app/rca.go) · [离线测试](internal/app/rca_test.go) · [设计](DESIGN.md#根因分析实验)
 
 ## 复核实验
 
@@ -776,7 +778,7 @@ go run . reflect -probe burst
 go run . reflect -probe hold
 go run . reflect -probe mixed
 go run . reflect -case missing
-go test -p=1 -count=1 -run '^TestReflection' -v .
+go test -p=1 -count=1 -run '^TestReflection' -v ./internal/app
 ```
 
 | 参数 | 离线结果 | 解释 |
@@ -791,15 +793,15 @@ go test -p=1 -count=1 -run '^TestReflection' -v .
 
 **可选云端实验**　在 macOS 终端执行 `./scripts/ollama-cloud-reflect.zsh`。仅确认允许外发内置虚构样例后，在终端隐藏输入密钥，直接回车取消。脚本运行 `reflect -probe burst -live`。最多向 Ollama Cloud 请求两次，可能计费。第一次请求用于根因排序，第二次请求附带初稿、候选依据和模拟观测，由相同模型复核。脚本不会启动本机推理。若初稿已经选了 burst，补充数据可能支持 keep。
 
-分别核对 `draft.source` 与 `review_source`。顶层 `request_attempts`、`known_tokens` 已含初稿，`usage_incomplete=true` 表示部分用量未知。`review_fallback` 表示未采用模型复核的原因。见[实现](reflection.go)、[测试](reflection_test.go)和[设计](DESIGN.md#复核实验)。
+分别核对 `draft.source` 与 `review_source`。顶层 `request_attempts`、`known_tokens` 已含初稿，`usage_incomplete=true` 表示部分用量未知。`review_fallback` 表示未采用模型复核的原因。见[实现](internal/app/reflection.go)、[测试](internal/app/reflection_test.go)和[设计](DESIGN.md#复核实验)。
 
 ## 复核结果评估
 
-在 仓库根目录执行。八条内置样例共用 [复核实现](reflection.go)，不用密钥，不读取外部快照，不支持 `-live`。
+在 仓库根目录执行。八条内置样例共用 [复核实现](internal/app/reflection.go)，不用密钥，不读取外部快照，不支持 `-live`。
 
 ```sh
 go run . eval -check
-go test -count=1 -v -run '^TestEvaluation' .
+go test -count=1 -v -run '^TestEvaluation' ./internal/app
 ```
 
 | 组别 | 实际回放 | 通过条件 |
@@ -810,7 +812,7 @@ go test -count=1 -v -run '^TestEvaluation' .
 
 `rows` 保留每条输入的初稿、终稿、复核动作与失败原因。`passed` 表示整行通过数，方向命中不保证引用有效。`eval` 默认输出报告，`-check` 在输出后检查失败行、空集、非零请求、非零词元或用量不完整，有任意一项就返回失败。离线回放的请求数和词元数均为零。
 
-这是已知合成案例的行为回归。补充观测只对复核可见，不能用分数增幅推断模型效果或生产准确率。见[评分逻辑](evaluation.go)、[故意制造退步的测试](evaluation_test.go)和[设计说明](DESIGN.md#复核结果评估)。
+这是已知合成案例的行为回归。补充观测只对复核可见，不能用分数增幅推断模型效果或生产准确率。见[评分逻辑](internal/app/evaluation.go)、[故意制造退步的测试](internal/app/evaluation_test.go)和[设计说明](DESIGN.md#复核结果评估)。
 
 ## 初稿和复核的上下文
 
@@ -819,13 +821,13 @@ go test -count=1 -v -run '^TestEvaluation' .
 ```sh
 go run . context
 go run . context -messages
-go test -count=1 -run '^TestAnalysisContext' .
+go test -count=1 -run '^TestAnalysisContext' ./internal/app
 go run . eval -check
 ```
 
 8 条场景中，2 条不排序，6 条有初稿，其中 5 条可复核。11 组消息正文总计从 23,056 字节降到 20,644 字节。`-messages` 附上两版系统和用户消息，便于独立分词。字节数与词元数使用不同单位。`eval -check` 检查原有规则行为，不评价云端模型精简后的回答质量。
 
-`rca` 和 `reflect` 默认仍使用完整消息。显式同时传入 `-live -compact` 时才会向 Ollama Cloud 发送精简请求，可能计费，所需密钥和请求次数上限与原来的 `-live` 相同。精简版仅从模型输入省去候选的 `verify`，保留本地报告和下一步建议。见[实现](analysis_context.go)、[测试](analysis_context_test.go)和[设计](DESIGN.md#初稿和复核的上下文)。
+`rca` 和 `reflect` 默认仍使用完整消息。显式同时传入 `-live -compact` 时才会向 Ollama Cloud 发送精简请求，可能计费，所需密钥和请求次数上限与原来的 `-live` 相同。精简版仅从模型输入省去候选的 `verify`，保留本地报告和下一步建议。见[实现](internal/app/analysis_context.go)、[测试](internal/app/analysis_context_test.go)和[设计](DESIGN.md#初稿和复核的上下文)。
 
 ## 模拟监控采集
 
@@ -835,7 +837,7 @@ go run . eval -check
 go run . collect -case slow -at 2026-01-08T14:17:00+08:00
 go run . collect -case mq
 go run . collect -case missing
-go test -v -count=1 -run '^TestDataSource' .
+go test -v -count=1 -run '^TestDataSource' ./internal/app
 ```
 
 第一条取北京时间 14:00 到 14:15 的完整窗，并读取 13:45 到 14:00 的基线。报告中的 06:00 到 06:15 使用 UTC。`missing` 会列出缺失的 logs、db、sql。以下两条用于故障演练，预期返回非零退出码，均不生成报告。
@@ -852,4 +854,4 @@ sample=$(mktemp)
 go run . collect -case slow -at 2026-01-08T14:17:00+08:00 -snapshot > "$sample" && go run . -file "$sample"
 ```
 
-[适配器](datasource.go) · [模拟接口](collect.go) · [往返与边界测试](datasource_test.go) · [设计](DESIGN.md#指标采集与排查分离)
+[适配器](internal/app/datasource.go) · [模拟接口](internal/app/collect.go) · [往返与边界测试](internal/app/datasource_test.go) · [设计](DESIGN.md#指标采集与排查分离)
