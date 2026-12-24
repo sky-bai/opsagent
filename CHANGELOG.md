@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · 开发预览
+## v0.1.0
+
+First public release · 首个公开版本。CLI 与 SDK 接口仍可能在后续 0.x 版本调整。
+
+- Added Linux and macOS archives for amd64 and arm64, SHA-256 checksums and a non-root Linux amd64 container for offline replay.
 
 - Added CI for pull requests and pushes to main, covering both Go modules, configuration replay and offline evaluation.
 - Added explicit YAML, environment and flag settings to `collect`, a source-aware configuration preview, and an in-memory replay provider.
@@ -10,4 +14,4 @@
 - Added an in-process Go SDK for offline diagnosis and a single-window metric provider interface.
 - Added a standalone Go module demonstrating registration and replacement of simulated metric sources.
 
-The SDK and CLI are in development. The monitoring examples use synthetic data. There is no tagged release yet. See the [roadmap](ROADMAP.md) for planned work.
+The SDK and CLI are in development. The monitoring examples use synthetic data.

@@ -10,6 +10,14 @@ OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积�
 
 ## 第一次运行
 
+从 [v0.1.0](https://github.com/sky-bai/opsagent/releases/tag/v0.1.0) 选择 Linux 或 macOS 的 amd64、arm64 压缩包，按[安装与升级说明](RELEASING.md)校验后运行 `./opsagent -case slow`。Linux amd64 也可用离线回放镜像。
+
+```sh
+docker run --rm --read-only --network=none ghcr.io/sky-bai/opsagent:v0.1.0 -case slow
+```
+
+### 从源码运行
+
 使用 Go 1.22 或更高版本。首次构建会获取 [Go 模块依赖](go.mod)。以下演示不需要监控账号、模型密钥或单独的数据库。
 
 ```sh
@@ -59,7 +67,7 @@ flowchart LR
 
 ## Go SDK
 
-在 Go 服务中直接导入 [pkg/sdk](pkg/sdk/sdk.go)，传入同一服务、同一时间窗的指标。客户端使用进程内的离线规则，无需启动服务或配置模型。当前为预览接口，暂未发布版本。用[独立示例模块](examples/sdk-client/main.go)从本地源码试用。
+在 Go 服务中直接导入 [pkg/sdk](pkg/sdk/sdk.go)，传入同一服务、同一时间窗的指标。客户端使用进程内的离线规则，无需启动服务或配置模型。当前为预览接口。外部 Go 模块可用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.1.0` 固定版本。用[独立示例模块](examples/sdk-client/main.go)从本地源码试用。
 
 ```sh
 cd examples/sdk-client

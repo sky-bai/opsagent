@@ -8,7 +8,7 @@ Use [GitHub private vulnerability reporting](https://github.com/sky-bai/opsagent
 
 ## Scope / 适用范围
 
-OpsAgent is an early development preview. Reports against the current main branch are welcome. There is no stable release or supported maintenance branch yet.
+OpsAgent is an early development preview. Reports against the latest 0.x release and the current main branch are welcome. There is no stable release or supported maintenance branch yet.
 
 - Keep the HTTP demo on loopback. Do not expose it to a public network.
 - Review providers before registering them. They execute in the host process and manage their own access to external systems.

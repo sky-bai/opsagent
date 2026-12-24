@@ -1,0 +1,93 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'sky-bai/opsagent' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require a version tag at a tested main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number='(0|[1-9][0-9]*)'
+          [[ "$GITHUB_REF_NAME" =~ ^v$number\.$number\.$number$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh api "$repo/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA" |
+            jq -e --arg sha "$GITHUB_SHA" '.workflow_runs[0] |
+              .head_sha == $sha and .conclusion == "success"'
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+      IMAGE: ghcr.io/sky-bai/opsagent
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Build and verify release files
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          grep -Fx "## $GITHUB_REF_NAME" CHANGELOG.md
+          bash scripts/build-dist.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/dist"
+      - name: Publish and pull back the tested image by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/registry"
+          trap 'docker logout ghcr.io' EXIT
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="$IMAGE:$GITHUB_REF_NAME"
+          id=$(docker image inspect --format '{{.Id}}' "$tag")
+          docker push "$tag" | tee "$RUNNER_TEMP/push.log"
+          digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/push.log")
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          ref="$IMAGE@$digest"
+          docker pull "$ref"
+          test "$(docker image inspect --format '{{.Id}}' "$ref")" = "$id"
+          echo "$ref" > "$RUNNER_TEMP/ref"
+          echo "$ref" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish GitHub Release with checksums and image reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$GITHUB_REF_NAME"
+          base="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA"
+          {
+            awk -v heading="## $version" '/^## /{show=($0==heading);next} show' CHANGELOG.md
+            echo
+            echo "[Install, verify and upgrade / 安装、验证与升级]($base/RELEASING.md)"
+            echo
+            echo "Linux amd64 container · $(cat "$RUNNER_TEMP/ref")"
+            echo
+            echo "The docker_linux_amd64 archive works offline with docker load. The other four archives contain native executables. Verify downloads against SHA256SUMS."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$version" --verify-tag --title "OpsAgent $version" \
+            --notes-file "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/dist/"*

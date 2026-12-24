@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Install and verify](RELEASING.md) a native archive or the Linux amd64 offline container.
+
 - Replay [fictional incidents](examples) and inspect the ordered evidence, missing data and suggested checks.
 - Integrate the [Go SDK](pkg/sdk) with an application and [switch between two sample metric sources](examples/sdk-client/providers).
 - Explore the loopback HTTP demo and optional model-assisted triage. Validate changes offline with `go run . eval -check`.
@@ -14,7 +16,6 @@ This is a development preview. Plans describe intended work and may change with 
 
 | Area | 验收目标 |
 | --- | --- |
-| Distribution | 验证容器启动和退出、最小权限及首次版本的安装与升级说明。 |
 | Monitoring integration | 先接入一种可复现的只读指标来源，验证窗口、单位、缺失、超时和访问范围。 |
 | Evaluation | 使用可分享的脱敏场景比较排查方向、缺失证据、错误归因与模型调用成本。 |
 

@@ -8,6 +8,14 @@ OpsAgent is a Go command-line tool and loopback HTTP service for read-only incid
 
 ## Quick start
 
+Download a [v0.1.0 archive](https://github.com/sky-bai/opsagent/releases/tag/v0.1.0) for Linux or macOS on amd64 or arm64. [Verify the checksum](RELEASING.md) before running `./opsagent -case slow`. The offline replay image targets Linux amd64.
+
+```sh
+docker run --rm --read-only --network=none ghcr.io/sky-bai/opsagent:v0.1.0 -case slow
+```
+
+### From source
+
 Start with Go 1.22 or later. The first build may download Go modules. The following commands use fictional examples and require no model or credentials.
 
 ```sh
@@ -51,7 +59,7 @@ Explicit flags override environment variables, then YAML, then defaults. The fou
 
 Import [pkg/sdk](pkg/sdk/sdk.go) for in-process, offline diagnosis. Call `sdk.New().Diagnose(ctx, snapshot)` for a Go value or `DiagnoseJSON(ctx, raw)` to validate the original bytes. Both accept up to 64 KiB of encoded input. Check invalid input with `errors.Is(err, sdk.ErrInvalidSnapshot)`. Omit unavailable metric groups and check `report.Missing` for missing evidence. Each finding includes a hypothesis, its sources and a verification step.
 
-The [standalone example](examples/sdk-client/main.go) uses a local module replacement. No version has been published. Run its tests separately from the root module.
+The [standalone example](examples/sdk-client/main.go) uses a local module replacement. External modules can pin the SDK with `go get github.com/sky-bai/opsagent/pkg/sdk@v0.1.0`. Run its tests separately from the root module.
 
 ```sh
 cd examples/sdk-client
