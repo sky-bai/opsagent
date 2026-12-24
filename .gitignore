@@ -13,3 +13,5 @@
 *.pem
 *.key
 .DS_Store
+/configs/*.local.yaml
+/configs/*.local.yml

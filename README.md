@@ -6,7 +6,7 @@ OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积�
 
 [Apache-2.0](LICENSE) · [开发路线](ROADMAP.md) · [变更记录](CHANGELOG.md) · [安全报告](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
-[快速开始](#第一次运行) · [Go SDK](#go-sdk) · [监控采集演示](#模拟监控采集) · [本机 HTTP 服务](#本机-http-服务) · [根因分析](#根因分析实验) · [离线评估](#复核结果评估)
+[快速开始](#第一次运行) · [Go SDK](#go-sdk) · [配置](#采集配置) · [监控采集演示](#模拟监控采集) · [本机 HTTP 服务](#本机-http-服务) · [根因分析](#根因分析实验) · [离线评估](#复核结果评估)
 
 ## 第一次运行
 
@@ -916,9 +916,36 @@ go run . eval -check
 
 `rca` 和 `reflect` 默认仍使用完整消息。显式同时传入 `-live -compact` 时才会向 Ollama Cloud 发送精简请求，可能计费，所需密钥和请求次数上限与原来的 `-live` 相同。精简版仅从模型输入省去候选的 `verify`，保留本地报告和下一步建议。见[实现](internal/app/analysis_context.go)、[测试](internal/app/analysis_context_test.go)和[设计](DESIGN.md#初稿和复核的上下文)。
 
+## 采集配置
+
+`collect` 只使用内置虚构数据。通过 [YAML 示例](configs/collect.example.yaml) 在内存和本机回环 HTTP 之间切换。无隐式配置文件搜索。以下三条命令分别预览设置、叠加覆盖、生成一份可回放的快照。
+
+```sh
+go run . collect -config configs/collect.example.yaml -check-config
+
+OPSAGENT_COLLECT_CASE=mq OPSAGENT_COLLECT_WINDOW_MINUTES=5 OPSAGENT_COLLECT_TIMEOUT=3s \
+  go run . collect -config configs/collect.example.yaml -timeout 1s -check-config
+
+OPSAGENT_COLLECT_CASE=mq OPSAGENT_COLLECT_WINDOW_MINUTES=5 \
+  go run . collect -config configs/collect.example.yaml -at 2026-01-08T14:17:00+08:00 -snapshot
+```
+
+每个字段依次取显式命令行参数、环境变量、YAML、默认值中第一个存在的值。`-check-config` 只打印已校验的四项设置及其来源，不开启监听、不执行采集。来源 `flag`、`env`、`yaml`、`default` 分别对应上述四层，`case` 表示使用最终场景自带的窗口。
+
+| YAML 的 `collection` 下字段 | 环境变量 | 参数 | 有效值与默认值 |
+| --- | --- | --- | --- |
+| `provider` | `OPSAGENT_COLLECT_PROVIDER` | `-provider` | `http`（默认，仅回环）、`memory`（无监听） |
+| `case` | `OPSAGENT_COLLECT_CASE` | `-case` | `go run . -list` 中的名称，默认 `slow` |
+| `window_minutes` | `OPSAGENT_COLLECT_WINDOW_MINUTES` | `-window-minutes` | 1 到 1440 的十进制整数，无前导零。省略则跟随场景 |
+| `timeout` | `OPSAGENT_COLLECT_TIMEOUT` | `-timeout` | 1ms 到 1m 的 Go 时长，默认 1s。当前窗与前窗共享时限 |
+
+配置文件上限 16 KiB，仅允许一个非空的 `collection` 映射，拒绝未知字段、重复键、显式标签、锚点、别名、空值 null 和多个文档。先检查文件结构，再检查合并后实际生效的值。空字符串属于显式输入，生效时会报错。不会展开变量或读取模型密钥。不要将任何凭据放入 YAML。真实来源由 [SDK](#接入自定义数据源) 调用方注册。CLI 配置不能加载第三方代码、修改服务地址或启用模型。
+
+模拟窗口长度只影响回放时间和区间，不会按新时长重新聚合虚构计数。`-at`、`-snapshot`、`-fault` 仅供本次命令使用。检查模式不能同时输出快照或注入故障。
+
 ## 模拟监控采集
 
-在 仓库根目录运行。`collect` 临时启动本机只读 HTTP 模拟服务，使用 11 个内置虚构场景之一，不读取本机真实指标，不调用模型。服务、入口与窗口长度来自所选场景。默认按当前时间重放，可用 `-at` 固定时间。
+在仓库根目录运行。`collect` 默认临时启动本机只读 HTTP 模拟服务，使用 11 个内置虚构场景之一，不读取本机真实指标，不调用模型。服务与入口来自所选场景，窗口长度可单独覆盖。默认按当前时间重放，可用 `-at` 固定时间。
 
 ```sh
 go run . collect -case slow -at 2026-01-08T14:17:00+08:00

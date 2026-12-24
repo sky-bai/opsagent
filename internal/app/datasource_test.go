@@ -158,6 +158,7 @@ func TestDataSourceProtocol(t *testing.T) {
 }
 
 func TestDataSourceCLI(t *testing.T) {
+	clearCollectEnv(t)
 	var out bytes.Buffer
 	args := []string{"collect", "-case", "slow", "-at", "2026-01-08T14:17:00+08:00", "-snapshot"}
 	if err := Run(context.Background(), args, &out); err != nil {

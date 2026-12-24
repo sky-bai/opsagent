@@ -2,7 +2,7 @@
 
 [快速开始](README.md) · [设计与行为细节](DESIGN.md) · [贡献指南](CONTRIBUTING.md)
 
-读一次 `collect` 的排查路径，就能看出新增代码应该放在哪里。这个命令将虚构的本机 HTTP 监控数据转成快照，再用离线规则生成只读报告。文件回放从同一种快照开始。模型与历史检索有各自的命令入口。
+读一次 `collect` 的排查路径，就能看出新增代码应该放在哪里。这个命令将虚构的本机回环 HTTP 或内存监控数据转成快照，再用离线规则生成只读报告。文件回放从同一种快照开始。模型与历史检索有各自的命令入口。
 
 ## 项目结构与导入方向
 
@@ -24,7 +24,8 @@ main.go（兼容入口）─────┘                         ▲         
 
 ```mermaid
 flowchart LR
-    cli["app.Run / collect.go"] --> adapter["httpMetrics"]
+    config["internal/config"] --> cli["app.Run / collect.go"]
+    cli --> adapter["httpMetrics or demoSource"]
     cli --> join["Registry.collectSnapshot"]
     sdk["sdk.Client.Collect"] --> join
     read -->|"Provider.Fetch"| custom["registered source"]
@@ -40,7 +41,7 @@ flowchart LR
     run --> report["Report"]
 ```
 
-图中的箭头表示执行或数据流。采集流程中，`internal/app` 导入 `internal/collection`。CLI 使用内置 HTTP 适配器，SDK 根据指定名称选择调用方注册的一个实现。两条路径都把所选实现交给 `Read`。采集包无需导入根包、HTTP 客户端、数据库或模型。
+图中的箭头表示执行或数据流。采集流程中，`internal/app` 导入 `internal/collection`。CLI 使用[采集配置](internal/config/collection.go)选择内置回环 HTTP 或内存适配器，SDK 根据指定名称选择调用方注册的一个实现。两条路径都把所选实现交给 `Read`。采集包无需导入根包、HTTP 客户端、数据库或模型。
 
 | 变更需求 | 代码入口 | 保持的约束 |
 |---|---|---|
