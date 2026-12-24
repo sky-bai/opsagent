@@ -18,7 +18,7 @@ main.go（兼容入口）─────┘                         ▲         
 - [internal/app](internal/app/cli.go) 的 `Run(ctx, args, out)` 接收去掉程序名的参数，分派子命令和服务模式，向调用者返回错误。CLI、HTTP 手动诊断和 SDK 共用 [diagnose](internal/app/agent.go)。
 - [pkg/sdk](pkg/sdk/sdk.go) 定义调用方使用的快照、报告和错误。Go 快照编码后与原始 JSON 一起复用[离线入口](internal/app/offline.go)的校验路径。每次调用生成独立报告，SDK 将其数据交给调用方。内部类型、调度记录与命令行格式不进入对外签名。
 - [examples](examples/embed.go) 按文件名嵌入虚构快照、复盘和手册。编译结果可以在仓库以外的工作目录运行。用户传入 `-file` 的相对路径仍按进程的工作目录解析。
-- [internal/collection](internal/collection/window.go) 保持独立，定义窗口计算和单窗数据源接口。内部包不导入任何可执行入口。
+- [pkg/provider](pkg/provider/provider.go) 公开单窗查询、响应和数据源接口。[internal/collection](internal/collection/window.go) 依赖这个包，负责固定查询窗口和核对响应。外部实现无需导入内部包。
 
 ## 当前实现
 
@@ -26,6 +26,9 @@ main.go（兼容入口）─────┘                         ▲         
 flowchart LR
     cli["app.Run / collect.go"] --> adapter["httpMetrics"]
     cli --> join["Registry.collectSnapshot"]
+    sdk["sdk.Client.Collect"] --> join
+    read -->|"Provider.Fetch"| custom["registered source"]
+    custom -->|"Window"| read
     join --> read["collection.Read"]
     read -->|"Provider.Fetch"| adapter
     adapter -->|"Window"| read
@@ -37,7 +40,7 @@ flowchart LR
     run --> report["Report"]
 ```
 
-图中的箭头表示执行或数据流。采集流程中，`internal/app` 导入 `internal/collection`。采集包定义自己使用的 `Provider` 接口，调用方把实现传给 `Read`。采集包无需导入根包、HTTP 客户端、数据库或模型。
+图中的箭头表示执行或数据流。采集流程中，`internal/app` 导入 `internal/collection`。CLI 使用内置 HTTP 适配器，SDK 根据指定名称选择调用方注册的一个实现。两条路径都把所选实现交给 `Read`。采集包无需导入根包、HTTP 客户端、数据库或模型。
 
 | 变更需求 | 代码入口 | 保持的约束 |
 |---|---|---|
@@ -49,17 +52,17 @@ flowchart LR
 
 ### 增加一种来源
 
-1. 在适配器实现 `Fetch(context.Context, collection.Query) (collection.Window, error)`。检查源系统实际返回的服务和时间范围。不要给错窗数据贴上请求中的时间标签。
-2. 在入口装配实现，向 `collectSnapshot` 传入 `collection.Provider`。使用 `var _ collection.Provider = httpMetrics{}` 这类编译期断言检查方法签名。
+1. 在适配器实现 `Fetch(context.Context, provider.Query) (provider.Window, error)`。检查源系统实际返回的服务和时间范围。不要给错窗数据贴上请求中的时间标签。
+2. 外部模块通过 [WithProvider](pkg/sdk/collect.go) 装配实现，调用 `Collect` 生成快照。使用 `var _ provider.Provider = httpMetrics{}` 这类编译期断言检查方法签名。
 3. 先用[内存实现](internal/collection/window_test.go)测试取消、错窗与空响应，再用[协议和集成测试](internal/app/datasource_test.go)验证实际解析、零值、前窗和快照。签名匹配无法保证单位正确。
 4. 原生指标如果使用秒，适配器应明确转换到项目字段规定的毫秒单位，保留缺失状态并处理范围错误。私有部署的地址和凭据留在部署环境。
 
-`internal/collection` 只能在其父目录所界定的 Go 导入范围内使用。独立仓库不能直接依赖它。外部模块可以通过 SDK 传入已有快照。自定义采集器注册尚未开放。当前仓库根目录仍是可执行程序，继续使用 `go run .`。
+`internal/collection` 只能在其父目录所界定的 Go 导入范围内使用。独立仓库不能直接依赖它。外部模块可以传入已有快照，也可以先注册单窗数据源。同名注册复制客户端的名称映射，实例由调用方管理。采集失败不返回部分结果，不自动尝试其他来源。一个请求只使用一个实现。当前仓库根目录仍是可执行程序，继续使用 `go run .`。
 
 ## 如何验证边界
 
 ```sh
-go list -f '{{.ImportPath}} -> {{join .Imports ", "}}' ./internal/collection
+go list -f '{{.ImportPath}} -> {{join .Imports ", "}}' ./pkg/provider ./internal/collection
 go test ./internal/command ./internal/collection ./examples
 go test -count=1 -run '^TestDataSource' ./internal/app
 go test ./...
@@ -67,7 +70,7 @@ go run . eval -check
 (cd examples/sdk-client && GOWORK=off go test -mod=readonly ./...)
 ```
 
-采集包的生产代码只依赖 `context`、`errors`、`time`。该包单测无需网络。应用包的集成测试会使用本机回环端口。额外验证可用相同的 `-case` 和固定 `-at` 分别比较 `collect -snapshot`、`collect` 和 `-case … -json` 的输出，避免因当前时间变化得到无关差异。
+`pkg/provider` 只依赖 `context` 和 `time`，内部采集包额外依赖 `errors` 和该接口包。该包单测无需网络。应用包的集成测试会使用本机回环端口。额外验证可用相同的 `-case` 和固定 `-at` 分别比较 `collect -snapshot`、`collect` 和 `-case … -json` 的输出，避免因当前时间变化得到无关差异。
 
 ## 后续演进
 

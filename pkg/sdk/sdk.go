@@ -1,5 +1,5 @@
-// Package sdk runs read-only OpsAgent diagnostics in process, without a server,
-// a model or access to a monitoring backend.
+// Package sdk runs read-only OpsAgent diagnostics in process. Only Collect
+// calls an explicitly registered metric source. Diagnosis stays offline.
 package sdk
 
 import (
@@ -52,8 +52,9 @@ type Finding struct {
 	Verify     string   `json:"verify"`
 }
 
-// Client is stateless and safe for concurrent calls. Its zero value is ready to use.
-type Client struct{}
+// Client has immutable configuration. Its zero value supports offline diagnosis.
+// Concurrent collection requires a concurrency-safe provider.
+type Client struct{ sources *sourceSet }
 
 // New creates an offline client. It opens no connections.
 func New() *Client { return &Client{} }

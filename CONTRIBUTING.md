@@ -8,6 +8,10 @@ OpsAgent 帮助值班工程师用只读指标排查故障。每项新功能都�
 
 用一条 **Issue（问题或功能提议）** 说明谁遇到了什么问题。给出最小的虚构输入、当前行为、期望行为和验收条件。标明哪些结论需要补充证据，哪些操作超出本次范围。第一个例子见 [Redis 排障计划](DESIGN.md#redis-排障)。
 
+## 新增数据源
+
+适配外部指标请实现 [provider.Provider](pkg/provider/provider.go)，参考[独立调用方](examples/sdk-client/providers/main.go)。按来源返回实际服务和窗口，转换单位并传播取消信号。用[采集测试](pkg/sdk/collect_test.go)检查错窗、跨服务、缺少基线和读取失败。替换来源时，既要比较等价输入的快照与报告，也要单独改变新来源的一个指标，确认旧客户端仍能读到原值。数据源提供观测，新增分析规则和工具另行处理。
+
 ## 新增排障工具
 
 先读 [redisTool](internal/app/tools.go) 和 [diskSpaceTool 测试](internal/app/registry_test.go)。对于一个只依赖自身数值的工具，可以按下列步骤接入。

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sky-bai/opsagent/internal/collection"
+	"github.com/sky-bai/opsagent/pkg/provider"
 )
 
 // 演示数据来自内置虚构快照。把前窗字段拆到独立响应，按指定时间重放。
@@ -34,7 +34,7 @@ func demoMetrics(s Snapshot, at time.Time, fault string) http.Handler {
 			}
 			return
 		}
-		window := collection.Window{Query: collection.Query{Service: s.Service, Start: start, End: stop}, Metrics: map[string]map[string]int{}}
+		window := provider.Window{Query: provider.Query{Service: s.Service, Start: start, End: stop}, Metrics: map[string]map[string]int{}}
 		if fault == "skew" {
 			window.Start = window.Start.Add(-time.Minute)
 		}
@@ -91,11 +91,11 @@ func (reg *Registry) collectCLI(ctx context.Context, args []string, out io.Write
 	defer listener.Close()
 	defer server.Close()
 	go server.Serve(listener)
-	provider := newHTTPMetrics("http://" + listener.Addr().String() + "/metrics")
-	defer provider.client.CloseIdleConnections()
+	source := newHTTPMetrics("http://" + listener.Addr().String() + "/metrics")
+	defer source.client.CloseIdleConnections()
 	readCtx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	collected, err := reg.collectSnapshot(readCtx, provider, s.Service, s.Entry, s.Minutes, at)
+	collected, err := reg.collectSnapshot(readCtx, source, s.Service, s.Entry, s.Minutes, at)
 	if err != nil {
 		return err
 	}

@@ -64,7 +64,39 @@ return nil
 - 已有原始 JSON 时直接调用 `client.DiagnoseJSON(ctx, raw)`，保留重复键和 `null` 检查。原始 JSON 或 Go 快照编码后最多 64 KiB。输入字段与[虚构快照](examples/slow.json)一致。
 - 输入无效可用 `errors.Is(err, sdk.ErrInvalidSnapshot)` 判断。请求取消和超时保留上下文错误。出现错误时报告为零值。
 - 缺整组时省略该键。被查到的缺组列入 `Missing`。已提供的组要填全所需字段，零计数按实际值填写。`Evidence` 记录取证顺序，`Findings` 提供待验证的假设。`Status` 和 `Window` 仅用于显示。
-- 客户端可并发复用。调用期间保持输入只读，返回的报告归调用方独立使用。SDK 不采集指标、不请求模型、不执行修复。
+- 客户端可并发复用。调用期间保持输入只读，返回的报告归调用方独立使用。`Diagnose` 和 `DiagnoseJSON` 只读本次输入。仅显式调用 `Collect` 时才访问注册的数据源。
+
+### 接入自定义数据源
+
+在外部 Go 模块中实现 [provider.Provider](pkg/provider/provider.go)。每次 `Fetch(ctx, q)` 只返回一个服务、一个区间的聚合指标。以下片段假定 `source` 已实现该接口，所在函数返回 `(sdk.Report, error)`。
+
+```go
+client, err := sdk.New().WithProvider("primary", source)
+if err != nil {
+    return sdk.Report{}, err
+}
+snapshot, err := client.Collect(ctx, sdk.CollectionRequest{
+    Provider: "primary", Service: "orders-api", Entry: "api",
+    Minutes: 15, At: time.Date(2026, 1, 8, 6, 17, 0, 0, time.UTC),
+})
+if err != nil {
+    return sdk.Report{}, err
+}
+return client.Diagnose(ctx, snapshot)
+```
+
+- `WithProvider` 返回新客户端，使用同名注册可替换该客户端上的来源。原客户端保持原样。名称匹配 `[a-z][a-z0-9_-]{0,62}`。提供方负责实例的并发安全、取消、连接关闭和访问权限。
+- `Collect` 固定最近已结束的 UTC 窗口，`At` 必填，`Minutes` 为 1 至 1440。当前指标需要比较时，同一来源会收到第二次查询，读取相邻前窗。窗口采用左闭右开区间。上例查询 06:00 至 06:15，前窗为 05:45 至 06:00。
+- 返回源系统实际的服务、时间和项目约定单位的指标。缺组时省略整组，读取失败时返回错误，当前窗不得注入 `previous_*`。返回后不要修改共享映射。接入的数据源是受信任的进程内代码，请限制其权限和读取量。
+- 用 `errors.Is` 区分注册错误 `sdk.ErrInvalidProvider`、未注册名称 `sdk.ErrUnknownProvider`、无效请求 `sdk.ErrInvalidRequest`、来源读取失败 `sdk.ErrFetch`、窗口或指标无效 `sdk.ErrInvalidWindow`。SDK 保留调用上下文取消和超时，隐藏来源内部的错误文本。失败时返回零值快照，不会自动切换来源。
+
+从仓库根目录执行以下命令。[独立示例](examples/sdk-client/providers/main.go)用预聚合窗口和以微秒记录的监控行模拟两种数据源。两者均使用虚构数据，不连接真实监控。示例仅接受能精确转换成非负整数毫秒的耗时。
+
+```sh
+cd examples/sdk-client
+GOWORK=off go run -mod=readonly ./providers
+GOWORK=off go test -mod=readonly -v ./providers
+```
 
 ## 使用方式
 

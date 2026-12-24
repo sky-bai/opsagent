@@ -7,12 +7,13 @@ import (
 	"time"
 
 	"github.com/sky-bai/opsagent/internal/collection"
+	"github.com/sky-bai/opsagent/pkg/provider"
 )
 
 // 以使用方视角验证公开给模块内部的最小接口，不需要启动 HTTP。
-type sourceFunc func(context.Context, collection.Query) (collection.Window, error)
+type sourceFunc func(context.Context, provider.Query) (provider.Window, error)
 
-func (f sourceFunc) Fetch(ctx context.Context, q collection.Query) (collection.Window, error) {
+func (f sourceFunc) Fetch(ctx context.Context, q provider.Query) (provider.Window, error) {
 	return f(ctx, q)
 }
 
@@ -23,7 +24,7 @@ func TestWindows(t *testing.T) {
 		if err != nil || !q.End.Equal(boundary) {
 			t.Fatal(q, err)
 		}
-		prev := q.Previous()
+		prev := collection.Previous(q)
 		if prev.Service != q.Service || !prev.End.Equal(q.Start) || !prev.Start.Equal(boundary.Add(-30*time.Minute)) {
 			t.Fatal(q, prev)
 		}
@@ -48,11 +49,11 @@ func TestRead(t *testing.T) {
 				cancel()
 			}
 			failure := errors.New("unavailable")
-			p := sourceFunc(func(_ context.Context, query collection.Query) (collection.Window, error) {
+			p := sourceFunc(func(_ context.Context, query provider.Query) (provider.Window, error) {
 				if query != q || mode == "cancel_before" {
 					t.Fatal("unexpected fetch", query)
 				}
-				w := collection.Window{Query: query, Metrics: map[string]map[string]int{}}
+				w := provider.Window{Query: query, Metrics: map[string]map[string]int{}}
 				switch mode {
 				case "missing":
 					w.Metrics = nil
@@ -88,12 +89,12 @@ func TestRead(t *testing.T) {
 }
 
 func TestInvalidQueryDoesNotFetch(t *testing.T) {
-	p := sourceFunc(func(context.Context, collection.Query) (collection.Window, error) {
+	p := sourceFunc(func(context.Context, provider.Query) (provider.Window, error) {
 		t.Fatal("invalid query reached provider")
-		return collection.Window{}, nil
+		return provider.Window{}, nil
 	})
 	now := time.Now()
-	for _, q := range []collection.Query{
+	for _, q := range []provider.Query{
 		{Start: now, End: now.Add(time.Minute)},
 		{Service: "orders", End: now},
 		{Service: "orders", Start: now, End: now},
