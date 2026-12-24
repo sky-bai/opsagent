@@ -1,0 +1,6 @@
+# Fictional data only. No model or monitoring credentials are needed.
+collection:
+  provider: memory       # memory or http (local loopback only)
+  case: slow             # see go run . -list
+  window_minutes: 15     # omit to use the selected scenario's window
+  timeout: 2s            # total time for current and previous reads

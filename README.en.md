@@ -35,6 +35,18 @@ flowchart LR
     d --> r["Evidence, gaps and next checks"]
 ```
 
+## Collection settings
+
+From the root, preview the [example YAML](configs/collect.example.yaml) without starting a server or fetching metrics.
+
+```sh
+go run . collect -config configs/collect.example.yaml -check-config
+OPSAGENT_COLLECT_CASE=mq OPSAGENT_COLLECT_WINDOW_MINUTES=5 \
+  go run . collect -config configs/collect.example.yaml -timeout 1s -check-config
+```
+
+Explicit flags override environment variables, then YAML, then defaults. The four keys under `collection` are `provider` (`http` on loopback or `memory`), `case`, `window_minutes` (1–1440, defaults to the scenario) and `timeout` (1ms–1m, shared across both windows). Prefix the uppercase key with `OPSAGENT_COLLECT_` for environment overrides. Use hyphens for flags such as `-window-minutes`. The window changes replay timestamps only. Both providers use synthetic data. Only explicitly selected single-document YAML files up to 16 KiB are read. Keep credentials out of configuration. These settings apply only to `collect`.
+
 ## Go SDK preview
 
 Import [pkg/sdk](pkg/sdk/sdk.go) for in-process, offline diagnosis. Call `sdk.New().Diagnose(ctx, snapshot)` for a Go value or `DiagnoseJSON(ctx, raw)` to validate the original bytes. Both accept up to 64 KiB of encoded input. Check invalid input with `errors.Is(err, sdk.ErrInvalidSnapshot)`. Omit unavailable metric groups and check `report.Missing` for missing evidence. Each finding includes a hypothesis, its sources and a verification step.
