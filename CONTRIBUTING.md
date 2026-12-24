@@ -35,12 +35,13 @@ Use the [quick start](README.en.md) with fictional inputs. For bugs, include the
 
 ## 持续集成
 
-[CI 工作流](.github/workflows/ci.yml) 在目标为 main 的拉取请求和 main 推送时运行，也可从 [Actions](https://github.com/sky-bai/opsagent/actions/workflows/ci.yml) 手动触发。两组任务在独立的 Linux 环境运行。
+[CI 工作流](.github/workflows/ci.yml) 在目标为 main 的拉取请求和 main 推送时运行，也可从 [Actions](https://github.com/sky-bai/opsagent/actions/workflows/ci.yml) 手动触发。三组任务在独立的 Linux 环境运行。
 
 | 任务 | 检查范围 |
 | --- | --- |
 | Go 1.22.x / checks | 项目声明的最低 Go 系列。验证依赖、格式、静态检查、构建、两个模块的普通测试、配置和离线评估 |
 | Go stable / race | 使用稳定版工具链验证依赖，分别运行主模块和独立 SDK 示例的竞态测试 |
+| Archives and container | 交叉编译四份原生程序包，验证 Linux amd64 回放、容器最小权限、停止信号和离线导入 |
 
 任务只授予仓库内容读取权限，检出后不保存凭据。工作流不加载真实模型密钥或启用在线模型测试。安装工具链及下载依赖需要网络，部分测试在本机回环地址启动模拟服务。提交同一 PR 的新版本时会取消其过时运行。工作流本身不改变分支保护设置。
 
@@ -93,5 +94,7 @@ go test -race ./...
 - [ ] 已更新相关参数、指标说明和示例输出，注明实际执行的检查、未验证项及限制。
 
 ## 发布准备
+
+参照[安装与发布说明](RELEASING.md)核对交付物。同步维护 [嵌入资源](examples/embed.go) 和 [Docker 构建文件清单](.dockerignore)。
 
 发布前检查提交范围和历史记录，核对许可证、第三方声明与敏感信息。用全新检出验证中英文快速开始和独立 SDK 示例，再更新[变更记录](CHANGELOG.md)，注明兼容性、升级步骤和已知限制。发现安全问题请按[安全说明](SECURITY.md)私下报告。

@@ -1,0 +1,33 @@
+# Only send the inputs needed by cmd/opsagent to the builder.
+**
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!go.mod
+!go.sum
+!cmd/opsagent/*.go
+!internal/app/*.go
+!internal/collection/*.go
+!internal/command/*.go
+!internal/config/*.go
+!pkg/provider/*.go
+!pkg/sdk/*.go
+**/*_test.go
+
+# Keep this list in sync with the explicit go:embed paths in examples/embed.go.
+!examples/embed.go
+!examples/slow.json
+!examples/errors.json
+!examples/mq.json
+!examples/network.json
+!examples/quiet.json
+!examples/missing.json
+!examples/redis.json
+!examples/mysql-pool.json
+!examples/mysql-lock.json
+!examples/linux-disk.json
+!examples/linux-net.json
+!examples/reviews/pool.json
+!examples/reviews/slow-query.json
+!examples/reviews/upstream.json
+!examples/runbook.md
+!examples/lock-guide.md
