@@ -4,6 +4,10 @@ OpsAgent 帮助值班工程师用只读指标排查故障。每项新功能都�
 
 新增代码前先查看[架构与扩展边界](ARCHITECTURE.md)，确认对外行为、适配器和内部规则各自的归属。
 
+## Contributing in English
+
+Use the [quick start](README.en.md) with fictional inputs. For bugs, include the commit, command, expected behavior and observed behavior. For a change, open a focused pull request with tests and compatibility notes. Run `go test ./...` from the root and separately in `examples/sdk-client`. Use [private reporting](SECURITY.md) for security issues.
+
 ## 提出需求
 
 用一条 **Issue（问题或功能提议）** 说明谁遇到了什么问题。给出最小的虚构输入、当前行为、期望行为和验收条件。标明哪些结论需要补充证据，哪些操作超出本次范围。第一个例子见 [Redis 排障计划](DESIGN.md#redis-排障)。
@@ -51,4 +55,4 @@ go test -race ./...
 
 ## 发布准备
 
-首次公开前，单独整理可发布的代码、测试、虚构样例和项目文档。检查待发布内容及其历史，确认发布权和开源许可证，移除对私有资料的依赖。用全新检出验证中英文快速开始，再配置持续集成并撰写版本说明。后续发布记录功能变化、兼容性和已知限制。
+发布前检查提交范围和历史记录，核对许可证、第三方声明与敏感信息。用全新检出验证中英文快速开始和独立 SDK 示例，再更新[变更记录](CHANGELOG.md)，注明兼容性、升级步骤和已知限制。发现安全问题请按[安全说明](SECURITY.md)私下报告。

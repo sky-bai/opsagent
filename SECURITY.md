@@ -1,0 +1,18 @@
+# Security policy · 安全报告
+
+## Report privately / 私下报告
+
+Use [GitHub private vulnerability reporting](https://github.com/sky-bai/opsagent/security/advisories/new) for a suspected security issue. Include the commit, affected entry point, expected and observed behavior, and a minimal reproduction using fictional inputs. Keep sensitive details out of public issues and pull requests.
+
+发现安全问题时请使用 [GitHub 私密漏洞报告](https://github.com/sky-bai/opsagent/security/advisories/new)。请附上提交编号、受影响的入口、预期行为和实际行为，以及使用虚构数据的最小复现步骤。请勿在公开讨论中披露漏洞细节、凭据或真实事故数据。
+
+## Scope / 适用范围
+
+OpsAgent is an early development preview. Reports against the current main branch are welcome. There is no stable release or supported maintenance branch yet.
+
+- Keep the HTTP demo on loopback. Do not expose it to a public network.
+- Review providers before registering them. They execute in the host process and manage their own access to external systems.
+- Use authorized, sanitized data only. Treat snapshots, task databases, traces and reports as potentially sensitive.
+- Run the offline examples first. Opt-in model commands can send data to a model service and incur charges. Never include keys in a command line, issue or test fixture.
+
+当前维护范围为 main 分支。服务仅供本机试验，接入生产系统前需要单独设计认证、授权、审计和数据保留策略。请使用只读、最小权限的凭据。注册外部数据源前核对其代码，启用模型前确认数据去向。密钥如已泄露，请立即在签发平台撤销并轮换。

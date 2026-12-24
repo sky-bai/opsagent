@@ -1,0 +1,36 @@
+name: Bug report / 缺陷报告
+description: Reproduce unexpected behavior with synthetic data / 使用虚构数据复现问题
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, use [private reporting](https://github.com/sky-bai/opsagent/security/advisories/new).
+        请勿提交密钥、内网地址、真实日志或客户数据。
+  - type: input
+    id: environment
+    attributes:
+      label: Commit, Go version and OS / 提交、Go 版本与系统
+      placeholder: main commit ID, go version, OS/arch
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Minimal reproduction / 最小复现步骤
+      description: Start from a built-in case or a fictional snapshot.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Observed behavior / 实际结果
+      description: Redact sensitive values and include only the relevant excerpt.
+    validations:
+      required: true

@@ -1,0 +1,23 @@
+# OpsAgent roadmap · 开发路线
+
+This is a development preview. Plans describe intended work and may change with feedback. Dates and release numbers are not commitments.
+
+## Available now · 当前可用
+
+- Replay [fictional incidents](examples) and inspect the ordered evidence, missing data and suggested checks.
+- Integrate the [Go SDK](pkg/sdk) with an application and [switch between two sample metric sources](examples/sdk-client/providers).
+- Explore the loopback HTTP demo and optional model-assisted triage. Validate changes offline with `go run . eval -check`.
+
+## Next · 下一步
+
+| Area | 验收目标 |
+| --- | --- |
+| Configuration | 校验配置文件、环境变量和命令行参数，明确优先级，错误信息隐藏敏感值。 |
+| Continuous integration | 在干净环境验证 Go 静态检查、主模块和独立示例测试、竞态检查与离线评估。 |
+| Distribution | 验证容器启动和退出、最小权限及首次版本的安装与升级说明。 |
+| Monitoring integration | 先接入一种可复现的只读指标来源，验证窗口、单位、缺失、超时和访问范围。 |
+| Evaluation | 使用可分享的脱敏场景比较排查方向、缺失证据、错误归因与模型调用成本。 |
+
+## Contribute · 参与
+
+Start with a small, reproducible case. A provider that exposes a difference in time alignment or metric units is especially useful. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).

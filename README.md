@@ -2,21 +2,44 @@
 
 [English quick start](README.en.md) · [架构与扩展](ARCHITECTURE.md) · [设计说明](DESIGN.md) · [贡献指南](CONTRIBUTING.md)
 
-OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积压、网络与主机指标。每份报告保留取证顺序、缺失数据、可疑方向和建议的验证步骤。项目处于私有开发预览阶段，内置样例均为虚构数据。
+OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积压、网络与主机指标。每份报告保留取证顺序、缺失数据、可疑方向和建议的验证步骤。当前为早期开发预览，内置样例均为虚构数据。默认使用离线规则，可选启用模型辅助排查。
+
+[Apache-2.0](LICENSE) · [开发路线](ROADMAP.md) · [变更记录](CHANGELOG.md) · [安全报告](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
 [快速开始](#第一次运行) · [Go SDK](#go-sdk) · [监控采集演示](#模拟监控采集) · [本机 HTTP 服务](#本机-http-服务) · [根因分析](#根因分析实验) · [离线评估](#复核结果评估)
 
 ## 第一次运行
 
-正式入口为 [cmd/opsagent](cmd/opsagent/main.go)。在仓库根目录执行 `go run ./cmd/opsagent -case slow`，或使用 `go build -o opsagent ./cmd/opsagent` 构建。下文的 `go run .` 保留兼容，两者共用相同的命令和参数。主模块测试用 `go test ./...`，按名称筛选业务测试时指定 `./internal/app`。
-
-Go 1.22 或更高版本。首次构建需要获取 [go.mod](go.mod) 中的 bbolt 等依赖，运行时无需单独安装数据库。以下命令从仓库根目录开始。默认使用虚构数据和离线规则，不需要密钥。
+使用 Go 1.22 或更高版本。首次构建会获取 [Go 模块依赖](go.mod)。以下演示不需要监控账号、模型密钥或单独的数据库。
 
 ```sh
-go run .
-go run . -case missing
-go run . -case mq
+git clone https://github.com/sky-bai/opsagent.git
+cd opsagent
+go run ./cmd/opsagent -case slow
 ```
+
+订单接口变慢时，程序会列出实际检查的指标、怀疑的方向和下一步验证方法。以下为终端输出节选。
+
+```text
+OpsAgent · orders-api · 模拟数据 slow · 离线规则
+2026-01-08T14:00:00+08:00 ～ 2026-01-08T14:15:00+08:00
+发现排查线索，根因尚未确认
+
+排查方向与验证方法
+[db + sql] 连接池等待与慢 SQL 增多同时出现，优先排查数据库路径
+  → 对照慢请求的连接等待与 SQL 执行耗时，再查锁等待和事务持续时间。
+```
+
+```mermaid
+flowchart LR
+    source["自定义 Provider"] --> collect["校验服务与时间窗"]
+    collect --> snapshot["标准快照"]
+    file["内置样例或脱敏文件"] --> snapshot
+    snapshot --> engine["只读排查引擎"]
+    engine --> report["证据、缺失项与验证建议"]
+```
+
+外部 Go 项目可以直接调用 [SDK](#go-sdk)，也可通过[数据源接口](pkg/provider/provider.go)提供单窗指标。主命令入口为 [cmd/opsagent](cmd/opsagent/main.go)，使用 `go build -o opsagent ./cmd/opsagent` 构建。下文的 `go run .` 保留兼容。HTTP 演示仅供本机试验，接入自有数据前请阅读[安全说明](SECURITY.md)。
 
 在默认场景里，接口 P95（第 95 百分位响应时间）由 120 ms 变为 3200 ms，主机 CPU 为 32%。日志出现 86 条连接等待超时，连接池占用 98/100，慢 SQL 从 3 条增至 156 条。可以优先检查数据库路径。要确认这些慢查询是否影响了具体请求，还需要请求追踪记录和 SQL 耗时明细。
 

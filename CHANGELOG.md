@@ -1,0 +1,11 @@
+# Changelog
+
+## Unreleased · 开发预览
+
+- Added read-only incident replay with eleven fictional snapshots, ordered evidence and follow-up checks.
+- Added a loopback HTTP service, task history, tracing and offline evaluation.
+- Added opt-in experiments for model-assisted tool selection, retrieval and hypothesis review.
+- Added an in-process Go SDK for offline diagnosis and a single-window metric provider interface.
+- Added a standalone Go module demonstrating registration and replacement of simulated metric sources.
+
+The SDK and CLI are in development. The monitoring examples use synthetic data. There is no tagged release yet. See the [roadmap](ROADMAP.md) for planned work.

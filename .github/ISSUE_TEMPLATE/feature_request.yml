@@ -1,0 +1,25 @@
+name: Feature request / 功能提议
+description: Propose a concrete triage use case / 提出具体的排查需求
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: Use fictional inputs only. 请勿提交真实业务数据或凭据。
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is hard to investigate today? / 目前的排查难点
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired behavior / 期望行为
+      description: Include a sample input and the decision or evidence you need.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: How could we test it? / 验收方法
+      description: Mention constraints such as missing data, units or access boundaries.
