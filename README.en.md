@@ -69,6 +69,8 @@ GOWORK=off go run -mod=readonly .
 
 ### Custom metric sources
 
+[Replay access logs](examples/sdk-client/accesslog) from application JSON or gateway text. Compare two complete windows for one route, including request counts, 5xx and P95.
+
 Implement [provider.Provider](pkg/provider/provider.go) to fetch one service and one half-open time interval per call. Register the implementation with `client, err := sdk.New().WithProvider("primary", source)`. Registering the same name on a client returns a new client and leaves the original unchanged. Call `client.Collect(ctx, req)` with an explicit time, source name, service, entry and window length. Pass the validated snapshot to `client.Diagnose`.
 
 The SDK checks the actual service and interval and requests a preceding window only if needed. Adapters own unit conversion, cancellation, concurrency safety and resource cleanup. A failed collection returns a zero snapshot. Only use trusted adapter code. Run `GOWORK=off go run -mod=readonly ./providers` from `examples/sdk-client` to compare [two fictional sources](examples/sdk-client/providers/main.go).

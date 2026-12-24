@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added a standalone access log replay example for two input formats, checked window counts and offline SDK diagnosis.
+
 ## v0.1.0
 
 First public release · 首个公开版本。CLI 与 SDK 接口仍可能在后续 0.x 版本调整。
