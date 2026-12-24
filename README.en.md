@@ -69,6 +69,8 @@ GOWORK=off go run -mod=readonly .
 
 ### Custom metric sources
 
+[Correlate a request](examples/sdk-client/correlation) across a gateway, retries and parallel calls using a sanitized span export.
+
 [Replay access logs](examples/sdk-client/accesslog) from application JSON or gateway text. Compare two complete windows for one route, including request counts, 5xx and P95.
 
 Implement [provider.Provider](pkg/provider/provider.go) to fetch one service and one half-open time interval per call. Register the implementation with `client, err := sdk.New().WithProvider("primary", source)`. Registering the same name on a client returns a new client and leaves the original unchanged. Call `client.Collect(ctx, req)` with an explicit time, source name, service, entry and window length. Pass the validated snapshot to `client.Diagnose`.

@@ -99,6 +99,8 @@ return nil
 
 ### 接入自定义数据源
 
+[请求关联示例](examples/sdk-client/correlation)按链路标识还原网关和应用的调用关系，区分重复导出和重试，用直接子调用的时间并集解释并行耗时。
+
 [访问日志回放示例](examples/sdk-client/accesslog)从标准输入读取虚构应用 JSON 或网关文本，统一时间和耗时单位，核对两个窗口的目标请求数，再生成离线诊断报告。
 
 在外部 Go 模块中实现 [provider.Provider](pkg/provider/provider.go)。每次 `Fetch(ctx, q)` 只返回一个服务、一个区间的聚合指标。以下片段假定 `source` 已实现该接口，所在函数返回 `(sdk.Report, error)`。
