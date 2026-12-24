@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Replay two access log formats](examples/sdk-client/accesslog) and compare route-level latency and error counts.
+
 - [Install and verify](RELEASING.md) a native archive or the Linux amd64 offline container.
 
 - Replay [fictional incidents](examples) and inspect the ordered evidence, missing data and suggested checks.
