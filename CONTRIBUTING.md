@@ -33,6 +33,45 @@ Use the [quick start](README.en.md) with fictional inputs. For bugs, include the
 
 修改 [Go SDK](pkg/sdk/sdk.go) 或诊断行为时，维护结构化报告和错误约定。运行 `go test ./pkg/sdk ./internal/app` 后，再从根目录运行 `(cd examples/sdk-client && GOWORK=off go test -mod=readonly ./...)`。示例有自己的 `go.mod`，主模块的 `go test ./...` 不会进入该目录。
 
+## 持续集成
+
+[CI 工作流](.github/workflows/ci.yml) 在目标为 main 的拉取请求和 main 推送时运行，也可从 [Actions](https://github.com/sky-bai/opsagent/actions/workflows/ci.yml) 手动触发。两组任务在独立的 Linux 环境运行。
+
+| 任务 | 检查范围 |
+| --- | --- |
+| Go 1.22.x / checks | 项目声明的最低 Go 系列。验证依赖、格式、静态检查、构建、两个模块的普通测试、配置和离线评估 |
+| Go stable / race | 使用稳定版工具链验证依赖，分别运行主模块和独立 SDK 示例的竞态测试 |
+
+任务只授予仓库内容读取权限，检出后不保存凭据。工作流不加载真实模型密钥或启用在线模型测试。安装工具链及下载依赖需要网络，部分测试在本机回环地址启动模拟服务。提交同一 PR 的新版本时会取消其过时运行。工作流本身不改变分支保护设置。
+
+在根目录用 Bash、Go 和 jq 复现关键检查。`GOWORK=off` 避免本机工作区影响独立示例。`gofmt -l` 有输出时显式返回失败。运行竞态测试需支持 cgo 的工具链。
+
+```bash
+set -euo pipefail
+export GOWORK=off OPSAGENT_LIVE_MODEL=''
+unset OLLAMA_API_KEY DEEPSEEK_API_KEY
+files=$(gofmt -l .)
+if [ -n "$files" ]; then
+  printf '%s\n' "$files"
+  exit 1
+fi
+for module in . examples/sdk-client; do
+  (
+    cd "$module"
+    go mod download
+    go mod verify
+    go vet -mod=readonly ./...
+    go test -mod=readonly -count=1 ./...
+    go test -race -mod=readonly -count=1 ./...
+  )
+done
+go build -mod=readonly -o ./bin/opsagent ./cmd/opsagent
+bash scripts/check-replay.sh ./bin/opsagent
+./bin/opsagent eval -check
+```
+
+[回放脚本](scripts/check-replay.sh) 验证示例文件中的四项配置、环境变量与参数的覆盖顺序，以及固定时刻的消息积压快照。修改示例时同步验证预期。`eval -check` 使用内置场景，若用例为空、存在失败、发生模型请求、有已知词元消耗或用量不完整，命令会失败。
+
 ## 提交改动
 
 每个 **Pull Request（合并请求）** 聚焦一个可验证的变化。说明关联问题、改动前后的结果、对已有用户的影响及验证情况。若改变命令参数、快照字段或报告格式，写出旧用法是否仍然有效，必要时附迁移示例。

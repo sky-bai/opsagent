@@ -7,13 +7,13 @@ This is a development preview. Plans describe intended work and may change with 
 - Replay [fictional incidents](examples) and inspect the ordered evidence, missing data and suggested checks.
 - Integrate the [Go SDK](pkg/sdk) with an application and [switch between two sample metric sources](examples/sdk-client/providers).
 - Explore the loopback HTTP demo and optional model-assisted triage. Validate changes offline with `go run . eval -check`.
+- Check both Go modules, the configuration template and offline evaluation in [GitHub Actions](.github/workflows/ci.yml).
 - Configure simulated collection through [YAML](configs/collect.example.yaml), environment variables or explicit flags. Inspect the effective settings with `collect -check-config`.
 
 ## Next · 下一步
 
 | Area | 验收目标 |
 | --- | --- |
-| Continuous integration | 在干净环境验证 Go 静态检查、主模块和独立示例测试、竞态检查与离线评估。 |
 | Distribution | 验证容器启动和退出、最小权限及首次版本的安装与升级说明。 |
 | Monitoring integration | 先接入一种可复现的只读指标来源，验证窗口、单位、缺失、超时和访问范围。 |
 | Evaluation | 使用可分享的脱敏场景比较排查方向、缺失证据、错误归因与模型调用成本。 |

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Run at the repository root with a compiled CLI. No server or model is needed.
+set -euo pipefail
+cli=${1:?pass the path to the opsagent binary}
+config=configs/collect.example.yaml
+unset OPSAGENT_COLLECT_PROVIDER OPSAGENT_COLLECT_CASE OPSAGENT_COLLECT_WINDOW_MINUTES OPSAGENT_COLLECT_TIMEOUT
+
+echo "Checking the YAML template"
+"$cli" collect -config "$config" -check-config |
+  jq -se 'length == 1 and (.[0] |
+    (.provider == "memory") and (.case == "slow") and
+    (.window_minutes == 15) and (.timeout == "2s") and
+    (.sources == {provider:"yaml",case:"yaml",window_minutes:"yaml",timeout:"yaml"}))'
+
+echo "Checking explicit overrides"
+export OPSAGENT_COLLECT_CASE=mq OPSAGENT_COLLECT_WINDOW_MINUTES=5 OPSAGENT_COLLECT_TIMEOUT=3s
+"$cli" collect -config "$config" -timeout 1s -check-config |
+  jq -se 'length == 1 and (.[0] |
+    (.case == "mq") and (.sources.case == "env") and
+    (.timeout == "1s") and (.sources.timeout == "flag"))'
+
+echo "Checking the five-minute queue snapshot"
+"$cli" collect -config "$config" -timeout 1s -at 2026-01-08T14:17:00+08:00 -snapshot |
+  jq -se 'length == 1 and (.[0] |
+    (.service == "billing-consumer") and (.entry == "mq") and
+    (.start == "2026-01-08T06:10:00Z") and (.minutes == 5) and
+    (.signals.mq.previous_lag == 50) and (.signals.mq.lag == 90050))'

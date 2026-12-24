@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GOWORK: 'off'
+  GOTOOLCHAIN: local
+  OPSAGENT_LIVE_MODEL: ''
+  OLLAMA_API_KEY: ''
+  DEEPSEEK_API_KEY: ''
+
+jobs:
+  go:
+    name: Go ${{ matrix.version }} / ${{ matrix.mode }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '1.22.x'
+            mode: checks
+          - version: stable
+            mode: race
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.version }}
+          cache-dependency-path: |
+            go.sum
+            examples/sdk-client/go.sum
+
+      - name: Verify both modules
+        run: |
+          go version
+          go mod download
+          go mod verify
+          (cd examples/sdk-client && go mod download && go mod verify)
+          git diff --exit-code -- go.mod go.sum examples/sdk-client/go.mod examples/sdk-client/go.sum
+
+      - name: Check formatting
+        if: matrix.mode == 'checks'
+        run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            printf 'Run gofmt on these files:\n%s\n' "$files"
+            exit 1
+          fi
+
+      - name: Vet and build
+        if: matrix.mode == 'checks'
+        run: |
+          go vet -mod=readonly ./...
+          (cd examples/sdk-client && go vet -mod=readonly ./...)
+          go build -mod=readonly -o "$RUNNER_TEMP/opsagent" ./cmd/opsagent
+
+      - name: Test main module
+        if: matrix.mode == 'checks'
+        run: go test -mod=readonly -count=1 ./...
+
+      - name: Test standalone SDK client
+        if: matrix.mode == 'checks'
+        working-directory: examples/sdk-client
+        run: go test -mod=readonly -count=1 ./...
+
+      - name: Check sample configuration and replay
+        if: matrix.mode == 'checks'
+        run: bash scripts/check-replay.sh "$RUNNER_TEMP/opsagent"
+
+      - name: Run offline evaluation
+        if: matrix.mode == 'checks'
+        run: '"$RUNNER_TEMP/opsagent" eval -check'
+
+      - name: Race test main module
+        if: matrix.mode == 'race'
+        run: go test -race -mod=readonly -count=1 ./...
+
+      - name: Race test standalone SDK client
+        if: matrix.mode == 'race'
+        working-directory: examples/sdk-client
+        run: go test -race -mod=readonly -count=1 ./...
