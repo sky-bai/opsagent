@@ -4,7 +4,7 @@
 
 OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积压、网络与主机指标。每份报告保留取证顺序、缺失数据、可疑方向和建议的验证步骤。当前为早期开发预览，内置样例均为虚构数据。默认使用离线规则，可选启用模型辅助排查。
 
-[Apache-2.0](LICENSE) · [开发路线](ROADMAP.md) · [变更记录](CHANGELOG.md) · [安全报告](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
+[![CI](https://github.com/sky-bai/opsagent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sky-bai/opsagent/actions/workflows/ci.yml) · [Apache-2.0](LICENSE) · [开发路线](ROADMAP.md) · [变更记录](CHANGELOG.md) · [安全报告](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
 [快速开始](#第一次运行) · [Go SDK](#go-sdk) · [配置](#采集配置) · [监控采集演示](#模拟监控采集) · [本机 HTTP 服务](#本机-http-服务) · [根因分析](#根因分析实验) · [离线评估](#复核结果评估)
 

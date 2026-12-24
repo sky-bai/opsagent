@@ -2,6 +2,7 @@
 
 ## Unreleased · 开发预览
 
+- Added CI for pull requests and pushes to main, covering both Go modules, configuration replay and offline evaluation.
 - Added explicit YAML, environment and flag settings to `collect`, a source-aware configuration preview, and an in-memory replay provider.
 - Added read-only incident replay with eleven fictional snapshots, ordered evidence and follow-up checks.
 - Added a loopback HTTP service, task history, tracing and offline evaluation.

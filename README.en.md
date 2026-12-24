@@ -4,7 +4,7 @@
 
 OpsAgent is a Go command-line tool and loopback HTTP service for read-only incident triage. It records which metrics it checked, identifies missing evidence and suggests follow-up checks. Findings are hypotheses to verify. The project is an early development preview with offline rules and optional model assistance.
 
-[Apache-2.0](LICENSE) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[![CI](https://github.com/sky-bai/opsagent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sky-bai/opsagent/actions/workflows/ci.yml) · [Apache-2.0](LICENSE) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Quick start
 
