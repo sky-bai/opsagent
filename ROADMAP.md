@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Verify a Go call site](examples/sdk-client/codecorr) against the deployed revision and captured application frames.
+
 - [Match a blocking event to a request](examples/sdk-client/txcorr) using a simulated per-execution tag and independent session checks.
 
 - [Trace InnoDB data-lock waits](examples/sdk-client/lockwait) through a bounded offline graph of transaction aliases.

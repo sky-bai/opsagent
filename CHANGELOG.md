@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added a standalone Go code correlation example with a temporary Git history, build metadata and runtime call-site checks.
 - Added an offline transaction correlation example with scoped event keys, connection reuse and missing or conflicting evidence.
 - Added an offline InnoDB wait graph example with pseudonymized CSV input, deduplicated impact counts, cycle detection and explicit handling of incomplete snapshots.
 - Added an offline comparison of database pool waits, retained connections, open transactions and a simulated downstream blocker.
