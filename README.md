@@ -121,6 +121,8 @@ go run ./cmd/opsagent trace-loop -case missing
 
 可选的 `-live` 会使用本机环境变量 `OLLAMA_API_KEY` 向 Ollama Cloud 发送最多两次可能计费的请求。输入仅含虚构请求别名、状态、耗时和已读节点摘要。Go 逐轮校验[工具名和参数](internal/app/trace_functions.go)，拒绝越界调用，不自动重试。`-token-limit` 默认 1200，按已返回的用量决定能否继续，单次请求可能超过该值。用量未知时不再发起下一次请求。此命令不接受文件、外部链路编号或数据库地址，不会改变服务模式。
 
+[数据库计时实验](examples/sdk-client/dbtiming)使用 Go 连接池和内存驱动，分别测量获取连接、查询返回、读取结果和归还连接。用五个离线场景区分池内排队、建连延迟和未执行的阶段。
+
 ### 接入自定义数据源
 
 [请求关联示例](examples/sdk-client/correlation)按链路标识还原网关和应用的调用关系，区分重复导出和重试，用直接子调用的时间并集解释并行耗时。
