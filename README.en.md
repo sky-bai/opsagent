@@ -73,6 +73,8 @@ From a source checkout, run `go run ./cmd/opsagent trace-loop -case parallel`. T
 
 Only the explicit `-live` flag uses `OLLAMA_API_KEY` for up to two potentially billable Ollama Cloud requests. The model sees aliases and fictional summaries. Go checks each tool and target against the current list. Missing usage or the default 1200 known-token threshold prevents another request. A single response may exceed the threshold. [The loop](internal/app/trace_loop.go) accepts no external trace IDs or files and does not change server behavior.
 
+[Correlate one blocking event](examples/sdk-client/txcorr) with an application attempt. Eight offline cases distinguish event history from current activity and demonstrate when attribution must stop.
+
 [Follow MySQL lock waits](examples/sdk-client/lockwait) across transaction pairs. Compare indirect impact, overlapping blockers, cycles and partial exports in six offline examples.
 
 [Diagnose a full connection pool](examples/sdk-client/pooldiag) with seven offline scenarios. Observe queueing, transaction ownership, missing evidence and how a larger pool can shift waiting to the driver.

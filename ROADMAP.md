@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Match a blocking event to a request](examples/sdk-client/txcorr) using a simulated per-execution tag and independent session checks.
+
 - [Trace InnoDB data-lock waits](examples/sdk-client/lockwait) through a bounded offline graph of transaction aliases.
 
 - [Compare pool contention](examples/sdk-client/pooldiag) with independent transaction, ownership and simulated lock evidence.
