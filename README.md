@@ -121,6 +121,8 @@ go run ./cmd/opsagent trace-loop -case missing
 
 可选的 `-live` 会使用本机环境变量 `OLLAMA_API_KEY` 向 Ollama Cloud 发送最多两次可能计费的请求。输入仅含虚构请求别名、状态、耗时和已读节点摘要。Go 逐轮校验[工具名和参数](internal/app/trace_functions.go)，拒绝越界调用，不自动重试。`-token-limit` 默认 1200，按已返回的用量决定能否继续，单次请求可能超过该值。用量未知时不再发起下一次请求。此命令不接受文件、外部链路编号或数据库地址，不会改变服务模式。
 
+[网络诊断](examples/sdk-client/netdiag)用 11 组离线样例区分公网出口压力、限速丢包和连接异常。另可运行本机 HTTP 回环实验，比较首字节到达前后的延迟。
+
 [消息队列诊断](examples/sdk-client/mqdiag)用 13 组离线样例区分生产突增、消费变慢和失败重试。对照分区积压和死信数量，判断何时能估算清空时间。
 
 [Redis 诊断](examples/sdk-client/redisdiag)用 11 组离线样例区分热键、大键、过期、淘汰与客户端排队。比较同样 60% 的命中率下，MySQL 回源量为什么会向相反方向变化。
