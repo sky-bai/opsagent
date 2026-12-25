@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Compare pool contention](examples/sdk-client/pooldiag) with independent transaction, ownership and simulated lock evidence.
+
 - [Measure one database read](examples/sdk-client/dbtiming) from connection acquisition through row consumption and release.
 
 - [Inspect a fictional trace](internal/app/trace_loop.go) and check a database timing or a failed attempt with `trace-loop`.
