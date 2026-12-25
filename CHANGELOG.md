@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added an offline InnoDB wait graph example with pseudonymized CSV input, deduplicated impact counts, cycle detection and explicit handling of incomplete snapshots.
 - Added an offline comparison of database pool waits, retained connections, open transactions and a simulated downstream blocker.
 - Added a standalone offline database timing example with isolated pool, connection, query, row and timeout scenarios.
 - Added `trace-loop` with offline examples, optional bounded cloud tool selection and a shared `pkg/correlation.Replay` parser.
