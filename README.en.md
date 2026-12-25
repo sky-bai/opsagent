@@ -67,6 +67,12 @@ GOWORK=off go test -mod=readonly ./...
 GOWORK=off go run -mod=readonly .
 ```
 
+### Inspect one slow request
+
+From a source checkout, run `go run ./cmd/opsagent trace-loop -case parallel`. The offline policy selects the slowest eligible request and checks one node from the returned trace. Compare `sql` and `missing` with the same 4000 ms database span. Independent fictional timings change the suggested check, or leave it unresolved. Try `retry` for a failed attempt followed by success, `quiet` for zero calls, or `-max-rounds 1` to stop after inspection.
+
+Only the explicit `-live` flag uses `OLLAMA_API_KEY` for up to two potentially billable Ollama Cloud requests. The model sees aliases and fictional summaries. Go checks each tool and target against the current list. Missing usage or the default 1200 known-token threshold prevents another request. A single response may exceed the threshold. [The loop](internal/app/trace_loop.go) accepts no external trace IDs or files and does not change server behavior.
+
 ### Custom metric sources
 
 [Correlate a request](examples/sdk-client/correlation) across a gateway, retries and parallel calls using a sanitized span export.

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sky-bai/opsagent/pkg/correlation"
 )
 
 func sample(t *testing.T, name string) string {
@@ -21,7 +23,7 @@ func sample(t *testing.T, name string) string {
 func TestRetry(t *testing.T) {
 	log := sample(t, "retry")
 	trace := strings.Repeat("a", 32)
-	r, err := replay(strings.NewReader(log), trace)
+	r, err := correlation.Replay(strings.NewReader(log), trace)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +31,7 @@ func TestRetry(t *testing.T) {
 		t.Fatal(r)
 	}
 	g := r.Steps[0]
-	if g.Status != 200 || g.Covered != 1000 || g.Uncovered != 100 || !slices.Equal(g.Gaps, []interval{{0, 20}, {820, 880}, {1080, 1100}}) {
+	if g.Status != 200 || g.Covered != 1000 || g.Uncovered != 100 || !slices.Equal(g.Gaps, []correlation.Interval{{Start: 0, End: 20}, {Start: 820, End: 880}, {Start: 1080, End: 1100}}) {
 		t.Fatal(g)
 	}
 	if r.Steps[1].Status != 503 || r.Steps[2].Status != 200 || r.Steps[1].Parent != 1 || r.Steps[2].Parent != 1 {
@@ -41,18 +43,18 @@ func TestRetry(t *testing.T) {
 	}
 	lines := strings.Split(strings.TrimSpace(log), "\n")
 	slices.Reverse(lines)
-	reversed, err := replay(strings.NewReader(strings.Join(lines, "\n")), trace)
+	reversed, err := correlation.Replay(strings.NewReader(strings.Join(lines, "\n")), trace)
 	if err != nil || !reflect.DeepEqual(r, reversed) {
 		t.Fatal("input order changed result")
 	}
-	other, err := replay(strings.NewReader(log), strings.Repeat("b", 32))
+	other, err := correlation.Replay(strings.NewReader(log), strings.Repeat("b", 32))
 	if err != nil || other.Attempts != 1 || other.Steps[0].Status != 502 || len(other.Steps) != 2 {
 		t.Fatal(other, err)
 	}
 }
 
 func TestParallel(t *testing.T) {
-	r, err := replay(strings.NewReader(sample(t, "parallel")), strings.Repeat("c", 32))
+	r, err := correlation.Replay(strings.NewReader(sample(t, "parallel")), strings.Repeat("c", 32))
 	if err != nil || len(r.Steps) != 6 {
 		t.Fatal(r, err)
 	}
@@ -65,7 +67,7 @@ func TestParallel(t *testing.T) {
 		sum += s.Duration
 	}
 	if sum != 8000 || g.Duration != 5000 || g.Uncovered != 100 || o.Duration != 4900 || o.Covered != 4700 || o.Uncovered != 200 ||
-		!slices.Equal(o.Gaps, []interval{{50, 100}, {4800, 4950}}) {
+		!slices.Equal(o.Gaps, []correlation.Interval{{Start: 50, End: 100}, {Start: 4800, End: 4950}}) {
 		t.Fatal(r)
 	}
 }
@@ -96,8 +98,8 @@ func TestRejectBrokenTrace(t *testing.T) {
 		"empty":            "",
 	} {
 		t.Run(name, func(t *testing.T) {
-			r, err := replay(strings.NewReader(input), strings.Repeat("a", 32))
-			if err == nil || strings.Contains(err.Error(), "order-demo") || !reflect.DeepEqual(r, report{}) {
+			r, err := correlation.Replay(strings.NewReader(input), strings.Repeat("a", 32))
+			if err == nil || strings.Contains(err.Error(), "order-demo") || !reflect.DeepEqual(r, correlation.Report{}) {
 				t.Fatalf("expected failure without a report: %+v %v", r, err)
 			}
 		})
@@ -111,7 +113,33 @@ func TestDisconnectedCycle(t *testing.T) {
 		key := `"span_id":"` + strings.Repeat(pair[0], 16) + `","parent_span_id":"`
 		log = strings.Replace(log, key+strings.Repeat("2", 16), key+strings.Repeat(pair[1], 16), 1)
 	}
-	if _, err := replay(strings.NewReader(log), strings.Repeat("c", 32)); err == nil || !strings.Contains(err.Error(), "cycle") {
+	if _, err := correlation.Replay(strings.NewReader(log), strings.Repeat("c", 32)); err == nil || !strings.Contains(err.Error(), "cycle") {
 		t.Fatal(err)
+	}
+}
+
+func TestWriteReport(t *testing.T) {
+	var out strings.Builder
+	trace := strings.Repeat("a", 32)
+	if err := writeReport(strings.NewReader(sample(t, "retry")), &out, trace); err != nil {
+		t.Fatal(err)
+	}
+	var r correlation.Report
+	if err := json.Unmarshal([]byte(out.String()), &r); err != nil || r.Attempts != 2 || r.Failed5xx != 1 || len(r.Steps) != 3 {
+		t.Fatal("unexpected JSON report")
+	}
+	out.Reset()
+	if err := writeReport(strings.NewReader("{}"), &out, trace); err == nil || out.Len() != 0 {
+		t.Fatal("expected failure without a partial report")
+	}
+}
+
+func TestEmbeddedTracesMatchExamples(t *testing.T) {
+	embedded, err := os.ReadFile("../../../internal/app/trace_samples.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(embedded) != sample(t, "parallel")+sample(t, "retry") {
+		t.Fatal("embedded traces differ from the correlation fixtures")
 	}
 }

@@ -6,9 +6,11 @@
 !go.sum
 !cmd/opsagent/*.go
 !internal/app/*.go
+!internal/app/trace_samples.jsonl
 !internal/collection/*.go
 !internal/command/*.go
 !internal/config/*.go
+!pkg/correlation/*.go
 !pkg/provider/*.go
 !pkg/sdk/*.go
 **/*_test.go
