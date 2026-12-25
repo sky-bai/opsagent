@@ -73,6 +73,8 @@ From a source checkout, run `go run ./cmd/opsagent trace-loop -case parallel`. T
 
 Only the explicit `-live` flag uses `OLLAMA_API_KEY` for up to two potentially billable Ollama Cloud requests. The model sees aliases and fictional summaries. Go checks each tool and target against the current list. Missing usage or the default 1200 known-token threshold prevents another request. A single response may exceed the threshold. [The loop](internal/app/trace_loop.go) accepts no external trace IDs or files and does not change server behavior.
 
+[Diagnose Redis signals](examples/sdk-client/redisdiag) with eleven offline cases covering hot and large keys, cache misses, MySQL fallbacks and client pool waits.
+
 [Investigate slow SQL](examples/sdk-client/slowsql) with nine offline cases. Compare plan estimates, examined rows and overlapping row-lock waits for a three-second update.
 
 [Resolve a Go call site](examples/sdk-client/codecorr) by running a bundled payment example against two local Git revisions. See how one line can name a different call in a newer checkout.

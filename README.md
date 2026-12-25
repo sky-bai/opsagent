@@ -121,6 +121,8 @@ go run ./cmd/opsagent trace-loop -case missing
 
 可选的 `-live` 会使用本机环境变量 `OLLAMA_API_KEY` 向 Ollama Cloud 发送最多两次可能计费的请求。输入仅含虚构请求别名、状态、耗时和已读节点摘要。Go 逐轮校验[工具名和参数](internal/app/trace_functions.go)，拒绝越界调用，不自动重试。`-token-limit` 默认 1200，按已返回的用量决定能否继续，单次请求可能超过该值。用量未知时不再发起下一次请求。此命令不接受文件、外部链路编号或数据库地址，不会改变服务模式。
 
+[Redis 诊断](examples/sdk-client/redisdiag)用 11 组离线样例区分热键、大键、过期、淘汰与客户端排队。比较同样 60% 的命中率下，MySQL 回源量为什么会向相反方向变化。
+
 [慢查询分析](examples/sdk-client/slowsql)用九组耗时相同的订单更新记录，对照执行计划、实际检查行数与行锁等待区间，区分扫描量大、等待时间长和证据缺失。
 
 [代码关联](examples/sdk-client/codecorr)在临时 Git 仓库编译一个 Go 示例，核对支付请求的运行时调用栈与部署提交。看看新版的同一行为什么会指向另一处调用。
