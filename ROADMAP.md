@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Measure one database read](examples/sdk-client/dbtiming) from connection acquisition through row consumption and release.
+
 - [Inspect a fictional trace](internal/app/trace_loop.go) and check a database timing or a failed attempt with `trace-loop`.
 
 - [Reconstruct one request](examples/sdk-client/correlation) and measure time covered by overlapping child spans.
