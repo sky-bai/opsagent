@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added an offline Redis diagnostics example with counter deltas, key activity, memory, client pool timing and tagged MySQL fallbacks.
 - Added a slow SQL example that separates estimated and examined rows, merges overlapping row-lock waits and flags incomplete observations.
 - Added a standalone Go code correlation example with a temporary Git history, build metadata and runtime call-site checks.
 - Added an offline transaction correlation example with scoped event keys, connection reuse and missing or conflicting evidence.
