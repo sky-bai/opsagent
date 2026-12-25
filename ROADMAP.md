@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Diagnose message backlog](examples/sdk-client/mqdiag) with adjacent windows, attempt counts and handler evidence.
+
 - [Compare Redis observations](examples/sdk-client/redisdiag) across two windows with key-level and application evidence.
 
 - [Analyze a slow order update](examples/sdk-client/slowsql) with plan, statement and row-wait evidence.
