@@ -30,6 +30,8 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 			return reg.reflectCLI(ctx, args[1:], out, nil)
 		case "rca":
 			return reg.rcaCLI(ctx, args[1:], out, nil)
+		case "trace-loop":
+			return traceLoopCLI(ctx, args[1:], out, nil)
 		case "loop":
 			return reg.loopCLI(ctx, args[1:], out, nil)
 		case deepSeek.command:
@@ -66,6 +68,7 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 		fmt.Fprintln(out, "ops-agent eval -h（离线评估复核结果）")
 		fmt.Fprintln(out, "ops-agent reflect -h（离线反思，-live 最多两次请求）")
 		fmt.Fprintln(out, "ops-agent rca -h（离线取证，-live 仅请求一次分析）")
+		fmt.Fprintln(out, "ops-agent trace-loop -h（默认离线检查虚构链路，-live 最多请求两次）")
 		fmt.Fprintln(out, "ops-agent loop [-functions|-rag] -h（默认离线多轮实验，-live 最多请求三次）")
 		fmt.Fprintln(out, "ops-agent deepseek -h 或 ops-agent ollama-cloud -h（默认离线预览，-live 才会请求云端）")
 		flags.PrintDefaults()

@@ -97,6 +97,30 @@ return nil
 - 缺整组时省略该键。被查到的缺组列入 `Missing`。已提供的组要填全所需字段，零计数按实际值填写。`Evidence` 记录取证顺序，`Findings` 提供待验证的假设。`Status` 和 `Window` 仅用于显示。
 - 客户端可并发复用。调用期间保持输入只读，返回的报告归调用方独立使用。`Diagnose` 和 `DiagnoseJSON` 只读本次输入。仅显式调用 `Collect` 时才访问注册的数据源。
 
+### 核对一笔慢请求
+
+在源码根目录运行。默认离线，使用[内置虚构链路](internal/app/trace_samples.jsonl)和独立构造的计时、错误明细。无需日志平台或模型。
+
+```bash
+go run ./cmd/opsagent trace-loop -case parallel
+go run ./cmd/opsagent trace-loop -case retry
+go run ./cmd/opsagent trace-loop -case missing
+```
+
+先看 `rounds[].allowed` 和 `call`。Go 保留有链路、耗时至少 1000 毫秒或返回 5xx 的样例请求，离线策略优先选最慢的一笔。读取后，Go 根据当前链路里的节点重新生成候选。每轮还允许 `finish`。节点编号只对本次选中的请求有效。
+
+| `-case` | 离线路径 | 如何解读 |
+| --- | --- | --- |
+| `parallel` | `inspect_trace(r1) → db_timing(n3)` | 4000 毫秒中有 3000 毫秒在等连接，下一步核对连接占用。 |
+| `sql` | 同上 | 同一份链路摘要，独立计时显示语句阶段占 3700 毫秒。 |
+| `missing` | 同上 | 缺少计时，`insufficient_evidence`，不补零。 |
+| `retry` | `inspect_trace(r2) → attempt_error(n2)` | 首次 503，重试 200。核对首次尝试的上游超时。 |
+| `quiet` | 无 | `no_candidates`，即使指定 `-live` 也不请求模型。 |
+
+`checked` 只表示取到了明细。用 `-max-rounds 1` 查看补查前能掌握哪些事实。`next_check` 是 Go 给出的建议，程序不会执行建议中的操作。
+
+可选的 `-live` 会使用本机环境变量 `OLLAMA_API_KEY` 向 Ollama Cloud 发送最多两次可能计费的请求。输入仅含虚构请求别名、状态、耗时和已读节点摘要。Go 逐轮校验[工具名和参数](internal/app/trace_functions.go)，拒绝越界调用，不自动重试。`-token-limit` 默认 1200，按已返回的用量决定能否继续，单次请求可能超过该值。用量未知时不再发起下一次请求。此命令不接受文件、外部链路编号或数据库地址，不会改变服务模式。
+
 ### 接入自定义数据源
 
 [请求关联示例](examples/sdk-client/correlation)按链路标识还原网关和应用的调用关系，区分重复导出和重试，用直接子调用的时间并集解释并行耗时。

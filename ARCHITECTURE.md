@@ -16,6 +16,7 @@ main.go（兼容入口）─────┘                         ▲         
 - 两个可执行入口只调用 `os.Exit(command.Main())`。新脚本使用 [cmd/opsagent](cmd/opsagent/main.go)，[根入口](main.go)保留原有的 `go run .`。
 - [internal/command](internal/command/command.go) 获取系统参数，注册并清理中断信号，处理输出流、帮助与退出码。`Main` 返回以后才退出进程。
 - [internal/app](internal/app/cli.go) 的 `Run(ctx, args, out)` 接收去掉程序名的参数，分派子命令和服务模式，向调用者返回错误。CLI、HTTP 手动诊断和 SDK 共用 [diagnose](internal/app/agent.go)。
+- [pkg/correlation](pkg/correlation/replay.go) 用标准库重建单条请求的调用关系。[请求关联示例](examples/sdk-client/correlation)与 [trace-loop](internal/app/trace_loop.go) 共用 `Replay`。前者从标准输入读取导出记录，后者只开放内置虚构数据。模型只能选择本轮列出的工具与目标组合，执行和停止条件由 Go 控制。
 - [pkg/sdk](pkg/sdk/sdk.go) 定义调用方使用的快照、报告和错误。Go 快照编码后与原始 JSON 一起复用[离线入口](internal/app/offline.go)的校验路径。每次调用生成独立报告，SDK 将其数据交给调用方。内部类型、调度记录与命令行格式不进入对外签名。
 - [examples](examples/embed.go) 按文件名嵌入虚构快照、复盘和手册。编译结果可以在仓库以外的工作目录运行。用户传入 `-file` 的相对路径仍按进程的工作目录解析。
 - [pkg/provider](pkg/provider/provider.go) 公开单窗查询、响应和数据源接口。[internal/collection](internal/collection/window.go) 依赖这个包，负责固定查询窗口和核对响应。外部实现无需导入内部包。

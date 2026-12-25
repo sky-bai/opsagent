@@ -1,4 +1,4 @@
-package main
+package correlation
 
 import (
 	"slices"
@@ -8,42 +8,42 @@ import (
 func TestCoverage(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
-		parent   interval
-		children []interval
+		parent   Interval
+		children []Interval
 		covered  int64
-		gaps     []interval
+		gaps     []Interval
 	}{
 		{
 			name:     "retry with three gaps",
-			parent:   interval{0, 1100},
-			children: []interval{{880, 1080}, {20, 820}},
+			parent:   Interval{0, 1100},
+			children: []Interval{{880, 1080}, {20, 820}},
 			covered:  1000,
-			gaps:     []interval{{0, 20}, {820, 880}, {1080, 1100}},
+			gaps:     []Interval{{0, 20}, {820, 880}, {1080, 1100}},
 		},
 		{
 			name:     "parallel and nested calls",
-			parent:   interval{0, 5000},
-			children: []interval{{2000, 4800}, {700, 900}, {100, 3100}},
+			parent:   Interval{0, 5000},
+			children: []Interval{{2000, 4800}, {700, 900}, {100, 3100}},
 			covered:  4700,
-			gaps:     []interval{{0, 100}, {4800, 5000}},
+			gaps:     []Interval{{0, 100}, {4800, 5000}},
 		},
 		{
 			name:     "adjacent calls with a nonzero parent start",
-			parent:   interval{200, 380},
-			children: []interval{{290, 380}, {200, 290}, {200, 260}},
+			parent:   Interval{200, 380},
+			children: []Interval{{290, 380}, {200, 290}, {200, 260}},
 			covered:  180,
 		},
 		{
 			name:   "no children",
-			parent: interval{30, 100},
-			gaps:   []interval{{30, 100}},
+			parent: Interval{30, 100},
+			gaps:   []Interval{{30, 100}},
 		},
 		{
 			name:     "empty child does not split a gap",
-			parent:   interval{30, 100},
-			children: []interval{{55, 55}, {80, 95}},
+			parent:   Interval{30, 100},
+			children: []Interval{{55, 55}, {80, 95}},
 			covered:  15,
-			gaps:     []interval{{30, 80}, {95, 100}},
+			gaps:     []Interval{{30, 80}, {95, 100}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

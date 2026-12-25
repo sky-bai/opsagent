@@ -1,21 +1,21 @@
-package main
+package correlation
 
 import (
 	"cmp"
 	"slices"
 )
 
-// An interval is half-open, measured in milliseconds on the trace timeline.
-type interval struct {
+// Interval is a half-open range in milliseconds from the gateway start.
+type Interval struct {
 	Start int64 `json:"start_ms"`
 	End   int64 `json:"end_ms"`
 }
 
 // coverage assumes each direct child lies within parent. Gaps mean that no
 // recorded direct child covers that time. Their cause is unknown.
-func coverage(parent interval, children []interval) (covered int64, gaps []interval) {
+func coverage(parent Interval, children []Interval) (covered int64, gaps []Interval) {
 	ordered := slices.Clone(children)
-	slices.SortFunc(ordered, func(a, b interval) int {
+	slices.SortFunc(ordered, func(a, b Interval) int {
 		return cmp.Compare(a.Start, b.Start)
 	})
 
@@ -25,7 +25,7 @@ func coverage(parent interval, children []interval) (covered int64, gaps []inter
 			continue
 		}
 		if child.Start > cursor {
-			gaps = append(gaps, interval{cursor, child.Start})
+			gaps = append(gaps, Interval{cursor, child.Start})
 			cursor = child.Start
 		}
 		// Only the part beyond the previous union contributes new time.
@@ -33,7 +33,7 @@ func coverage(parent interval, children []interval) (covered int64, gaps []inter
 		cursor = child.End
 	}
 	if cursor < parent.End {
-		gaps = append(gaps, interval{cursor, parent.End})
+		gaps = append(gaps, Interval{cursor, parent.End})
 	}
 	return covered, gaps
 }

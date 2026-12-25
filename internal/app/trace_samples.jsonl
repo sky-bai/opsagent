@@ -1,0 +1,12 @@
+{"trace_id":"cccccccccccccccccccccccccccccccc","request_id":"order-demo","span_id":"3333333333333333","parent_span_id":"2222222222222222","service":"mysql","start_ms":100,"end_ms":4100}
+{"trace_id":"cccccccccccccccccccccccccccccccc","request_id":"order-demo","span_id":"5555555555555555","parent_span_id":"2222222222222222","service":"inventory","start_ms":300,"end_ms":3300}
+{"trace_id":"cccccccccccccccccccccccccccccccc","request_id":"order-demo","span_id":"1111111111111111","parent_span_id":"","service":"gateway","start_ms":0,"end_ms":5000,"status":200,"attempts":1}
+{"trace_id":"cccccccccccccccccccccccccccccccc","request_id":"order-demo","span_id":"6666666666666666","parent_span_id":"2222222222222222","service":"payment","start_ms":4100,"end_ms":4800}
+{"trace_id":"cccccccccccccccccccccccccccccccc","request_id":"order-demo","span_id":"2222222222222222","parent_span_id":"1111111111111111","service":"orders","start_ms":50,"end_ms":4950,"status":200,"attempt":1}
+{"trace_id":"cccccccccccccccccccccccccccccccc","request_id":"order-demo","span_id":"4444444444444444","parent_span_id":"2222222222222222","service":"redis","start_ms":200,"end_ms":500}
+{"trace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","request_id":"order-demo","span_id":"3333333333333333","parent_span_id":"1111111111111111","service":"orders","start_ms":880,"end_ms":1080,"status":200,"attempt":2}
+{"trace_id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","request_id":"order-demo","span_id":"1111111111111111","parent_span_id":"","service":"gateway","start_ms":0,"end_ms":490,"status":502,"attempts":1}
+{"trace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","request_id":"order-demo","span_id":"2222222222222222","parent_span_id":"1111111111111111","service":"orders","start_ms":20,"end_ms":820,"status":503,"attempt":1}
+{"trace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","request_id":"order-demo","span_id":"1111111111111111","parent_span_id":"","service":"gateway","start_ms":0,"end_ms":1100,"status":200,"attempts":2}
+{"trace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","request_id":"order-demo","span_id":"2222222222222222","parent_span_id":"1111111111111111","service":"orders","start_ms":20,"end_ms":820,"status":503,"attempt":1}
+{"trace_id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","request_id":"order-demo","span_id":"2222222222222222","parent_span_id":"1111111111111111","service":"orders","start_ms":10,"end_ms":480,"status":502,"attempt":1}

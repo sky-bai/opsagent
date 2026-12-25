@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `trace-loop` with offline examples, optional bounded cloud tool selection and a shared `pkg/correlation.Replay` parser.
 - Added an offline request correlation example with trace isolation, explicit retry attempts and gap reporting for parallel calls.
 - Added a standalone access log replay example for two input formats, checked window counts and offline SDK diagnosis.
 
