@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Compare public egress and HTTP timings](examples/sdk-client/netdiag) using aligned counters and a loopback experiment.
+
 - [Diagnose message backlog](examples/sdk-client/mqdiag) with adjacent windows, attempt counts and handler evidence.
 
 - [Compare Redis observations](examples/sdk-client/redisdiag) across two windows with key-level and application evidence.
