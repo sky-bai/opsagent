@@ -121,6 +121,8 @@ go run ./cmd/opsagent trace-loop -case missing
 
 可选的 `-live` 会使用本机环境变量 `OLLAMA_API_KEY` 向 Ollama Cloud 发送最多两次可能计费的请求。输入仅含虚构请求别名、状态、耗时和已读节点摘要。Go 逐轮校验[工具名和参数](internal/app/trace_functions.go)，拒绝越界调用，不自动重试。`-token-limit` 默认 1200，按已返回的用量决定能否继续，单次请求可能超过该值。用量未知时不再发起下一次请求。此命令不接受文件、外部链路编号或数据库地址，不会改变服务模式。
 
+[事务与请求关联](examples/sdk-client/txcorr)用八组离线样例，把一条阻塞记录对应到历史事件和应用请求尝试。比较连接复用、事件缺失与关联冲突时应保留的证据。
+
 [MySQL 锁等待分析](examples/sdk-client/lockwait)从脱敏的事务等待关系构建有向图，区分直接等待、间接影响、多个阻塞方与循环等待。快照不完整时保留已知关系并建议补采。
 
 [连接池诊断实验](examples/sdk-client/pooldiag)用七组并发场景对照满载、排队、事务占用、未归还连接和模拟锁等待。比较连接上限为 2 和 6 时，同一批请求分别在哪里等待。
