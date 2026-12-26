@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added a standalone Go 1.25+ MCP stdio example with three read-only tools, a subprocess client and scope checks on fictional data.
 - Added an in-process MCP client walkthrough with tool discovery, a pool metric and three failure fixtures.
 - Added `drill` for offline end-to-end incident replay with a shared evidence trail, bounded decisions, history checks and follow-up questions.
 - Added an offline Alibaba Cloud provider example with two-window collection, pagination, scope checks and CLI snapshot replay.

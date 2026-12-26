@@ -79,6 +79,8 @@ From a source checkout, run `go run ./cmd/opsagent trace-loop -case parallel`. T
 
 Only the explicit `-live` flag uses `OLLAMA_API_KEY` for up to two potentially billable Ollama Cloud requests. The model sees aliases and fictional summaries. Go checks each tool and target against the current list. Missing usage or the default 1200 known-token threshold prevents another request. A single response may exceed the threshold. [The loop](internal/app/trace_loop.go) accepts no external trace IDs or files and does not change server behavior.
 
+[Launch an MCP stdio server](examples/mcp-stdio) and a separate client to query fictional API, pool and slow query metrics. This optional module requires Go 1.25+.
+
 [Follow an MCP client call](examples/sdk-client/mcpwalk) from capability discovery to a read-only pool metric. Inspect protocol errors and missing evidence in an offline transcript.
 
 [Replay Alibaba Cloud responses](examples/sdk-client/aliyun) through the provider and SDK. Combine fictional paginated CloudMonitor metrics and Log Service summaries without credentials.
