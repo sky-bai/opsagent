@@ -1,0 +1,7 @@
+{
+  "Success": true,
+  "Code": "200",
+  "Period": "60",
+  "NextToken": "",
+  "Datapoints": "[{\"timestamp\":1767873780000,\"userId\":\"demo\",\"instanceId\":\"i-demo\",\"ip\":\"192.0.2.10\",\"Average\":990000000},{\"timestamp\":1767873840000,\"userId\":\"demo\",\"instanceId\":\"i-demo\",\"ip\":\"192.0.2.10\",\"Average\":1000000000}]"
+}

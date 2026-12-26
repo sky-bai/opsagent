@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "progress": "Complete",
+    "count": 1
+  },
+  "data": [
+    {
+      "service": "media-api",
+      "instance": "i-demo",
+      "ip": "192.0.2.10",
+      "from_s": "1767873600",
+      "to_s": "1767873900",
+      "p95_ms": "1800",
+      "requests": "10000",
+      "errors_5xx": "4",
+      "pool_timeouts": "0",
+      "upstream_errors": "0",
+      "consumer_errors": "0",
+      "loss_pct": "3",
+      "rtt_ms": "210"
+    }
+  ]
+}

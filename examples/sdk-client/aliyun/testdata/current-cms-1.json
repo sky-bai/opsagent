@@ -1,0 +1,7 @@
+{
+  "Success": true,
+  "Code": "200",
+  "Period": "60",
+  "NextToken": "page-2",
+  "Datapoints": "[{\"timestamp\":1767873600000,\"userId\":\"demo\",\"instanceId\":\"i-demo\",\"ip\":\"192.0.2.10\",\"Average\":950000000},{\"timestamp\":1767873660000,\"userId\":\"demo\",\"instanceId\":\"i-demo\",\"ip\":\"192.0.2.10\",\"Average\":960000000},{\"timestamp\":1767873720000,\"userId\":\"demo\",\"instanceId\":\"i-demo\",\"ip\":\"192.0.2.10\",\"Average\":975000000}]"
+}
