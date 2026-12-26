@@ -25,6 +25,7 @@ type monitor struct {
 }
 
 type incident struct {
+	AIThinking   string              `json:"ai_thinking,omitempty"`
 	ID           string              `json:"id"`
 	Service      string              `json:"service"`
 	At           time.Time           `json:"at"`
@@ -155,7 +156,8 @@ func (m *monitor) evaluate(ctx context.Context, at time.Time, samples []sourceSa
 	e.LastAlert = last.LastAlert
 	if m.cfg.ai {
 		e.AIStatus = "skipped"
-		p, _ := rankProvider(m.cfg.aiProvider)
+		p, _ := m.cfg.rankProvider()
+		e.AIThinking = m.cfg.thinking
 		e.AIProvider, e.AIModel = p.command, p.model
 	}
 	if m.cfg.notify.Channel != "" {

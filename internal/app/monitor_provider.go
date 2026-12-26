@@ -38,7 +38,7 @@ func rankSchema(in rcaInput) map[string]any {
 	}
 }
 
-func rankBody(p cloudProvider, in rcaInput, limit int) ([]byte, error) {
+func rankBody(p cloudProvider, in rcaInput, limit int, thinking string) ([]byte, error) {
 	messages, err := draftRequest(in, true).messages()
 	if err != nil {
 		return nil, err
@@ -54,7 +54,10 @@ func rankBody(p cloudProvider, in rcaInput, limit int) ([]byte, error) {
 	case deepSeek.command:
 		return deepSeekBody(p.model, messages, limit)
 	case ollamaCloud.command:
-		return ollamaRankBody(p.model, messages, limit)
+		if thinking != "" && thinking != "off" {
+			return ollamaRankBody(p.model, messages, limit, thinking)
+		}
+		return ollamaRankBody(p.model, messages, limit, false)
 	default:
 		return nil, errModelOutput
 	}

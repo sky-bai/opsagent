@@ -188,16 +188,17 @@ func askAnalysis(ctx context.Context, key string, rt http.RoundTripper, run *clo
 	return askRankedModel(ctx, key, rt, run, req, ollamaCloud.model)
 }
 
-func ollamaRankBody(model string, messages []chatMessage, limit int) ([]byte, error) {
-	return json.Marshal(map[string]any{"model": model, "stream": false, "think": false, "options": map[string]int{"temperature": 0, "num_predict": limit},
+func ollamaRankBody(model string, messages []chatMessage, limit int, thinking any) ([]byte, error) {
+	return json.Marshal(map[string]any{"model": model, "stream": false, "think": thinking, "options": map[string]int{"temperature": 0, "num_predict": limit},
 		"messages": messages})
 }
+
 func askRankedModel(ctx context.Context, key string, rt http.RoundTripper, run *cloudRun, req analysisRequest, model string) (string, error) {
 	messages, err := req.messages()
 	if err != nil {
 		return "", err
 	}
-	body, err := ollamaRankBody(model, messages, 256)
+	body, err := ollamaRankBody(model, messages, 256, false)
 	if err != nil {
 		return "", err
 	}

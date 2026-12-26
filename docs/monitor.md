@@ -61,7 +61,7 @@ go build -o ./opsagent ./cmd/opsagent
 
 在前面的真实监控命令末尾按需追加下列参数。首次接入时建议先运行 `--once` 检查采集权限，随后使用新的历史库启用外发。
 
-- 源码版用 `--ai --ai-provider deepseek --ai-budget 3 --ai-max-output-tokens 256` 指定提供方和预算。可选 `deepseek`、`openai` 或 `ollama-cloud`。仅传 `--ai` 沿用 Ollama Cloud。进程重启后重新计数。正常、纯缺失、恢复和重复轮次不请求模型。详见[三组虚构告警、提供方和用量说明](monitor-ai.md)。
+- 源码版用 `--ai --ai-provider deepseek --ai-budget 3 --ai-max-output-tokens 256` 指定提供方和预算。可选 `deepseek`、`openai` 或 `ollama-cloud`。显式选择 `ollama-cloud` 时使用 1214 版，默认开启 `max` 思考。仅传 `--ai` 沿用原模型和关闭思考的配置。进程重启后重新计数。正常、纯缺失、恢复和重复轮次不请求模型。详见[三组虚构告警、提供方和用量说明](monitor-ai.md)。
 - 发送固定来源名、指标数值、时间跨度与距今时长、缺失来源和规则生成的候选。服务标签、实例标识、队列名、密钥、日志原文和本地路径均不进入提示词。聚合数据也可能敏感。模型仅排序候选，输出须引用有效证据。超时、非法引用或额度耗尽时保留规则建议。系统不会执行模型生成的命令。
 - `--notify feishu`、`--notify dingtalk` 或 `--notify wecom` 选择一个[群机器人](../pkg/notify)。需配置 `OPSAGENT_NOTIFY_WEBHOOK`，支持的加签方式另用 `OPSAGENT_NOTIFY_SECRET`。通知会包含服务标签、时间、异常信号、缺失来源和验证建议。请先取得接收方授权。
 - 每轮并发读取选定来源，完成后再等待 `--every`（默认 1m，5s–24h）。检测到异常且部分采集失败时仍输出 `alert` 和 `missing`。当所有来源均可用并且信号清零后才记录恢复。缺失原因排查可单独运行 `sample --live`，或检查授权、日志覆盖和云端指标时间。

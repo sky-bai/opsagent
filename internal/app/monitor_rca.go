@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 )
 
 const defaultRankTokens = 256
@@ -23,9 +24,24 @@ func validRankKey(key string) bool {
 
 // --ai alone preserves the existing Ollama Cloud opt-in. Never switch
 // providers on error or select a provider by inspecting the environment.
-func rankProvider(name string) (cloudProvider, bool) {
+const ollamaPinnedModel = "deepseek-v4.1-flash:1214"
+
+func (c monitorConfig) validRankConfig() bool {
+	return validRankLimits(c.budget, c.outputLimit()) && (c.outputLimit() <= 1024 || c.usesThinking())
+}
+
+func (c monitorConfig) usesThinking() bool {
+	return c.aiProvider == ollamaCloud.command && (c.thinking == "max" || c.thinking == "high" || c.thinking == "low")
+}
+
+func (c monitorConfig) rankProvider() (cloudProvider, bool) {
+	name := c.aiProvider
 	switch name {
-	case "", ollamaCloud.command:
+	case ollamaCloud.command:
+		p := ollamaCloud
+		p.model = ollamaPinnedModel
+		return p, true
+	case "":
 		return ollamaCloud, true
 	case deepSeek.command:
 		return deepSeek, true
@@ -42,9 +58,9 @@ func (m *monitor) rank(ctx context.Context, e *incident) {
 	}
 	e.AI, e.Alternative, e.Usage = nil, nil, nil
 	e.AIStatus, e.AIReason = "skipped", ""
-	provider, ok := rankProvider(m.cfg.aiProvider)
+	provider, ok := m.cfg.rankProvider()
 	limit := m.cfg.outputLimit()
-	if !ok || !validRankLimits(m.cfg.budget, limit) {
+	if !ok || !m.cfg.validRankConfig() {
 		e.AIReason = "invalid"
 		return
 	}
@@ -54,7 +70,7 @@ func (m *monitor) rank(ctx context.Context, e *incident) {
 		e.AIReason = "evidence"
 		return
 	}
-	body, err := rankBody(provider, data, limit)
+	body, err := rankBody(provider, data, limit, m.cfg.thinking)
 	if err != nil {
 		e.AIReason = "invalid"
 		return
@@ -79,7 +95,11 @@ func (m *monitor) rank(ctx context.Context, e *incident) {
 	}
 	var run cloudRun
 	defer func() { m.budget.finish(run.Usage) }()
-	raw, err := postCloud(ctx, provider, key, body, rt, &run)
+	timeout := cloudTimeout
+	if m.cfg.usesThinking() {
+		timeout = 60 * time.Second
+	}
+	raw, err := postCloudWithTimeout(ctx, provider, key, body, rt, &run, timeout)
 	e.AIStatus = "fallback"
 	if err != nil || ctx.Err() != nil {
 		switch {

@@ -50,7 +50,9 @@ func TestMonitorProviderFlags(t *testing.T) {
 }
 
 func TestMonitorProviderWireAndUsage(t *testing.T) {
-	for _, p := range []cloudProvider{openAIRank, deepSeek, ollamaCloud} {
+	pinned := ollamaCloud
+	pinned.model = ollamaPinnedModel
+	for _, p := range []cloudProvider{openAIRank, deepSeek, pinned} {
 		t.Run(p.command, func(t *testing.T) {
 			m := newTestMonitor(t)
 			m.cfg.ai, m.cfg.aiProvider, m.cfg.maxOutput = true, p.command, 128
@@ -242,5 +244,53 @@ func TestMonitorDeepSeekSingleCandidate(t *testing.T) {
 				t.Fatal(e, err)
 			}
 		})
+	}
+}
+
+func TestMonitorPinnedThinking(t *testing.T) {
+	t.Setenv("OLLAMA_API_KEY", lessonFakeKey)
+	t.Setenv("OPENAI_API_KEY", lessonFakeKey)
+	parse := func(s string) (monitorConfig, error) {
+		return parseMonitor(context.Background(), strings.Fields("--live --once --service lab --app-log demo --ai "+s), io.Discard)
+	}
+	for _, flags := range []string{"--ai-thinking max", "--ai-provider openai --ai-thinking max", "--ai-provider ollama-cloud --ai-thinking unknown", "--ai-provider ollama-cloud --ai-max-output-tokens 4097", "--ai-provider ollama-cloud --ai-max-output-tokens 0", "--ai-provider ollama-cloud --ai-thinking off --ai-max-output-tokens 4096"} {
+		if _, err := parse(flags); err == nil {
+			t.Fatal(flags)
+		}
+	}
+	for _, tc := range []struct {
+		args, model string
+		think       any
+		limit       int
+	}{
+		{"", ollamaCloud.model, false, 256},
+		{"--ai-provider ollama-cloud", ollamaPinnedModel, "max", 4096},
+		{"--ai-provider ollama-cloud --ai-thinking high", ollamaPinnedModel, "high", 4096},
+		{"--ai-provider ollama-cloud --ai-thinking max --ai-max-output-tokens 2048", ollamaPinnedModel, "max", 2048},
+		{"--ai-provider ollama-cloud --ai-thinking low", ollamaPinnedModel, "low", 4096},
+		{"--ai-provider ollama-cloud --ai-thinking off", ollamaPinnedModel, false, 256},
+	} {
+		c, err := parse(tc.args)
+		if err != nil {
+			t.Fatal(tc.args, err)
+		}
+		m := newTestMonitor(t)
+		m.cfg = c
+		m.transport = cloudTransport(func(req *http.Request) (*http.Response, error) {
+			var body struct {
+				Model   string
+				Think   any
+				Options map[string]int
+			}
+			if json.NewDecoder(req.Body).Decode(&body) != nil || body.Model != tc.model || body.Think != tc.think || body.Options["num_predict"] != tc.limit {
+				t.Fatal(tc.args, body)
+			}
+			return cloudResponse(200, fmt.Sprintf(`{"message":{"role":"assistant","thinking":"private-test","content":%q},"done":true,"done_reason":"stop","prompt_eval_count":55,"eval_count":22}`, rankFixture)), nil
+		})
+		e := stepMonitor(t, m, time.Now().UTC(), 0)
+		raw, _ := json.Marshal(e)
+		if e.AIStatus != "selected" || e.AIModel != tc.model || e.AIThinking != c.thinking || e.AIBudget.MaxOutputTokens != tc.limit || bytes.Contains(raw, []byte("private-test")) {
+			t.Fatal(e)
+		}
 	}
 }

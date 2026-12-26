@@ -16,6 +16,7 @@ var deepSeek = cloudProvider{
 func encodeDeepSeek(model string, messages []chatMessage) ([]byte, error) {
 	return deepSeekBody(model, messages, deepSeekMaxOutput)
 }
+
 func deepSeekBody(model string, messages []chatMessage, limit int) ([]byte, error) {
 	return json.Marshal(map[string]any{
 		"model": model, "messages": messages, "stream": false,
@@ -32,6 +33,7 @@ func parseDeepSeek(raw []byte, run *cloudRun) (modelChoice, error) {
 	}
 	return cloudAction(text, choice)
 }
+
 func decodeDeepSeek(raw []byte, run *cloudRun) (string, modelChoice, error) {
 	var reply struct {
 		Error   *json.RawMessage

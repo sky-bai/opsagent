@@ -28,7 +28,7 @@ type monitorBudgetStats struct {
 }
 
 func validRankLimits(limit, maxOutput int) bool {
-	return limit >= 1 && limit <= 100 && maxOutput >= 64 && maxOutput <= 1024
+	return limit >= 1 && limit <= 100 && maxOutput >= 64 && maxOutput <= 4096
 }
 
 // Reserve before sending. A successful reservation must be finished once,

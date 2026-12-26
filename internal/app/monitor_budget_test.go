@@ -13,7 +13,7 @@ import (
 func TestMonitorBudgetAdmission(t *testing.T) {
 	var b monitorBudget
 	ctx := context.Background()
-	for _, tc := range [][2]int{{0, 64}, {101, 64}, {1, 63}, {1, 1025}} {
+	for _, tc := range [][2]int{{0, 64}, {101, 64}, {1, 63}, {1, 4097}} {
 		if got := b.reserve(ctx, "event", tc[0], tc[1]); got != "invalid" {
 			t.Fatal(tc, got)
 		}
