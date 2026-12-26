@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Replay 11 fictional incidents with OpsAgent. Inspect the actual evidence, hypotheses and next checks from the Go CLI."
+    />
+    <title>OpsAgent · 故障回放</title>
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./reports.js"></script>
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="./"><img width="38" height="38" src="logo.svg" alt="" />OpsAgent</a>
+        <span id="subtitle"></span>
+        <div class="actions">
+          <button id="lang"></button><a href="https://github.com/sky-bai/opsagent" id="github">GitHub</a>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <aside>
+        <div class="sideTitle">
+          <h2 id="choose"></h2>
+          <span id="total"></span>
+        </div>
+        <select id="picker" aria-labelledby="choose"></select>
+        <nav id="cases" aria-labelledby="choose"></nav>
+      </aside>
+      <section class="workspace" aria-labelledby="name">
+        <div class="headline">
+          <div>
+            <h1 id="name"></h1>
+            <div id="meta"></div>
+          </div>
+          <div class="actions"><button id="share"></button><button id="play"></button></div>
+        </div>
+        <div class="trace">
+          <div class="sectionBar">
+            <h2 id="pathTitle"></h2>
+            <span id="progress" aria-live="polite"></span>
+          </div>
+          <div id="track"></div>
+          <section id="detail"></section>
+        </div>
+        <section class="findings" aria-live="polite"><div id="findings"></div></section>
+        <div class="reproduce">
+          <div class="sectionBar">
+            <h2 id="local"></h2>
+            <button id="json"></button>
+          </div>
+          <div class="command"><code id="cmd"></code><button id="copy"></button></div>
+          <p id="note"></p>
+        </div>
+      </section>
+    </main>
+    <dialog id="dialog" aria-labelledby="rawTitle">
+      <div class="sectionBar">
+        <h2 id="rawTitle"></h2>
+        <button id="close"></button>
+      </div>
+      <pre id="raw"></pre>
+      <button id="save"></button>
+    </dialog>
+    <div role="status" id="toast"></div>
+    <noscript>请启用 JavaScript 查看离线回放。 Enable JavaScript for offline replay.</noscript>
+  </body>
+</html>

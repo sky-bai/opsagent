@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="394" viewBox="0 0 1040 394" role="img" aria-labelledby="title desc">
+  <title id="title">OpsAgent · Read-only diagnosis</title>
+  <desc id="desc">Fictional snapshots, local JSON or a provider feed a validated snapshot. The loop reads one permitted tool, records evidence and selects the next step under a budget. Rules or an optional model can select among candidates. The final report lists gaps, hypotheses and ways to verify them.</desc>
+  <defs>
+    <marker id="arrow" orient="auto" markerWidth="7" markerHeight="8" refX="6" refY="4"><path d="M0 0 7 4 0 8Z" fill="#50e1be"/></marker>
+    <style>
+      text{font:16px 'Helvetica Neue',Arial,sans-serif;fill:#c1d2e2}
+      .title{font-size:21px;font-weight:700;fill:#f4f9ff}.accent{fill:#50e1be;font-weight:600}
+      .frame{fill:#122638;stroke:#345368;stroke-width:1.4}
+      .wire{fill:none;stroke:#50e1be;stroke-width:2;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1040" height="394" rx="18" fill="#0b1929"/>
+  <g transform="translate(30,0)">
+    <text x="0" y="43" class="title">OpsAgent</text><path d="M121 37h12l5-9 8 17 5-8h12" fill="none" stroke="#50e1be" stroke-width="3" stroke-linejoin="round"/>
+    <text x="183" y="42">Read-only diagnosis</text>
+    <text x="980" y="42" text-anchor="end" class="accent">Offline by default</text>
+    <path d="M0 63H980" stroke="#29475a"/>
+    <rect class="frame" x="0" y="101" width="209" height="218" rx="12"/>
+    <text x="19" y="136" class="title">Snapshot</text>
+    <text x="19" y="172">Built-in case</text><text x="19" y="199">Local JSON</text><text x="19" y="226">Provider via Collect</text>
+    <path d="M18 246h172" stroke="#345368"/><text x="19" y="276" class="accent">Validate scope</text><text x="19" y="299">Service + window</text>
+    <path class="wire" d="M209 189h51"/>
+    <rect x="268" y="86" width="444" height="249" rx="14" fill="#0e2231" stroke="#328578" stroke-width="1.5"/>
+    <text x="290" y="121" class="title">Investigation loop</text>
+    <rect class="frame" x="289" y="146" width="175" height="82" rx="9"/>
+    <text x="306" y="180" class="accent">Read one tool</text><text x="306" y="206">Record evidence</text>
+    <path class="wire" d="M464 188h48"/>
+    <rect class="frame" x="517" y="146" width="175" height="82" rx="9"/>
+    <text x="533" y="180" class="accent">Choose next</text><text x="533" y="206">Rules or model*</text>
+    <path class="wire" d="M604 228v18q0 18-18 18H395q-18 0-18-18v-11"/>
+    <text x="490" y="304" text-anchor="middle">Enforce allowed tools and a read budget</text>
+    <path class="wire" d="M692 188h74"/><text x="740" y="171" text-anchor="middle">Stop</text>
+    <rect class="frame" x="771" y="101" width="209" height="218" rx="12"/>
+    <text x="790" y="136" class="title">Report</text>
+    <text x="790" y="172">Ordered evidence</text><text x="790" y="199">Missing data</text><text x="790" y="226">Hypotheses</text>
+    <path d="M790 246h172" stroke="#345368"/><text x="790" y="276" class="accent">Verify next</text><text x="790" y="299">Human review</text>
+    <text x="0" y="370">* Model selection is opt-in on supported paths. Local file diagnosis and the web replay stay offline.</text>
+  </g>
+</svg>
