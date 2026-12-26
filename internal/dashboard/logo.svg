@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-labelledby="name">
+  <title id="name">OpsAgent</title>
+  <path fill="#0b1929" stroke="#43d7b4" stroke-width="3" d="M39 5a18 18 0 0 1 18 0l23 13a18 18 0 0 1 9 16v28a18 18 0 0 1-9 16L57 91a18 18 0 0 1-18 0L16 78a18 18 0 0 1-9-16V34a18 18 0 0 1 9-16Z"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#e7fffb" stroke-width="7" d="M27 35a25 25 0 0 1 42 0M27 62a25 25 0 0 0 42 0"/>
+    <path stroke="#50e1be" stroke-width="6" d="M19 50h14l7-12 10 21 7-14 4 5h12"/>
+  </g>
+  <circle cx="75" cy="50" r="5.5" fill="#50e1be"/>
+</svg>

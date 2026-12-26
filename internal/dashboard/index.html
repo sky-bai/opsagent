@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>事件历史 · OpsAgent</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/dashboard.css">
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand"><img width="36" height="36" src="/logo.svg" alt="">OpsAgent</div>
+      <span id="demo" hidden>演示数据</span>
+      <span id="updated" role="status"></span>
+      <button id="refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/></svg>
+        刷新
+      </button>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>请启用 JavaScript 以查看本机事件记录。</noscript>
+    <p id="error" role="alert"></p>
+    <details id="latest" hidden>
+      <summary></summary>
+      <div id="evidence"></div>
+    </details>
+    <div class="workspace" hidden>
+      <section class="history" aria-labelledby="heading">
+        <div class="line">
+          <h1 id="heading">事件历史</h1>
+          <span id="count" role="status"></span>
+        </div>
+        <div class="filters">
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="query" type="search" placeholder="搜索服务或事件 ID" aria-label="搜索服务或事件 ID">
+          </label>
+          <select id="status" aria-label="事件状态">
+            <option value="">全部状态</option>
+            <option value="alert">告警</option>
+            <option value="recovered">已恢复</option>
+            <option value="incomplete">数据不全</option>
+          </select>
+          <select id="source" aria-label="数据来源"><option value="">全部来源</option></select>
+        </div>
+        <div id="events"></div>
+        <button id="reset" hidden>清除筛选</button>
+      </section>
+      <article id="detail" aria-label="事件详情" tabindex="-1"></article>
+    </div>
+    <p id="empty" hidden>暂无事件记录。出现告警、恢复或采样不完整时，刷新即可查看。</p>
+  </main>
+</body>
+</html>
