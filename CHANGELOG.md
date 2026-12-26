@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added `diagnose --source nginx` and `pkg/nginxlog` for bounded local JSON Lines and timed combined exports. Both formats share two-window P95 and 5xx checks. The command does not send log data to a model.
+
 - Added Staticcheck, govulncheck and module coverage reports to pull requests, main and weekly checks. Releases require both workflows to pass on the tagged main commit. Dependabot proposes weekly updates for Go modules and Actions.
 
 ## v0.2.0

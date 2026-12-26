@@ -36,6 +36,8 @@ go run github.com/sky-bai/opsagent/cmd/opsagent@v0.2.0 -case slow
 
 Alternatively, [download v0.2.0](https://github.com/sky-bai/opsagent/releases/tag/v0.2.0), [verify and unpack the archive](RELEASING.md), then run `./opsagent -case slow`. See the [guide for that release](https://github.com/sky-bai/opsagent/blob/v0.2.0/docs/guide.en.md).
 
+**Nginx on `main`.** Compare two windows from a [local access log export](examples/nginx#english) with `go run ./cmd/opsagent diagnose --source nginx --file examples/nginx/timed.jsonl --duration 30m --route /orders/:id`. This command requires request timing and is newer than the v0.2.0 binary.
+
 ### Compare three offline reports
 
 Change the `-case` value above. Append `-json` to inspect the ordered `evidence`, `missing` groups and `findings`. The CLI prints diagnostic text in Chinese.

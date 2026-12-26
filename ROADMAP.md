@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Compare two Nginx windows](examples/nginx) using a finite local export of JSON Lines or combined with request timing. This command is on `main` after v0.2.0.
+
 - [Compare specialist teams](docs/guide.md#协作排查实验), recall confirmed fictional cases and simulate approval of a verification ticket.
 
 - [Revise a read-only investigation plan](docs/guide.md#动态任务规划) with evidence gates, explicit stop reasons and an optional cloud ranker.
@@ -52,7 +54,7 @@ This is a development preview. Plans describe intended work and may change with 
 
 | Area | 验收目标 |
 | --- | --- |
-| Monitoring integration | 先接入一种可复现的只读指标来源，验证窗口、单位、缺失、超时和访问范围。 |
+| Monitoring integration | 在 Nginx 离线导出的基础上，加入独立计数核对，验证文件轮转和采样造成的数据缺口。 |
 | Evaluation | 使用可分享的脱敏场景比较排查方向、缺失证据、错误归因与模型调用成本。 |
 
 ## Contribute · 参与

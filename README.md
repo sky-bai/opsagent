@@ -36,6 +36,8 @@ go run github.com/sky-bai/opsagent/cmd/opsagent@v0.2.0 -case slow
 
 也可[下载 v0.2.0](https://github.com/sky-bai/opsagent/releases/tag/v0.2.0)，按照[安装说明](RELEASING.md)校验并解压，再运行 `./opsagent -case slow`。下载版请看[对应版本手册](https://github.com/sky-bai/opsagent/blob/v0.2.0/docs/guide.md)。
 
+**只读分析 Nginx 日志（当前源码）**　运行 `go run ./cmd/opsagent diagnose --source nginx --file examples/nginx/timed.jsonl --duration 30m --route /orders/:id`。支持[两种带耗时的访问日志](examples/nginx)，v0.2.0 下载包尚未包含该命令。
+
 ### 对照三份报告
 
 在上面的命令中更换 `-case` 参数。追加 `-json` 可查看实际读取的 `evidence`、缺失的 `missing` 和建议的 `findings`。
