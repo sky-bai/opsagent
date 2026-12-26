@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a [bilingual incident replay](https://sky-bai.github.io/opsagent/?lang=en) backed by the eleven fictional CLI reports. Both quick starts now link to detailed guides, a terminal recording and an architecture diagram.
+
 - Documented which examples require current source and how to test all three Go modules. The offline CI replay now checks the `slow`, `missing` and `quiet` quick-start reports.
 
 - Added `team` for shared-budget specialist replay, `experience` for scoped local case retrieval, `skill` for simulated approvals and `compare` for evidence coverage across strategies. Cloud ranking is opt-in.

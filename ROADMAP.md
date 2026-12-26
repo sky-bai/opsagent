@@ -4,15 +4,15 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
-- [Compare specialist teams](README.md#协作排查实验), recall confirmed fictional cases and simulate approval of a verification ticket.
+- [Compare specialist teams](docs/guide.md#协作排查实验), recall confirmed fictional cases and simulate approval of a verification ticket.
 
-- [Revise a read-only investigation plan](README.md#动态任务规划) with evidence gates, explicit stop reasons and an optional cloud ranker.
+- [Revise a read-only investigation plan](docs/guide.md#动态任务规划) with evidence gates, explicit stop reasons and an optional cloud ranker.
 
 - [Run a read-only MCP stdio server](examples/mcp-stdio) with scoped fictional observations and an independent client.
 
 - [Trace MCP client messages](examples/sdk-client/mcpwalk) against a fixed in-process peer.
 
-- [Replay four incidents end to end](README.md#端到端故障演练) with local snapshots, explicit evidence gaps and a reviewed next check.
+- [Replay four incidents end to end](docs/guide.md#端到端故障演练) with local snapshots, explicit evidence gaps and a reviewed next check.
 
 - [Replay Alibaba Cloud metrics and log summaries](examples/sdk-client/aliyun) with a standalone offline provider.
 

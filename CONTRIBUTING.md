@@ -106,3 +106,17 @@ go test -race ./...
 参照[安装与发布说明](RELEASING.md)核对交付物。同步维护 [嵌入资源](examples/embed.go) 和 [Docker 构建文件清单](.dockerignore)。
 
 发布前检查提交范围和历史记录，核对许可证、第三方声明与敏感信息。用全新检出验证中英文快速开始和独立 SDK 示例，再更新[变更记录](CHANGELOG.md)，注明兼容性、升级步骤和已知限制。发现安全问题请按[安全说明](SECURITY.md)私下报告。
+
+## 交互回放与插图 / Interactive replay and assets
+
+打开 [site/index.html](site/index.html) 即可本地预览。部署只发布 [Pages 工作流](.github/workflows/pages.yml) 列出的五个文件。修改内置场景时，在仓库根目录运行下列命令。请检查生成差异、两种语言的场景名称、字段单位与排查建议。只允许公开的虚构样例进入浏览器文件。
+
+Open the local HTML file in a browser. Regenerate the bundled reports after changing built-in cases, review the diff, and check labels, units and suggested checks in both languages. The exporter runs the CLI's built-in offline cases only. Never add production samples.
+
+```sh
+go run ./scripts/generate-demo
+go run ./scripts/generate-demo -check
+go test -count=1 ./scripts/generate-demo
+```
+
+[终端 GIF 生成方法 / Rebuild the terminal GIF](scripts/render-terminal.py) · [架构图 / Architecture](docs/assets/architecture.svg) · [标志 / Logo](site/logo.svg)
