@@ -158,9 +158,9 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-## filippo.io/edwards25519 v1.1.0 · BSD-3-Clause
+## filippo.io/edwards25519 v1.1.1 · BSD-3-Clause
 
-[Unmodified upstream source](https://github.com/FiloSottile/edwards25519/tree/v1.1.0).
+[Unmodified upstream source](https://github.com/FiloSottile/edwards25519/tree/v1.1.1).
 
 ```text
 Copyright (c) 2009 The Go Authors. All rights reserved.
