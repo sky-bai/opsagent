@@ -43,7 +43,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 - [Replay two access log formats](examples/sdk-client/accesslog) and compare route-level latency and error counts.
 
-- [Replay short MySQL, Redis and RabbitMQ samples](examples/sources#english) or explicitly collect from authorized test instances on the development branch.
+- [Replay short MySQL, Redis and RabbitMQ samples](examples/sources#english) or explicitly collect from authorized test instances.
+- [Schedule read-only checks](docs/monitor.md#english), follow transitions in the local dashboard and opt into cloud ranking and chat notifications.
 
 - [Install and verify](RELEASING.md) a native archive or the Linux amd64 offline container.
 

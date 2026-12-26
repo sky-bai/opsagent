@@ -4,7 +4,7 @@
 
 ## 离线试用
 
-以下操作从仓库根目录执行。开发版需从源码构建，v0.3.0 尚无这些选项。若原生包已含本目录和可执行文件，从解压根目录跳过构建即可。示例数据均为虚构。
+以下操作从仓库根目录执行。v0.4.0 已包含这些选项。若原生包已含本目录和可执行文件，从解压根目录跳过构建即可。示例数据均为虚构。
 
 ```sh
 go build -o ./opsagent ./cmd/opsagent
@@ -50,7 +50,7 @@ umask 077
 
 ## English
 
-Build the development CLI from the repository root and run the [offline examples](#离线试用) above. Skip the build if the archive already includes these files. The released v0.3.0 CLI predates these options. All fixtures are fictional. Standalone reports read just one file. The queue grows from 50 to 350 messages. In the joined example, API P95 rises from 120 to 3200 ms. The MySQL sample shows seven waiters and a four-second maximum wait. Redis hit rate is 67%. Verify the affected requests before assigning a cause.
+Build the CLI from the repository root and run the [offline examples](#离线试用) above. Skip the build if the archive already includes these files. Use v0.4.0 or later. All fixtures are fictional. Standalone reports read just one file. The queue grows from 50 to 350 messages. In the joined example, API P95 rises from 120 to 3200 ms. The MySQL sample shows seven waiters and a four-second maximum wait. Redis hit rate is 67%. Verify the affected requests before assigning a cause.
 
 `diagnose` never contacts these services. A short sample is a single JSON object up to 64 KiB with the declared service, source, actual read bounds and complete integer metrics. Both endpoints must fall in the current access-log window, including its start and excluding its end. The `samples` field preserves each interval, while `report.evidence` lists only the checks selected by the rules. Instance-wide measurements may include other applications. MySQL transaction data is separate from application pool and SQL statistics. RabbitMQ uses a standalone queue report.
 

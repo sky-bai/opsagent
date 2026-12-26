@@ -1,5 +1,7 @@
 # OpsAgent 使用手册
 
+[定时采集、告警、云端分析、群通知与本机控制台](monitor.md) · v0.4.0
+
 [返回首页](../README.md) · [English quick start](guide.en.md) · [架构与扩展](../ARCHITECTURE.md) · [设计说明](../DESIGN.md) · [贡献指南](../CONTRIBUTING.md)
 
 OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积压、网络与主机指标。每份报告保留取证顺序、缺失数据、可疑方向和建议的验证步骤。当前为早期开发预览，内置样例均为虚构数据。默认使用离线规则，可选启用模型辅助排查。
@@ -14,12 +16,12 @@ OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积�
 
 [Nginx 访问日志格式](../examples/nginx) · [应用日志、敏感信息脱敏、Linux 采样与联合排查](../examples/incident)
 
-**先选版本。** 本页跟随 `main`。[v0.3.0 下载页](https://github.com/sky-bai/opsagent/releases/tag/v0.3.0)对应[发布时的使用说明](https://github.com/sky-bai/opsagent/blob/v0.3.0/docs/guide.md)。命令行程序包含 `drill`、`replan` 和 `team`。[独立 MCP 示例](../examples/mcp-stdio)需使用 Go 1.25+ 从源码单独构建。
+**先选版本。** 本页跟随 `main`。[v0.4.0 下载页](https://github.com/sky-bai/opsagent/releases/tag/v0.4.0)对应[发布时的使用说明](https://github.com/sky-bai/opsagent/blob/v0.4.0/docs/guide.md)。命令行程序包含 `drill`、`replan` 和 `team`。[独立 MCP 示例](../examples/mcp-stdio)需使用 Go 1.25+ 从源码单独构建。
 
 在下载页选择 Linux 或 macOS 的 amd64、arm64 压缩包，按[安装与升级说明](../RELEASING.md)校验后运行 `./opsagent -case slow`。Linux amd64 也可用离线回放镜像。
 
 ```sh
-docker run --rm --read-only --network=none ghcr.io/sky-bai/opsagent:v0.3.0 -case slow
+docker run --rm --read-only --network=none ghcr.io/sky-bai/opsagent:v0.4.0 -case slow
 ```
 
 ### 对照三份报告
@@ -186,7 +188,7 @@ snapshot=$(mktemp)
 
 ## Go SDK
 
-在 Go 服务中直接导入 [pkg/sdk](../pkg/sdk/sdk.go)，传入同一服务、同一时间窗的指标。客户端使用进程内的离线规则，无需启动服务或配置模型。当前为预览接口。外部 Go 模块可用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.3.0` 固定版本。用[独立示例模块](../examples/sdk-client/main.go)从本地源码试用。
+在 Go 服务中直接导入 [pkg/sdk](../pkg/sdk/sdk.go)，传入同一服务、同一时间窗的指标。客户端使用进程内的离线规则，无需启动服务或配置模型。当前为预览接口。外部 Go 模块可用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.4.0` 固定版本。用[独立示例模块](../examples/sdk-client/main.go)从本地源码试用。
 
 ```sh
 cd examples/sdk-client
