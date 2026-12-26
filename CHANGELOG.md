@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## v0.3.0
+
+**Local incident diagnosis · 多数据源只读排查**
+
+Use the [bilingual walkthrough](https://github.com/sky-bai/opsagent/tree/v0.3.0/examples/incident) and the fictional files in the native archives. No account, database connection or model is needed.
+
+以 Nginx 为入口，按服务和时间关联应用事件、Linux 主机采样与可选数据库快照。原生包内附可复现实例。应用日志需显式标注事件类型。主机实时采样仅限 Linux，其他平台可回放。统计关联用于选择验证方向，不能单独确认根因。
+
+- Added `diagnose --source app` for explicit JSONL event categories and `--app-log`, `--host-file` and `--db-snapshot` for time-aligned evidence. Conflicting, out-of-scope or malformed exports fail without returning a partial diagnosis.
+- Added `redact` for bounded application and Nginx exports. Only allowlisted fields survive. Timestamps, service labels and event patterns can still be sensitive.
+- Added `sample-linux` for short CPU and memory observations from procfs. Snapshot replay works on macOS and Linux.
+- Existing SDK interfaces, Go 1.22 core minimum and the 11 built-in offline reports are unchanged from v0.2.0.
+
 - Added `diagnose --source nginx` and `pkg/nginxlog` for bounded local JSON Lines and timed combined exports. Both formats share two-window P95 and 5xx checks. The command does not send log data to a model.
 
 - Added Staticcheck, govulncheck and module coverage reports to pull requests, main and weekly checks. Releases require both workflows to pass on the tagged main commit. Dependabot proposes weekly updates for Go modules and Actions.

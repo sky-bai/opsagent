@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml"><img src="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/release-v0.2.0-17615b" alt="Release v0.2.0"></a>
+  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/release-v0.3.0-17615b" alt="Release v0.3.0"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.22%2B-116785" alt="Go 1.22 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-475569" alt="Apache 2.0"></a>
 </p>
@@ -31,12 +31,12 @@ Order API P95 jumps **from 120 ms to 3,200 ms** while CPU sits at 32%. Where wou
 With Go 1.22 or later, run this from any directory. Go downloads the release and its dependencies from the module source. Diagnosis runs locally with a built-in snapshot and offline rules.
 
 ```sh
-go run github.com/sky-bai/opsagent/cmd/opsagent@v0.2.0 -case slow
+go run github.com/sky-bai/opsagent/cmd/opsagent@v0.3.0 -case slow
 ```
 
-Alternatively, [download v0.2.0](https://github.com/sky-bai/opsagent/releases/tag/v0.2.0), [verify and unpack the archive](RELEASING.md), then run `./opsagent -case slow`. See the [guide for that release](https://github.com/sky-bai/opsagent/blob/v0.2.0/docs/guide.en.md).
+Alternatively, [download v0.3.0](https://github.com/sky-bai/opsagent/releases/tag/v0.3.0), [verify and unpack the archive](RELEASING.md), then run `./opsagent -case slow`. See the [guide for that release](https://github.com/sky-bai/opsagent/blob/v0.3.0/docs/guide.en.md).
 
-**Nginx on `main`.** Compare two windows from a [local access log export](examples/nginx#english) with `go run ./cmd/opsagent diagnose --source nginx --file examples/nginx/timed.jsonl --duration 30m --route /orders/:id`. This command requires request timing and is newer than the v0.2.0 binary.
+**Combine local evidence.** Use the [v0.3.0 incident walkthrough](examples/incident#english) to compare Nginx windows, project logs to a small field set and correlate application events with Linux and database snapshots. The native archives include the fixtures.
 
 ### Compare three offline reports
 
@@ -50,7 +50,7 @@ Change the `-case` value above. Append `-json` to inspect the ordered `evidence`
 
 ### From source
 
-[v0.2.0](CHANGELOG.md#v020) includes `drill`, `replan` and `team` in the CLI. Build the [standalone MCP example](examples/mcp-stdio) separately with Go 1.25+. Compare two plans on the same fictional incident.
+[v0.3.0](CHANGELOG.md#v030) includes `drill`, `replan` and `team` in the CLI. Build the [standalone MCP example](examples/mcp-stdio) separately with Go 1.25+. Compare two plans on the same fictional incident.
 
 ```sh
 git clone https://github.com/sky-bai/opsagent.git
@@ -71,7 +71,7 @@ Both plans check the API, host and logs first. The static plan spends its last t
 
 ## Go SDK preview
 
-In an external module, run `go get github.com/sky-bai/opsagent/pkg/sdk@v0.2.0`. Pass the original JSON bytes to `sdk.New().DiagnoseJSON(ctx, raw)`. Check the error before reading `report.Missing` and `report.Findings`. [Complete example](examples/sdk-client/main.go) · [Custom sources](docs/guide.en.md#custom-metric-sources)
+In an external module, run `go get github.com/sky-bai/opsagent/pkg/sdk@v0.3.0`. Pass the original JSON bytes to `sdk.New().DiagnoseJSON(ctx, raw)`. Check the error before reading `report.Missing` and `report.Findings`. [Complete example](examples/sdk-client/main.go) · [Custom sources](docs/guide.en.md#custom-metric-sources)
 
 | Question | Runnable examples |
 | --- | --- |

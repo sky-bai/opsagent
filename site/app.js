@@ -431,7 +431,7 @@
     $("pathTitle").textContent = tr("取证路径", "Evidence trail");
     $("local").textContent = tr("在终端复现", "Run locally");
     $("cmd").textContent =
-      "go run github.com/sky-bai/opsagent/cmd/opsagent@v0.2.0 -case " + key + " -json";
+      "go run github.com/sky-bai/opsagent/cmd/opsagent@v0.3.0 -case " + key + " -json";
     $("note").textContent = tr(
       "回放来自 Go 离线规则，不调用模型。终端复现需要 Go 1.22+ 和模块源访问权限。",
       "Recorded Go rule output. No model calls. The command needs Go 1.22+ and module access.",

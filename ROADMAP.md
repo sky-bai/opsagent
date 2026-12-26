@@ -4,7 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
-- [Compare two Nginx windows](examples/nginx) using a finite local export of JSON Lines or combined with request timing. This command is on `main` after v0.2.0.
+- [Compare two Nginx windows](examples/nginx) using a finite local export of JSON Lines or combined with request timing.
+- [Investigate a slow API](examples/incident) by joining validated application events, a short Linux host sample and optional database evidence. Generate replayable log projections with `redact`.
 
 - [Compare specialist teams](docs/guide.md#协作排查实验), recall confirmed fictional cases and simulate approval of a verification ticket.
 

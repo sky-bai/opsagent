@@ -28,9 +28,17 @@ type fields struct {
 	stamp, method, uri, code, elapsed string
 }
 
-func parseRecord(line []byte, format string, match filter) (sample, bool, error) {
+// Only the per-line visitor needs the method and exact status. Read keeps
+// just the reduced sample so it never retains references to whole lines.
+type record struct {
+	sample
+	method string
+	status int
+}
+
+func parseRecord(line []byte, format string, match filter) (record, bool, error) {
 	if !utf8.Valid(line) || bytes.ContainsAny(line, "\r\n") {
-		return sample{}, false, errMalformed
+		return record{}, false, errMalformed
 	}
 	var f fields
 	layout := time.RFC3339
@@ -38,42 +46,43 @@ func parseRecord(line []byte, format string, match filter) (sample, bool, error)
 		var ok bool
 		f, ok = jsonFields(line)
 		if !ok || !isoTime.MatchString(f.stamp) {
-			return sample{}, false, errMalformed
+			return record{}, false, errMalformed
 		}
 	} else {
 		m := combined.FindStringSubmatch(string(line))
 		if m == nil {
-			return sample{}, false, errMalformed
+			return record{}, false, errMalformed
 		}
 		f = fields{m[1], m[2], m[3], m[4], m[5]}
 		layout = "02/Jan/2006:15:04:05 -0700"
 	}
 	if f.elapsed == "" || f.elapsed == "-" {
-		return sample{}, false, errNoTime
+		return record{}, false, errNoTime
 	}
 	at, err := time.Parse(layout, f.stamp)
 	if err != nil || at.UTC().Year() < 1 || at.UTC().Year() > 9999 || !methodName.MatchString(f.method) || !strings.HasPrefix(f.uri, "/") || strings.ContainsAny(f.uri, " #\t\n\r\\") {
-		return sample{}, false, errMalformed
+		return record{}, false, errMalformed
 	}
 	if _, err := url.ParseRequestURI(f.uri); err != nil {
-		return sample{}, false, errMalformed
+		return record{}, false, errMalformed
 	}
 	// Match on the logged path. Don't unescape %2F into new path segments.
 	path, _, _ := strings.Cut(f.uri, "?")
 	status, err := strconv.ParseUint(f.code, 10, 16)
 	if err != nil || len(f.code) != 3 || status < 100 || status > 599 {
-		return sample{}, false, errMalformed
+		return record{}, false, errMalformed
 	}
 	if !seconds.MatchString(f.elapsed) {
-		return sample{}, false, errBadTime
+		return record{}, false, errBadTime
 	}
 	// Integer conversion avoids rounding 1.001 seconds down to 1000 ms.
 	whole, frac, _ := strings.Cut(f.elapsed, ".")
 	ms, err := strconv.ParseUint(whole+(frac + "000")[:3], 10, 32)
 	if err != nil || ms > 86_400_000 {
-		return sample{}, false, errBadTime
+		return record{}, false, errBadTime
 	}
-	return sample{at.UTC(), int(ms), status >= 500}, match.matches(f.method, path), nil
+	rec := record{sample{at.UTC(), int(ms), status >= 500}, f.method, int(status)}
+	return rec, match.matches(f.method, path), nil
 }
 
 // Decode a flat Nginx log_format escape=json projection. Never pass a decoder

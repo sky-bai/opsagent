@@ -98,6 +98,15 @@ jobs:
         if: matrix.mode == 'checks'
         run: bash scripts/check-replay.sh "$RUNNER_TEMP/opsagent"
 
+      - name: Verify Linux CPU and memory sampling on the runner
+        if: matrix.mode == 'checks'
+        run: |
+          "$RUNNER_TEMP/opsagent" sample-linux --service ci-example --interval 500ms |
+            jq -se 'length == 1 and (.[0] |
+              keys == ["cpu_pct","end","memory_pct","service","start"] and
+              .service == "ci-example" and .start != .end and
+              ([.cpu_pct, .memory_pct] | all(.[]; type == "number" and . >= 0 and . <= 100)))'
+
       - name: Run offline evaluation
         if: matrix.mode == 'checks'
         run: '"$RUNNER_TEMP/opsagent" eval -check'

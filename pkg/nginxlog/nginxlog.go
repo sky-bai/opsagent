@@ -1,6 +1,6 @@
-// Package nginxlog converts a bounded Nginx access log export into two
-// consecutive windows of aggregate metrics. It never opens files, sends data,
-// or calls a model.
+// Package nginxlog converts a bounded Nginx access log export into aggregate
+// metrics or a reduced JSON Lines projection. It never opens files, sends
+// data, or calls a model.
 //
 // A JSON Lines record must contain time_iso8601, request_method, uri, status
 // and request_time. Use Nginx log_format escape=json. Additional scalar fields
@@ -81,43 +81,15 @@ func Read(ctx context.Context, r io.Reader, opts Options) (Result, error) {
 	var result Result
 	var samples []sample
 	var latest time.Time
-	limited := &io.LimitedReader{R: r, N: MaxBytes + 1}
-	sc := bufio.NewScanner(limited)
-	sc.Buffer(nil, MaxLineBytes)
-	format := opts.Format
-	for sc.Scan() && limited.N > 0 {
-		if err := ctx.Err(); err != nil {
-			return Result{}, err
+	result.Lines, result.Filtered, err = scan(ctx, r, opts.Format, match, func(rec record) error {
+		samples = append(samples, rec.sample)
+		if rec.at.After(latest) {
+			latest = rec.at
 		}
-		result.Lines++
-		line := sc.Bytes()
-		if format == "" || format == "auto" {
-			format = "combined"
-			if bytes.HasPrefix(bytes.TrimSpace(line), []byte("{")) {
-				format = "json"
-			}
-		}
-		s, target, err := parseRecord(line, format, match)
-		if err != nil {
-			return Result{}, fmt.Errorf("nginx: line %d: %w", result.Lines, err)
-		}
-		if !target {
-			result.Filtered++
-			continue
-		}
-		samples = append(samples, s)
-		if s.at.After(latest) {
-			latest = s.at
-		}
-	}
-	if err := ctx.Err(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return Result{}, err
-	}
-	if limited.N == 0 || sc.Err() != nil {
-		return Result{}, errors.New("nginx: read failed or export exceeds 8 MiB or line limit (under 16 KiB)")
-	}
-	if len(samples) == 0 {
-		return Result{}, errors.New("nginx: no matching requests")
 	}
 	end := opts.End.UTC()
 	if end.IsZero() {
@@ -148,6 +120,48 @@ func Read(ctx context.Context, r io.Reader, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	return result, nil
+}
+
+// scan validates every line, including filtered records. Neither parser
+// errors nor callbacks may echo untrusted input.
+func scan(ctx context.Context, r io.Reader, format string, match filter, visit func(record) error) (lines, filtered int, err error) {
+	limited := &io.LimitedReader{R: r, N: MaxBytes + 1}
+	sc := bufio.NewScanner(limited)
+	sc.Buffer(nil, MaxLineBytes)
+	for sc.Scan() && limited.N > 0 {
+		if err := ctx.Err(); err != nil {
+			return 0, 0, err
+		}
+		lines++
+		line := sc.Bytes()
+		if format == "" || format == "auto" {
+			format = "combined"
+			if bytes.HasPrefix(bytes.TrimSpace(line), []byte("{")) {
+				format = "json"
+			}
+		}
+		s, target, err := parseRecord(line, format, match)
+		if err != nil {
+			return 0, 0, fmt.Errorf("nginx: line %d: %w", lines, err)
+		}
+		if !target {
+			filtered++
+			continue
+		}
+		if err := visit(s); err != nil {
+			return 0, 0, fmt.Errorf("nginx: line %d: %w", lines, err)
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, 0, err
+	}
+	if limited.N == 0 || sc.Err() != nil {
+		return 0, 0, errors.New("nginx: read failed or export exceeds 8 MiB or line limit (under 16 KiB)")
+	}
+	if filtered == lines {
+		return 0, 0, errors.New("nginx: no matching requests")
+	}
+	return lines, filtered, nil
 }
 
 // Signals returns a new API metric group for the SDK snapshot. No host,
@@ -182,14 +196,18 @@ func (o Options) validate() (filter, error) {
 	if !serviceName.MatchString(o.Service) {
 		return filter{}, errors.New("nginx: invalid service")
 	}
-	if o.Format != "" && o.Format != "auto" && o.Format != "json" && o.Format != "combined" {
-		return filter{}, errors.New("nginx: format must be auto, json or combined")
-	}
 	if o.Duration < time.Minute || o.Duration > 24*time.Hour || o.Duration%time.Minute != 0 {
 		return filter{}, errors.New("nginx: duration must be whole minutes between 1m and 24h")
 	}
 	if o.End.Nanosecond() != 0 {
 		return filter{}, errors.New("nginx: use a whole-second end time")
+	}
+	return o.selection()
+}
+
+func (o Options) selection() (filter, error) {
+	if o.Format != "" && o.Format != "auto" && o.Format != "json" && o.Format != "combined" {
+		return filter{}, errors.New("nginx: format must be auto, json or combined")
 	}
 	if o.Method != "" && !methodName.MatchString(o.Method) {
 		return filter{}, errors.New("nginx: invalid method")
