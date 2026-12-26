@@ -1,0 +1,9 @@
+{
+  "service": "checkout-demo",
+  "start": "2026-01-08T09:00:00Z",
+  "minutes": 5,
+  "entry": "api",
+  "signals": {
+    "api": {"previous_p95_ms": 300, "p95_ms": 400, "requests": 400, "errors_5xx": 0}
+  }
+}
