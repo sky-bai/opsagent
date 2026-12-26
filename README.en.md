@@ -43,6 +43,12 @@ flowchart LR
     d --> r["Evidence, gaps and next checks"]
 ```
 
+## Offline incident drill
+
+From the current source, run `go run . drill` for latency, HTTP errors, queue backlog and network pressure. Each incident shares one evidence trail across constrained tool selection, case retrieval, hypothesis ranking and review. The planner simulates function calls locally. No model requests are made.
+
+Use `go run . drill -case slow -json` for the full trace as an array. `-max-rounds 1` limits simulated choices, while rules finish the remaining checks. `-file` accepts one sanitized local snapshot and disables built-in incident history. `checks_complete` describes the checks performed. A cause still needs verification. `missing_evidence` and `no_candidate` suppress prioritization. See the [Chinese walkthrough](README.md#端到端故障演练).
+
 ## Collection settings
 
 From the root, preview the [example YAML](configs/collect.example.yaml) without starting a server or fetching metrics.

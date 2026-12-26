@@ -235,7 +235,12 @@ func (reg *Registry) analyze(ctx context.Context, name string, opts analysisOpti
 	if err := l.collect(ctx, s, name); err != nil {
 		return rcaReport{}, err
 	}
-	in := l.rcaInput(s.Entry)
+	return l.draft(ctx, s.Entry, opts, rt)
+}
+
+// draft uses exactly the observations and reviewed sources from this session.
+func (l *loopSession) draft(ctx context.Context, entry string, opts analysisOptions, rt http.RoundTripper) (rcaReport, error) {
+	in := l.rcaInput(entry)
 	result := rcaReport{Mode: "offline", Source: "rules", Conclusion: "尚未确认根因", Rechecked: l.result.Rechecked, Input: in}
 	switch {
 	case len(in.Missing) > 0:
