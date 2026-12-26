@@ -31,8 +31,8 @@ func TestEquivalentFormats(t *testing.T) {
 	// Last matching timestamp, not file order, determines the exclusive end.
 	wantEnd := time.Date(2026, 1, 8, 16, 2, 0, 0, time.UTC)
 	want := nginxlog.Result{Lines: 2,
-		Previous: nginxlog.Window{Start: wantEnd.Add(-2 * time.Minute), End: wantEnd.Add(-time.Minute), Requests: 1, P95MS: 120},
-		Current:  nginxlog.Window{Start: wantEnd.Add(-time.Minute), End: wantEnd, Requests: 1, P95MS: 1001, Errors5xx: 1},
+		Previous: nginxlog.Window{Start: wantEnd.Add(-2 * time.Minute), End: wantEnd.Add(-time.Minute), Requests: 1, P50MS: 120, P95MS: 120, P99MS: 120},
+		Current:  nginxlog.Window{Start: wantEnd.Add(-time.Minute), End: wantEnd, Requests: 1, Errors5xx: 1, P50MS: 1001, P95MS: 1001, P99MS: 1001},
 	}
 	for _, tc := range []struct{ format, input string }{
 		{"", after + "\r\n" + before}, {"auto", last + "\n" + first + "\n"},
@@ -103,8 +103,40 @@ func TestNearestRankAndStatusBoundaries(t *testing.T) {
 	o := options()
 	o.Method, o.Route = "", ""
 	got, err := nginxlog.Read(context.Background(), strings.NewReader(buf.String()), o)
-	if err != nil || got.Previous.P95MS != 0 || got.Current.P95MS != 19 || got.Current.Requests != 20 || got.Current.Errors5xx != 2 {
+	if err != nil || got.Previous.P50MS != 0 || got.Previous.P95MS != 0 || got.Previous.P99MS != 0 ||
+		got.Current.P50MS != 10 || got.Current.P95MS != 19 || got.Current.P99MS != 20 ||
+		got.Current.Requests != 20 || got.Current.Errors5xx != 2 {
 		t.Fatalf("got %+v, err=%v", got, err)
+	}
+}
+
+func TestNearestRankAfterRouteFilter(t *testing.T) {
+	// Use 100 and 101 requests to exercise exact and fractional ranks.
+	var buf strings.Builder
+	for i := 100; i >= 1; i-- {
+		fmt.Fprintln(&buf, strings.Replace(before, "0.120", fmt.Sprintf("0.%03d", i), 1))
+	}
+	for i := 201; i >= 101; i-- {
+		fmt.Fprintln(&buf, strings.Replace(after, "1.001", fmt.Sprintf("0.%03d", i), 1))
+	}
+	fmt.Fprintln(&buf, strings.Replace(before, "/orders/", "/payments/", 1))
+	fmt.Fprintln(&buf, strings.Replace(after, "/orders/", "/payments/", 1))
+
+	got, err := nginxlog.Read(context.Background(), strings.NewReader(buf.String()), options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev, cur := got.Previous, got.Current
+	if got.Filtered != 2 || prev.Requests != 100 || cur.Requests != 101 ||
+		prev.P50MS != 50 || prev.P95MS != 95 || prev.P99MS != 99 ||
+		cur.P50MS != 151 || cur.P95MS != 196 || cur.P99MS != 200 {
+		t.Fatalf("unexpected filtered windows: %+v", got)
+	}
+	want := map[string]map[string]int{"api": {
+		"previous_p95_ms": 95, "p95_ms": 196, "requests": 101, "errors_5xx": 101,
+	}}
+	if signals := got.Signals(); !reflect.DeepEqual(signals, want) {
+		t.Fatalf("unexpected SDK signals: %+v", signals)
 	}
 }
 
@@ -193,7 +225,8 @@ func FuzzRead(f *testing.F) {
 			t.Fatal("window accounting")
 		}
 		for _, w := range []nginxlog.Window{got.Previous, got.Current} {
-			if w.Requests < 1 || w.Errors5xx > w.Requests || w.End.Sub(w.Start) != options().Duration || w.P95MS < 0 || w.P95MS > 86_400_000 {
+			if w.Requests < 1 || w.Errors5xx > w.Requests || w.End.Sub(w.Start) != options().Duration ||
+				w.P50MS < 0 || w.P50MS > w.P95MS || w.P95MS > w.P99MS || w.P99MS > 86_400_000 {
 				t.Fatal("invalid window")
 			}
 		}

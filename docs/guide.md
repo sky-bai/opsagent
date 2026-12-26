@@ -36,6 +36,30 @@ docker run --rm --read-only --network=none ghcr.io/sky-bai/opsagent:v0.4.0 -case
 
 在当前源码根目录，有 Bash 和 jq 时可用 `bash scripts/check-quickstart.sh ./opsagent` 自动核对上述结果。脚本也接受解压后程序的绝对路径。若结果不符，请按[贡献指南](../CONTRIBUTING.md)提供版本、完整命令、预期和实际字段，只使用虚构数据。
 
+### 持续偏慢的接口（源码版）
+
+在仓库根目录回放[案例 001](../examples/incidents/device-command-polling)，比较相同输入的两种判定。v0.4.0 下载包未包含这个选项。
+
+```sh
+go run ./cmd/opsagent -file examples/incidents/device-command-polling/incident.json
+go run ./cmd/opsagent -file examples/incidents/device-command-polling/incident.json --api-p95-ms 1500
+go run ./cmd/opsagent diagnose --file examples/nginx/timed.jsonl --duration 30m --route '/orders/:id' --api-p95-ms 1500
+```
+
+P95 从 1,700 变到 1,710 毫秒，相对增幅不足一倍。第一条命令保持原结果。第二条命令把 1,500 毫秒设为目标，报告连续两窗达到阈值，并列出仍需补齐的证据。仅凭这两个数值不能判定轮询或数据库故障。
+
+| 前一窗 | 当前窗 | 绝对阈值信号 |
+| --- | --- | --- |
+| 低于目标 | 达到或高于目标 | P95 达到绝对阈值 |
+| 达到或高于目标 | 达到或高于目标 | 连续两窗 P95 达到绝对阈值 |
+| 任意有效值 | 低于目标 | 无 |
+
+`--api-p95-ms` 接受 1 到 1,000,000,000 的整数毫秒值，默认关闭。相对规则（至少 500 毫秒且至少翻倍）与 5xx 规则始终独立判断。仍需完整的双窗数据和大于零的前窗 P95。前窗为零时 Nginx 回放只给统计，快照校验拒绝该基线，[监控](monitor.md)标记缺失。
+
+第三条命令按路由模板过滤，在 `previous`、`current` 两窗展示样本量、P50、P95、P99。对耗时升序排列，选第 `ceil(p × n / 100)` 个值，从 1 开始计数。当前窗只有三个请求，P95 和 P99 都是最大值，不能推断长期尾延迟。P50 和 P99 只用于汇总，严格快照仍只接收原有 API 字段。
+
+Go SDK 用 `client, err := sdk.New().WithAPIP95ThresholdMS(1500)`，检查错误后调用 `client.DiagnoseJSON(ctx, raw)`。新客户端继承已注册的数据源，原客户端配置不受影响。
+
 ### 从源码运行
 
 使用 Go 1.22 或更高版本。首次构建会获取 [Go 模块依赖](../go.mod)。以下演示不需要监控账号、模型密钥或单独的数据库。

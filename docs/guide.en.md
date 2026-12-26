@@ -34,6 +34,22 @@ Use the unpacked binary, or replace `./opsagent` with `go run ./cmd/opsagent` in
 
 With Bash and jq, run `bash scripts/check-quickstart.sh ./opsagent` from the current source root. You can also pass the absolute path to an unpacked binary. For any mismatch, [report](../CONTRIBUTING.md) the version, command, expected fields and actual fields using only fictional data.
 
+### Sustained API latency (source checkout)
+
+Run these from the repository root. The v0.4.0 binaries predate this option.
+
+```sh
+go run ./cmd/opsagent -file examples/incidents/device-command-polling/incident.json
+go run ./cmd/opsagent -file examples/incidents/device-command-polling/incident.json --api-p95-ms 1500
+go run ./cmd/opsagent diagnose --file examples/nginx/timed.jsonl --duration 30m --route '/orders/:id' --api-p95-ms 1500
+```
+
+In [Case 001](../examples/incidents/device-command-polling#english), P95 rises from 1,700 to 1,710 ms. The default check requires at least 500 ms and a doubling. With a 1,500 ms target the second command flags both windows. If only the current window reaches the target, the signal describes a single breach. Below target the absolute signal clears. The relative and 5xx checks still run independently. Latency alone cannot identify the cause.
+
+`--api-p95-ms` accepts 1 to 1,000,000,000 integer milliseconds. Omit it to disable the absolute check. Both windows must be valid. With zero previous P95, Nginx replay returns summaries only, the SDK rejects the snapshot and the [monitor](monitor.md#english) marks the source missing. In Go use `client, err := sdk.New().WithAPIP95ThresholdMS(1500)`. Check the error before calling `client.DiagnoseJSON(ctx, raw)`. Provider registrations are preserved and the original client is unchanged.
+
+The third command filters a route template. Each window reports its sample count and P50, P95 and P99 in milliseconds, using one-based nearest rank `ceil(p × n / 100)`. With just three current requests, both P95 and P99 equal the maximum. Treat small samples cautiously. P50 and P99 stay out of the strict snapshot schema.
+
 ### From source
 
 Start with Go 1.22 or later. The first build may download Go modules. The following commands use fictional examples and require no model or credentials.

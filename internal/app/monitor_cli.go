@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,13 +21,14 @@ type monitorConfig struct {
 	every, window, cooldown             time.Duration
 	plain, demo, once, ai               bool
 	memory                              int64
-	port, budget                        int
+	port, budget, apiP95MS              int
 	notify                              notify.Config
 }
 
 func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorConfig, error) {
 	fs := flag.NewFlagSet("monitor", flag.ContinueOnError)
 	var c monitorConfig
+	bindAPIP95(fs, &c.apiP95MS)
 	fs.BoolVar(&c.demo, "demo", false, "只用内置演练数据，禁止外发")
 	live := fs.Bool("live", false, "允许读取已授权的实例或固定日志导出")
 	fs.StringVar(&c.service, "service", "", "非敏感服务标签，通知会包含此标签")
@@ -49,7 +51,7 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 		return c, err
 	}
 	usage := errors.New("监控参数不匹配，请用 monitor --demo --once 或查看 monitor -h")
-	if c.demo == *live || c.every < 5*time.Second || c.every > 24*time.Hour || c.cooldown < time.Minute || c.cooldown > 24*time.Hour ||
+	if c.apiP95MS != 0 && c.nginx == "" || c.demo == *live || c.every < 5*time.Second || c.every > 24*time.Hour || c.cooldown < time.Minute || c.cooldown > 24*time.Hour ||
 		c.window < time.Minute || c.window > 24*time.Hour || c.window%time.Minute != 0 ||
 		(hasFlag(fs, "dashboard") && (c.port < 1 || c.port > 65535 || c.once)) || hasFlag(fs, "history") && c.history == "" ||
 		c.budget < 1 || c.budget > 100 || (!c.ai && hasFlag(fs, "ai-budget")) {
@@ -111,6 +113,10 @@ func (reg *Registry) monitorCLI(ctx context.Context, args []string, out io.Write
 		return err
 	}
 	scope := c.service + "/" + strings.Join(c.sources, ",")
+	if c.apiP95MS != 0 {
+		reg = reg.withAPIP95(c.apiP95MS)
+		scope += "/p95=" + strconv.Itoa(c.apiP95MS)
+	}
 	if c.demo {
 		scope = "demo"
 	}

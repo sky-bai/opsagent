@@ -13,7 +13,7 @@ import (
 
 const historyLimit = 100
 
-var errJournal = errors.New("请使用独立、私有且未被占用的监控历史库，检查文件权限、版本、服务与数据源")
+var errJournal = errors.New("请使用独立、私有且未被占用的监控历史库，检查文件权限、版本、服务、数据源与延迟阈值")
 
 // One writer owns the monitor. Readers obtain a consistent snapshot; once
 // published, incidents and their nested evidence are never mutated.

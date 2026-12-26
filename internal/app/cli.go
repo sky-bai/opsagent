@@ -114,6 +114,8 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 	port := flags.Int("port", 8080, "HTTP 端口，仅用于 -serve，0 表示自动分配")
 	name := flags.String("case", "", "内置演示场景，默认 slow")
 	list := flags.Bool("list", false, "列出故障场景")
+	var apiP95MS int
+	bindAPIP95(flags, &apiP95MS)
 	file := flags.String("file", "", "读取本地脱敏指标 JSON，离线分析")
 	tools := flags.Bool("tools", false, "列出已注册工具及用途")
 	tool := flags.String("tool", "", "只取一组指标，"+strings.Join(reg.names(), " / "))
@@ -177,6 +179,12 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 	if replay && (*tools || *list || *tool != "" || *after == "") {
 		return errors.New("-after 需要非空的工具顺序，不能与 -tool、-tools 或 -list 一起使用")
 	}
+	if apiP95MS != 0 {
+		if *tools || *list || replay || *model != "" || *tool != "" && *tool != "api" {
+			return errors.New("-api-p95-ms 仅用于离线 API 快照诊断或 -tool api")
+		}
+		reg = reg.withAPIP95(apiP95MS)
+	}
 	if *tools {
 		for _, name := range reg.order {
 			if _, err := fmt.Fprintf(out, "%s\t%s\n", name, reg.byName[name].Description); err != nil {
@@ -215,6 +223,9 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 	}
 	if err != nil {
 		return err
+	}
+	if apiP95MS != 0 && s.Entry != "api" && *tool != "api" {
+		return errors.New("-api-p95-ms 需要 api 入口")
 	}
 	if replay {
 		planner, err := reg.replayPlanner(*model, *variant)

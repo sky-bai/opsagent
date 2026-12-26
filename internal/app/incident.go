@@ -93,7 +93,7 @@ func (m *monitor) summarize(at time.Time, samples []sourceSample, missing []stri
 	if len(h.get("aliyun").Signals) > 0 {
 		add("aliyun", "ECS 实例 CPU 使用率高", "核对同一实例的进程占用和请求峰值，确认是否与受影响请求重合。")
 	}
-	if len(h.get("api").Signals) > 0 {
+	if len(h.get("api").Signals) > 0 && !h.apiAtLimit() {
 		add("api", strings.Join(h.get("api").Signals, "、"), "按路由对比慢请求与失败请求，拆分网关、应用和依赖耗时。")
 	}
 	if h.has("mq", "生产快于消费") && !h.has("mq", "积压增长") {

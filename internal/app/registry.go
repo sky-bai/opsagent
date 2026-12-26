@@ -38,8 +38,9 @@ type registeredTool struct {
 
 // Registry 构造完成后只读。按名称查找用 map，列举和同优先级排序遵循注册顺序。
 type Registry struct {
-	byName map[string]registeredTool
-	order  []string
+	byName   map[string]registeredTool
+	order    []string
+	apiP95MS int
 }
 
 var identifier = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
@@ -127,5 +128,11 @@ func (s Snapshot) read(name string) (Observation, error) {
 	if err := t.validate(values); err != nil {
 		return Observation{}, err
 	}
-	return Observation{Tool: name, Values: maps.Clone(values), Signals: t.execute(maps.Clone(values))}, nil
+	signals := t.execute(maps.Clone(values))
+	if name == "api" {
+		if label := absoluteLatency(values, s.registry.apiP95MS); label != "" {
+			signals = append(signals, label)
+		}
+	}
+	return Observation{Tool: name, Values: maps.Clone(values), Signals: signals}, nil
 }
