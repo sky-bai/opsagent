@@ -21,7 +21,7 @@ func (a archive) metric(ctx context.Context, q metricQuery, token string) ([]byt
 	}
 	if q.Namespace != "acs_ecs_dashboard" || q.MetricName != "VPC_PublicIP_InternetOutRate" || q.Instance != instance || q.IP != address ||
 		q.Period != 60 || q.EndMS-q.StartMS != 300000 {
-		return nil, invalid
+		return nil, errInvalidEvidence
 	}
 	switch {
 	case q.StartMS == (startSec-300)*1000-1 && token == "":
@@ -40,7 +40,7 @@ func (a archive) metric(ctx context.Context, q metricQuery, token string) ([]byt
 		}
 		return data, err
 	default:
-		return nil, invalid
+		return nil, errInvalidEvidence
 	}
 }
 
@@ -49,12 +49,12 @@ func (a archive) logs(ctx context.Context, q logQuery) ([]byte, error) {
 		return nil, err
 	}
 	if q.Project != "demo-project" || q.Store != "summary" || q.Service != service || q.To-q.From != 300 {
-		return nil, invalid
+		return nil, errInvalidEvidence
 	}
 	switch q.From {
 	case startSec - 300:
 		if a.scenario == "baseline" {
-			return nil, invalid
+			return nil, errInvalidEvidence
 		}
 		return files.ReadFile("testdata/baseline-sls.json")
 	case startSec:
@@ -67,6 +67,6 @@ func (a archive) logs(ctx context.Context, q logQuery) ([]byte, error) {
 		}
 		return data, err
 	default:
-		return nil, invalid
+		return nil, errInvalidEvidence
 	}
 }

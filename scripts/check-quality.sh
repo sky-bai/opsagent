@@ -18,8 +18,7 @@ esac
 check_module() {
   case "$1" in
     staticcheck)
-      # Print style diagnostics too, but only block on non-style findings.
-      "$work/staticcheck" -fail='all,-ST*' ./... ;;
+      "$work/staticcheck" ./... ;;
     govulncheck)
       "$work/govulncheck" -show verbose ./... ;;
     coverage)

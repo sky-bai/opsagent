@@ -27,14 +27,14 @@ func (*backend) Driver() driver.Driver { return offlineDriver{} }
 
 type offlineDriver struct{}
 
-var unsupported = errors.New("unsupported operation")
+var errUnsupported = errors.New("unsupported operation")
 
-func (offlineDriver) Open(string) (driver.Conn, error) { return nil, unsupported }
+func (offlineDriver) Open(string) (driver.Conn, error) { return nil, errUnsupported }
 
 type connection struct{ b *backend }
 
 func (*connection) Close() error                        { return nil }
-func (*connection) Prepare(string) (driver.Stmt, error) { return nil, unsupported }
+func (*connection) Prepare(string) (driver.Stmt, error) { return nil, errUnsupported }
 func (c *connection) Begin() (driver.Tx, error) {
 	c.b.transactions.Add(1)
 	return transaction{c.b}, nil
@@ -47,7 +47,7 @@ func (tx transaction) Rollback() error { tx.b.transactions.Add(-1); return nil }
 
 func (c *connection) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
 	if q != "SELECT 1" || len(args) != 0 {
-		return nil, unsupported
+		return nil, errUnsupported
 	}
 	if c.b.simulateLock {
 		c.b.lockWaiters.Add(1)
