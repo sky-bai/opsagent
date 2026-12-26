@@ -12,4 +12,4 @@ Note changes to CLI flags, snapshot fields, SDK behavior, network access or mode
 
 - [ ] I checked the diff for secrets, private data and unexpected files.
 - [ ] I updated the relevant tests and documentation.
-- [ ] I ran the affected module tests, including the separate SDK example when applicable.
+- [ ] I ran the affected module tests, including the independent SDK and MCP examples when applicable.

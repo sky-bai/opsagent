@@ -45,7 +45,7 @@ This is a development preview. Plans describe intended work and may change with 
 - Replay [fictional incidents](examples) and inspect the ordered evidence, missing data and suggested checks.
 - Integrate the [Go SDK](pkg/sdk) with an application and [switch between two sample metric sources](examples/sdk-client/providers).
 - Explore the loopback HTTP demo and optional model-assisted triage. Validate changes offline with `go run . eval -check`.
-- Check both Go modules, the configuration template and offline evaluation in [GitHub Actions](.github/workflows/ci.yml).
+- Check the core, SDK example and MCP modules, the three quick-start cases, configuration replay and offline evaluation in [GitHub Actions](.github/workflows/ci.yml).
 - Configure simulated collection through [YAML](configs/collect.example.yaml), environment variables or explicit flags. Inspect the effective settings with `collect -check-config`.
 
 ## Next · 下一步

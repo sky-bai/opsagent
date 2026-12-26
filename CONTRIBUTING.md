@@ -6,7 +6,7 @@ OpsAgent 帮助值班工程师用只读指标排查故障。每项新功能都�
 
 ## Contributing in English
 
-Use the [quick start](README.en.md) with fictional inputs. For bugs, include the commit, command, expected behavior and observed behavior. For a change, open a focused pull request with tests and compatibility notes. Run `go test ./...` from the root and separately in `examples/sdk-client`. Use [private reporting](SECURITY.md) for security issues.
+Use the [quick start](README.en.md) with fictional inputs. For bugs, include the commit, command, expected behavior and observed behavior. For a change, open a focused pull request with tests and compatibility notes. Run `go test ./...` separately at the root, in `examples/sdk-client` (both Go 1.22+) and in `examples/mcp-stdio` (Go 1.25+). See the [module checks](#运行入口和测试) below. Use [private reporting](SECURITY.md) for security issues.
 
 ## 提出需求
 
@@ -29,6 +29,14 @@ Use the [quick start](README.en.md) with fictional inputs. For bugs, include the
 
 ## 运行入口和测试
 
+| 从仓库根目录执行 / Run from the repository root | 覆盖范围 / Scope | Go |
+| --- | --- | --- |
+| `GOWORK=off go test -mod=readonly ./...` | CLI、SDK 和内部包 / Core | 1.22+ |
+| `(cd examples/sdk-client && GOWORK=off go test -mod=readonly ./...)` | 独立调用方 / SDK consumer | 1.22+ |
+| `(cd examples/mcp-stdio && GOWORK=off go test -mod=readonly ./...)` | 独立客户端与服务端 / MCP client and server | 1.25+ |
+
+首次贡献可以从一个内置样例开始。复现一条命令，对照 [JSON 字段](README.md#对照三份报告)，写出预期与实际差异。若要改动诊断规则，请添加一个能区分“没有数据”和“数值为零”的回归测试，可参考 [TestMissingAndZero](pkg/sdk/sdk_test.go)。
+
 新脚本优先构建 `./cmd/opsagent`。兼容入口 `go run .` 共享相同的 `command.Main`。保持参数与信号处理只有一份实现。业务命令返回错误，由进程边界转换成退出码。在模块根目录运行 `go test ./...`，只测命令边界用 `go test ./internal/command`，只测应用用 `go test ./internal/app`。仅执行 `go test .` 不会覆盖内部包。
 
 修改 [Go SDK](pkg/sdk/sdk.go) 或诊断行为时，维护结构化报告和错误约定。运行 `go test ./pkg/sdk ./internal/app` 后，再从根目录运行 `(cd examples/sdk-client && GOWORK=off go test -mod=readonly ./...)`。示例有自己的 `go.mod`，主模块的 `go test ./...` 不会进入该目录。
@@ -40,12 +48,12 @@ Use the [quick start](README.en.md) with fictional inputs. For bugs, include the
 | 任务 | 检查范围 |
 | --- | --- |
 | Go 1.22.x / checks | 项目声明的最低 Go 系列。验证依赖、格式、静态检查、构建、两个模块的普通测试、配置和离线评估 |
-| Go stable / race | 使用稳定版工具链验证依赖，分别运行主模块和独立 SDK 示例的竞态测试 |
+| Go stable / race | 运行三个模块的竞态测试，并对独立 MCP 模块执行静态检查、构建与客户端探测 |
 | Archives and container | 交叉编译四份原生程序包，验证 Linux amd64 回放、容器最小权限、停止信号和离线导入 |
 
 任务只授予仓库内容读取权限，检出后不保存凭据。工作流不加载真实模型密钥或启用在线模型测试。安装工具链及下载依赖需要网络，部分测试在本机回环地址启动模拟服务。提交同一 PR 的新版本时会取消其过时运行。工作流本身不改变分支保护设置。
 
-在根目录用 Bash、Go 和 jq 复现关键检查。`GOWORK=off` 避免本机工作区影响独立示例。`gofmt -l` 有输出时显式返回失败。运行竞态测试需支持 cgo 的工具链。
+在根目录用 Bash、Go 1.25+ 和 jq 复现三个模块的关键检查。仅使用 Go 1.22 时请按上表运行前两个模块。`GOWORK=off` 避免本机工作区影响独立示例。`gofmt -l` 有输出时显式返回失败。运行竞态测试需支持 cgo 的工具链。
 
 ```bash
 set -euo pipefail
@@ -56,7 +64,7 @@ if [ -n "$files" ]; then
   printf '%s\n' "$files"
   exit 1
 fi
-for module in . examples/sdk-client; do
+for module in . examples/sdk-client examples/mcp-stdio; do
   (
     cd "$module"
     go mod download
@@ -71,7 +79,7 @@ bash scripts/check-replay.sh ./bin/opsagent
 ./bin/opsagent eval -check
 ```
 
-[回放脚本](scripts/check-replay.sh) 验证示例文件中的四项配置、环境变量与参数的覆盖顺序，以及固定时刻的消息积压快照。修改示例时同步验证预期。`eval -check` 使用内置场景，若用例为空、存在失败、发生模型请求、有已知词元消耗或用量不完整，命令会失败。
+[回放脚本](scripts/check-replay.sh)先调用[入门检查](scripts/check-quickstart.sh)，再验证配置覆盖、消息积压快照、排查演练、重新规划与协作场景。修改示例时同步验证预期。`eval -check` 使用内置场景，若用例为空、存在失败、发生模型请求、有已知词元消耗或用量不完整，命令会失败。
 
 ## 提交改动
 
