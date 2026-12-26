@@ -1,4 +1,4 @@
-"""Measure a prebuilt OpsAgent with Python 3.8+ on macOS or Linux."""
+"""Measure a prebuilt OpsAgent with Python 3.8+ on macOS or Linux (GNU time)."""
 import json
 import os
 import signal
@@ -46,15 +46,26 @@ def measure(argv, rows=0):
 
 
 def run(argv, rows):
-    monitor = argv[1] == "monitor"
+    # Linux can carry the Python launcher's high-water mark across exec.
+    # GNU time forks from a small process and reports its own child's peak.
+    # The elapsed and CPU times include the small cost of the Linux wrapper.
+    if sys.platform == "linux":
+        with tempfile.TemporaryDirectory() as directory:
+            peak = os.path.join(directory, "rss")
+            command = ["/usr/bin/time", "-f", "%M", "-o", peak, *argv]
+            return collect(command, rows, argv[1], peak)
+    return collect(argv, rows, argv[1], None)
+
+
+def collect(argv, rows, mode, peak):
+    monitor = mode == "monitor"
     rounds = 0
     read_fd, write_fd = os.pipe()
     with os.fdopen(read_fd, "rb") as output, os.fdopen(write_fd, "wb") as writer:
         actions = [(os.POSIX_SPAWN_DUP2, write_fd, 1),
                    (os.POSIX_SPAWN_OPEN, 2, os.devnull, os.O_WRONLY, 0)]
-        # Spawn directly to avoid copying the Python heap into the child's peak RSS.
         start = time.perf_counter()
-        pid = os.posix_spawn(argv[0], argv, {}, file_actions=actions)
+        pid = os.posix_spawn(argv[0], argv, {}, file_actions=actions, setpgroup=0)
         try:
             writer.close()
             signal.alarm(30)
@@ -63,24 +74,32 @@ def run(argv, rows):
                     check_round(json.loads(line), rounds, rows)
                     rounds += 1
                     if rounds == ROUNDS:
-                        os.kill(pid, signal.SIGTERM)
+                        # GNU time ignores SIGINT while waiting. OpsAgent
+                        # handles it by cancelling the current monitor loop.
+                        os.killpg(pid, signal.SIGINT)
             else:
                 data = output.read()
             _, status, usage = os.wait4(pid, 0)
             elapsed = time.perf_counter() - start
         except BaseException:
-            os.kill(pid, signal.SIGKILL)
+            os.killpg(pid, signal.SIGKILL)
             os.waitpid(pid, 0)
             raise
         finally:
             signal.alarm(0)
 
     if os.WIFSIGNALED(status):
-        sys.exit(f"{argv[1]} killed by signal {os.WTERMSIG(status)}")
+        sys.exit(f"{mode} killed by signal {os.WTERMSIG(status)}")
     if os.WEXITSTATUS(status) != 0:
-        sys.exit(f"{argv[1]} exited with code {os.WEXITSTATUS(status)}")
+        sys.exit(f"{mode} exited with code {os.WEXITSTATUS(status)}")
     cpu = usage.ru_utime + usage.ru_stime
-    rss = usage.ru_maxrss / (1024 ** 2 if sys.platform == "darwin" else 1024)
+    if peak:
+        with open(peak, encoding="ascii") as stats:
+            rss = int(stats.read()) / 1024
+    else:
+        rss = usage.ru_maxrss / 1024 ** 2
+    if rss <= 0:
+        raise ValueError
     result = {"wall_ms": elapsed * 1000, "cpu_ms": cpu * 1000, "peak_rss_mib": rss}
     if monitor:
         if rounds < ROUNDS:

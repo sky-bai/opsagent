@@ -35,6 +35,7 @@ jobs:
           go build -mod=readonly -trimpath -buildvcs=false -ldflags='-s -w' -o "$RUNNER_TEMP/opsagent" ./cmd/opsagent
       - name: Measure five offline workloads
         run: |
+          /usr/bin/time --version | head -1
           python3 scripts/measure-resources.py "$RUNNER_TEMP/opsagent" > "$RUNNER_TEMP/usage.json"
           {
             echo '### OpsAgent process sample'
