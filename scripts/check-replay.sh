@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Run at the repository root with a compiled CLI. No server or model is needed.
+# Run from the repository root or an extracted distribution. No server or model is needed.
 set -euo pipefail
 cli=${1:?pass the path to the opsagent binary}
-bash scripts/check-quickstart.sh "$cli"
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+bash "$script_dir/check-quickstart.sh" "$cli"
 config=configs/collect.example.yaml
 unset OPSAGENT_COLLECT_PROVIDER OPSAGENT_COLLECT_CASE OPSAGENT_COLLECT_WINDOW_MINUTES OPSAGENT_COLLECT_TIMEOUT
 
