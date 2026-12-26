@@ -38,6 +38,8 @@ Alternatively, [download v0.4.0](https://github.com/sky-bai/opsagent/releases/ta
 
 **Combine local evidence.** Use the [v0.4.0 incident walkthrough](examples/incident#english) to compare Nginx windows, project logs to a small field set and correlate application events with Linux and database snapshots. The native archives include the fixtures.
 
+**Case 001.** [Why did the API wait another 650 ms after the print result became readable?](examples/incidents/device-command-polling#english) Replay a fictional request from a source checkout and compare its spans with the job timeline.
+
 **Incident monitor.** [Follow an alert through recovery](docs/monitor.md#english) or [replay short samples](examples/sources#english). From an unpacked native archive, run the command below and open the [loopback dashboard](http://127.0.0.1:8787/). The demo needs no credentials.
 
 ```sh

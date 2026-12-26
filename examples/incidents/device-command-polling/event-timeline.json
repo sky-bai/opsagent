@@ -1,0 +1,12 @@
+{
+  "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "job": "demo-label",
+  "dispatch_ack_ms": 40,
+  "poll_interval_ms": 800,
+  "event_received_ms": 930,
+  "result_visible_ms": 990,
+  "polls": [
+    {"start_ms": 840, "hit": false},
+    {"start_ms": 1640, "hit": true}
+  ]
+}

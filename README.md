@@ -38,6 +38,8 @@ go run github.com/sky-bai/opsagent/cmd/opsagent@v0.4.0 -case slow
 
 **联合排查**　[用 v0.4.0 复现一次接口变慢](examples/incident)，对比 Nginx 访问日志，脱敏并关联应用事件、Linux 采样和数据库快照。原生安装包自带示例，离线即可运行。
 
+**排障案例 001**　[标签打印成功了，接口为什么还多等了 650 毫秒？](examples/incidents/device-command-polling) 在源码仓库里回放虚构请求，用调用链和任务时间线验证轮询延迟。
+
 **自动监控**　[用虚构数据体验告警与恢复](docs/monitor.md)，或[回放 MySQL、Redis 和 RabbitMQ 采样](examples/sources)。下载并解压后运行以下命令，再打开[本机控制台](http://127.0.0.1:8787/)。演练不需要密钥。
 
 ```sh
