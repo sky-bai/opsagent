@@ -94,6 +94,7 @@ func TestMonitorTransitionsAndPrivacy(t *testing.T) {
 }
 
 func TestMonitorFailuresRetainRules(t *testing.T) {
+	t.Setenv("OLLAMA_API_KEY", lessonFakeKey)
 	for _, reply := range []string{"bad", `{"message":{"role":"assistant","content":"run arbitrary commands"},"done":true,"done_reason":"stop"}`} {
 		m := newTestMonitor(t)
 		m.cfg.ai = true

@@ -69,7 +69,7 @@ flowchart LR
 
 ## 监控与告警
 
-[monitor](internal/app/monitor_cli.go) 在一轮内并发采集，完成后再等待下一轮。日志按整分钟对齐，实例观测保留自身时间。短采样不能替代历史窗口查询。[告警状态](internal/app/incident.go) 按信号和缺失集合去重。模型仅能在现有证据支持的候选中排序。采集、云端分析和通知分别显式启用。
+[monitor](internal/app/monitor_cli.go) 在一轮内并发采集，完成后再等待下一轮。日志按整分钟对齐，实例观测保留自身时间。短采样不能替代历史窗口查询。[告警状态](internal/app/incident.go) 按信号和缺失集合去重。模型仅能在现有证据支持的候选中排序。[发送前](internal/app/monitor_evidence.go)按来源筛选指标并生成固定候选说明。[进程预算](internal/app/monitor_budget.go)在发起请求前原子扣次，所有提供方都由 Go 校验候选引用。[配置及用量口径](docs/monitor-ai.md)采集、云端分析和通知分别显式启用。
 
 [历史库](internal/app/incident_store.go) 用独立的 bbolt 文件保存最近 100 条变更。控制台通过本机只读 HTTP 查看快照，无更新接口。监控历史、旧 HTTP 任务库与五分钟服务健康统计各自独立。[运行约束](docs/monitor.md)
 

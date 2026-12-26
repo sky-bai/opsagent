@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [告警排序](docs/monitor-ai.md)新增 DeepSeek 官方接口与 OpenAI Responses API，支持进程级次数预算、单次输出上限和已知或未知用量统计。
+- [Monitor ranking](docs/monitor-ai.md#english) adds opt-in DeepSeek and OpenAI providers, per-process admission limits, output caps and explicit accounting for missing usage.
+
 - [单服务 CRI 导出](examples/cri)支持固定窗口和监控。`tail` 在 Linux 和 macOS 上按检查点汇总 CRI 或业务结果 JSONL，报告轮转和截断缺口。
 - [CRI replay and incremental reads](examples/cri#english) add fixed-window diagnosis, monitoring and resumable local batches with rotation and truncation warnings.
 
