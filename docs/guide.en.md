@@ -10,12 +10,12 @@ Run commands from the repository root unless a section specifies a different dir
 
 ## Quick start
 
-**Choose a version.** For a downloaded binary see the [v0.1.0 guide](https://github.com/sky-bai/opsagent/blob/v0.1.0/README.en.md). This page tracks `main`. Use current source for `drill`, `replan`, `team` and the [standalone MCP server](../examples/mcp-stdio). These arrived [after v0.1.0](../CHANGELOG.md#unreleased).
+**Choose a version.** This page tracks `main`. The [v0.2.0 CLI](https://github.com/sky-bai/opsagent/releases/tag/v0.2.0) includes `drill`, `replan` and `team`. See the [tagged guide](https://github.com/sky-bai/opsagent/blob/v0.2.0/docs/guide.en.md) for matching commands. Build the [MCP example](../examples/mcp-stdio) separately from source with Go 1.25+.
 
-Download a [v0.1.0 archive](https://github.com/sky-bai/opsagent/releases/tag/v0.1.0) for Linux or macOS on amd64 or arm64. [Verify the checksum](../RELEASING.md) before running `./opsagent -case slow`. The offline replay image targets Linux amd64.
+Download a [v0.2.0 archive](https://github.com/sky-bai/opsagent/releases/tag/v0.2.0) for Linux or macOS on amd64 or arm64. [Verify the checksum](../RELEASING.md) before running `./opsagent -case slow`. The offline replay image targets Linux amd64.
 
 ```sh
-docker run --rm --read-only --network=none ghcr.io/sky-bai/opsagent:v0.1.0 -case slow
+docker run --rm --read-only --network=none ghcr.io/sky-bai/opsagent:v0.2.0 -case slow
 ```
 
 ### Compare three offline reports
@@ -95,7 +95,7 @@ Explicit flags override environment variables, then YAML, then defaults. The fou
 
 Import [pkg/sdk](../pkg/sdk/sdk.go) for in-process, offline diagnosis. Call `sdk.New().Diagnose(ctx, snapshot)` for a Go value or `DiagnoseJSON(ctx, raw)` to validate the original bytes. Both accept up to 64 KiB of encoded input. Check invalid input with `errors.Is(err, sdk.ErrInvalidSnapshot)`. Omit unavailable metric groups and check `report.Missing` for missing evidence. Each finding includes a hypothesis, its sources and a verification step.
 
-The [standalone example](../examples/sdk-client/main.go) uses a local module replacement. External modules can pin the SDK with `go get github.com/sky-bai/opsagent/pkg/sdk@v0.1.0`. Run its tests separately from the root module.
+The [standalone example](../examples/sdk-client/main.go) uses a local module replacement. External modules can pin the SDK with `go get github.com/sky-bai/opsagent/pkg/sdk@v0.2.0`. Run its tests separately from the root module.
 
 ```sh
 cd examples/sdk-client

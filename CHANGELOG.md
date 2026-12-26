@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v0.2.0
+
+**Evidence-driven replay · 按证据调整排查计划**
+
+Run `./opsagent replan -static` and `./opsagent replan` to compare a fixed plan with a plan that follows new evidence. Try `./opsagent drill` for four end-to-end incidents. Both work offline with fictional data.
+
+本版新增动态规划、协作排查和端到端演练。原有 11 个内置场景的离线 JSON 报告与 v0.1.0 一致。Go SDK 接口及主模块最低 Go 版本（1.22）保持不变。独立示例需从源码构建，MCP 示例要求 Go 1.25+。云端推理需显式启用。
+
+**Compatibility.** The 11 built-in offline JSON reports match v0.1.0. The Go SDK and Go 1.22 minimum for the core module are unchanged. Build the separate SDK and MCP examples from source. MCP requires Go 1.25+. Model access remains opt-in.
+
 - Added a [bilingual incident replay](https://sky-bai.github.io/opsagent/?lang=en) backed by the eleven fictional CLI reports. Both quick starts now link to detailed guides, a terminal recording and an architecture diagram.
 
 - Documented which examples require current source and how to test all three Go modules. The offline CI replay now checks the `slow`, `missing` and `quiet` quick-start reports.

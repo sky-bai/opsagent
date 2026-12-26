@@ -7,7 +7,7 @@ Choose a [release](https://github.com/sky-bai/opsagent/releases) and an empty di
 以下示例在 Linux x86-64 上运行。Apple 芯片的 Mac 将 `linux_amd64` 换成 `darwin_arm64`。务必逐步确认命令成功。校验值可以发现文件损坏。独立验证发布者身份还需要可信的外部凭据。
 
 ```sh
-version=v0.1.0
+version=v0.2.0
 base="https://github.com/sky-bai/opsagent/releases/download/$version"
 file="opsagent_$version"_linux_amd64.tar.gz
 curl -fLO "$base/SHA256SUMS" && curl -fLO "$base/$file" &&
@@ -15,7 +15,7 @@ curl -fLO "$base/SHA256SUMS" && curl -fLO "$base/$file" &&
   tar -xzf "$file" && ./opsagent -case slow
 ```
 
-Expect `orders-api`, a P95 increase from 120 to 3,200 ms and a database lead to investigate. Samples are synthetic. The program works without a model key. The SDK can be pinned in an external Go module with `go get github.com/sky-bai/opsagent/pkg/sdk@v0.1.0`.
+Expect `orders-api`, a P95 increase from 120 to 3,200 ms and a database lead to investigate. Samples are synthetic. The program works without a model key. The SDK can be pinned in an external Go module with `go get github.com/sky-bai/opsagent/pkg/sdk@v0.2.0`.
 
 ## Container · 容器
 
@@ -28,9 +28,9 @@ curl -fLO "$base/$image_file" &&
 ```
 
 ```sh
-docker load -i opsagent_v0.1.0_docker_linux_amd64.tar.gz
+docker load -i opsagent_v0.2.0_docker_linux_amd64.tar.gz
 docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
-  --security-opt=no-new-privileges=true ghcr.io/sky-bai/opsagent:v0.1.0 -case slow
+  --security-opt=no-new-privileges=true ghcr.io/sky-bai/opsagent:v0.2.0 -case slow
 ```
 
 镜像仅用于离线回放，无 Shell、系统 CA 证书包和默认可写数据目录。外部配置需单独只读挂载。`-serve` 仅监听容器内的回环地址，端口映射无法把它变成外部服务。镜像不包含模型或真实监控数据。Apple 芯片的 Mac 优先选原生程序包。
