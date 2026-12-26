@@ -16,12 +16,13 @@ import (
 	"github.com/sky-bai/opsagent/pkg/nginxlog"
 )
 
-type evidenceFiles struct{ app, host, db string }
+type evidenceFiles struct{ app, host, db, mysql, redis string }
 
 type exportReport struct {
 	nginxlog.Result
 	Application *applog.Result          `json:"application,omitempty"`
 	Host        *linuxhost.SampleResult `json:"host,omitempty"`
+	Samples     []sourceSample          `json:"samples,omitempty"`
 	Database    []string                `json:"database_groups,omitempty"`
 	Report      *Report                 `json:"report"`
 	SkipReason  string                  `json:"skip_reason,omitempty"`
@@ -31,7 +32,7 @@ type exportReport struct {
 // comparison window. Never silently shift a supplemental source to fit it.
 func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("diagnose", flag.ContinueOnError)
-	source := fs.String("source", "nginx", "nginx（入口与可选补充证据）或 app（单窗日志统计）")
+	source := fs.String("source", "nginx", "nginx（入口与可选补充证据）、app（单窗日志统计）或 mysql、redis、rabbitmq（短采样文件）")
 	path := fs.String("file", "", "单服务固定导出文件，最多 8 MiB（必填）")
 	var opts nginxlog.Options
 	fs.StringVar(&opts.Service, "service", "", "服务名，单独读取 Nginx 时默认 nginx，其他模式必填")
@@ -43,12 +44,20 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 	fs.StringVar(&files.app, "app-log", "", "同服务的应用事件 JSONL")
 	fs.StringVar(&files.host, "host-file", "", "当前窗内的 sample-linux 快照")
 	fs.StringVar(&files.db, "db-snapshot", "", "同服务、同窗的 db 或 sql 快照（仅这些组）")
+	fs.StringVar(&files.mysql, "mysql-file", "", "当前窗内的 MySQL 事务与锁等待短采样")
+	fs.StringVar(&files.redis, "redis-file", "", "当前窗内的 Redis 短采样")
 	if err := parseLocal(ctx, fs, args, out); err != nil {
 		return err
 	}
 	usage := errors.New("请指定数据源和文件，联合排查及 app 模式需指定服务名，详见 diagnose -h")
 	if *path == "" {
 		return usage
+	}
+	if metricGroup(*source) != "" {
+		if opts.Service == "" || hasFlag(fs, "method", "route", "format", "duration", "end", "app-log", "host-file", "db-snapshot", "mysql-file", "redis-file") {
+			return usage
+		}
+		return reg.diagnoseSample(ctx, *path, *source, opts.Service, *asJSON, out)
 	}
 	if hasFlag(fs, "end") {
 		var err error
@@ -58,7 +67,7 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 		}
 	}
 	if *source == "app" {
-		if opts.Service == "" || hasFlag(fs, "method", "route", "format", "app-log", "host-file", "db-snapshot") {
+		if opts.Service == "" || hasFlag(fs, "method", "route", "format", "app-log", "host-file", "db-snapshot", "mysql-file", "redis-file") {
 			return usage
 		}
 		app, err := readEvents(ctx, *path, opts)
@@ -74,6 +83,7 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 	if *source != "nginx" ||
 		(hasFlag(fs, "app-log") && files.app == "") ||
 		(hasFlag(fs, "host-file") && files.host == "") ||
+		(hasFlag(fs, "mysql-file") && files.mysql == "") || (hasFlag(fs, "redis-file") && files.redis == "") ||
 		(hasFlag(fs, "db-snapshot") && files.db == "") {
 		return usage
 	}
@@ -153,6 +163,21 @@ func (reg *Registry) joinExports(ctx context.Context, opts nginxlog.Options, acc
 		}
 		sources = append(sources, "数据库快照")
 	}
+	for _, file := range []struct{ source, path string }{{"mysql", files.mysql}, {"redis", files.redis}} {
+		if file.path == "" {
+			continue
+		}
+		s, err := reg.readSample(file.path, file.source, opts.Service)
+		if err != nil {
+			return exportReport{}, fmt.Errorf("%s 采样读取失败: %w", file.source, err)
+		}
+		if s.Start.Before(window.Start) || !s.End.Before(window.End) {
+			return exportReport{}, errors.New("短采样起止时间必须都在当前窗内")
+		}
+		response.Samples = append(response.Samples, s)
+		snapshot.Signals[file.source] = s.Metrics
+		sources = append(sources, file.source+" 短采样")
+	}
 	if err := ctx.Err(); err != nil {
 		return exportReport{}, err
 	}
@@ -195,6 +220,9 @@ func (r exportReport) writeText(reg *Registry, out io.Writer, service string) er
 	}
 	if h := r.Host; h != nil {
 		fmt.Fprintf(&b, "Linux 短采样 %s 至 %s，CPU %d%%，内存 %d%%。\n", h.Start.Format(time.RFC3339Nano), h.End.Format(time.RFC3339Nano), h.CPUPercent, h.MemoryPercent)
+	}
+	for _, s := range r.Samples {
+		fmt.Fprintf(&b, "%s 短采样 %s 至 %s，指标仅反映采样时段。\n", s.Source, s.Start.Format(time.RFC3339Nano), s.End.Format(time.RFC3339Nano))
 	}
 	if len(r.Database) > 0 {
 		fmt.Fprintf(&b, "同窗数据库指标组 %s。\n", strings.Join(r.Database, ", "))

@@ -14,6 +14,9 @@
 !pkg/nginxlog/*.go
 !pkg/applog/*.go
 !pkg/linuxhost/*.go
+!pkg/mysqlstats/*.go
+!pkg/rabbitstats/*.go
+!pkg/redisstats/*.go
 !pkg/provider/*.go
 !pkg/sdk/*.go
 **/*_test.go

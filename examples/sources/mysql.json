@@ -1,0 +1,7 @@
+{
+  "service": "orders-api",
+  "source": "mysql",
+  "start": "2026-01-08T01:55:01.100Z",
+  "end": "2026-01-08T01:55:01.130Z",
+  "metrics": {"oldest_trx_ms": 92000, "lock_waiters": 7, "max_lock_wait_ms": 4000}
+}

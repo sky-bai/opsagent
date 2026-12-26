@@ -1,0 +1,7 @@
+{
+  "service": "billing-consumer",
+  "source": "rabbitmq",
+  "start": "2026-01-08T01:56:00Z",
+  "end": "2026-01-08T01:56:10Z",
+  "metrics": {"previous_lag": 50, "lag": 350, "in_per_s": 80, "out_per_s": 50}
+}
