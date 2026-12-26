@@ -79,6 +79,41 @@ func TestCases(t *testing.T) {
 	}
 }
 
+func TestHitRateDropBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		hits, misses int64
+		wantPct      float64
+		want         finding
+	}{
+		{"9 points", 8900, 1100, 89, finding{Signal: "inconclusive", Next: "collect_more_evidence"}},
+		{"10 points", 8800, 1200, 88, finding{Signal: "hit_rate_drop", Next: "inspect_miss_distribution"}},
+		{"11 points", 8700, 1300, 87, finding{Signal: "hit_rate_drop", Next: "inspect_miss_distribution"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mid := cut{"node-a", "epoch-1", 900, 9800, 200, 2, 30, count(160)}
+			s := sample{Cuts: [3]cut{
+				{"node-a", "epoch-1", 0, 0, 0, 0, 0, count(0)},
+				mid,
+				{"node-a", "epoch-1", 1800, mid.Hits + tc.hits, mid.Misses + tc.misses, 4, 60, count(320)},
+			}}
+			r, err := analyze(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Before == nil || r.Now == nil || r.Before.HitPct == nil || r.Now.HitPct == nil {
+				t.Fatalf("missing hit rate: %+v", r)
+			}
+			if *r.Before.HitPct != 98 || *r.Now.HitPct != tc.wantPct {
+				t.Errorf("hit rates = %g%% -> %g%%, want 98%% -> %g%%", *r.Before.HitPct, *r.Now.HitPct, tc.wantPct)
+			}
+			if !slices.Equal(r.Findings, []finding{tc.want}) {
+				t.Errorf("findings = %+v, want only %+v", r.Findings, tc.want)
+			}
+		})
+	}
+}
+
 func TestBoundaries(t *testing.T) {
 	for _, tc := range []struct {
 		name, want string
