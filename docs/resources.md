@@ -41,6 +41,19 @@ Apple M1，macOS 15.1，Go 1.27.5，Python 3.10.10。原生程序 9,158,642 字�
 | 内置演示 | 4 | 15.01 | 5.33 | 0.04% | 9.49 |
 | 每轮读取 10,000 行 | 4 | 15.06 | 76.46 | 0.51% | 14.46 |
 
+## CRI 增量读取 · Incremental reads
+
+2026-12-26，用[源码 1268bb7](https://github.com/sky-bai/opsagent/tree/1268bb74d4035301c0c4c314cf5dc4d7a50201a8)测量 [`tail --source cri`](../examples/cri)。每个平台运行一个进程，首轮读取 10,000 行，随后三轮各追加 100 行。共 10,300 行，每行 139 字节，最终偏移 1,431,700。每批预算 4 MiB。脚本逐轮校验计数、首尾偏移、完整性和缺口标志。第 4 轮输出后立即发送 SIGINT，测的是汇总输出到进程退出，未要求最后一次检查点已经落盘。
+
+| 环境与原始数据 | 总耗时（秒） | CPU 总时间（毫秒） | 平均单核占用 | 峰值 RSS（MiB） |
+| --- | ---: | ---: | ---: | ---: |
+| [macOS arm64](resources/cri-darwin-arm64.json) | 15.13 | 76.14 | 0.50% | 17.58 |
+| [Linux amd64](resources/cri-linux-amd64.json) | 15.04 | 38.16 | 0.25% | 14.59 |
+
+两端都使用 Go 1.27.5。Apple M1 使用 macOS 15.1、Python 3.10.10，程序 9,261,762 字节。[GitHub Linux 运行记录](https://github.com/sky-bai/opsagent/actions/runs/51928921528)使用 Ubuntu 24.04、4 个逻辑 CPU、Python 3.12.3，程序 9,879,712 字节。每次只处理新增完整行，检查点保存在临时目录。与上方固定窗口的输入格式、行数和统计逻辑均有差异，不能据此计算加速比。
+
+The `tail_cri` sample starts with 10,000 synthetic CRI rows and appends 100 before each of three more polls. Peak RSS covers one process. Average single-core CPU includes three five-second waits. This short run measures process cost including local checkpoint handling. It does not estimate sustained throughput or verify the final checkpoint after SIGINT.
+
 ## 复现 · Reproduce
 
 在源码根目录使用 Go 和 Python 3.8+，脚本支持 macOS 与 Linux，Linux 需要安装 GNU time（`/usr/bin/time`）。首次获取构建依赖可能需要网络。请用预先构建的程序，以免把 Go 编译器开销算入诊断。
@@ -54,4 +67,4 @@ python3 scripts/measure-resources.py "$PWD/bin/opsagent"
 
 也可在 GitHub Actions 手动运行 **Runtime resource sample**。工作流在临时 Linux 运行器上构建程序，将版本、文件大小和 JSON 结果写入本次运行摘要。仅修改测量脚本或对应工作流的 PR 会自动触发这项额外检查。
 
-The tables show a short synthetic sample, with no application servers, models, notifications, dashboard or on-disk history. The three one-shot rows show median wall time, median user plus system CPU time and median peak resident memory (MiB) with its range, after one warm-up and five measured runs. The monitor rows show four rounds in one process, three five-second waits, total CPU time, average utilization of one core including waits and peak RSS. Each log round rereads the same 10,000 records. Exclude build time and the Python driver. Recheck with representative traffic before sizing a deployment.
+The tables show a short synthetic sample, with no application servers, models, notifications, dashboard or on-disk history. The three one-shot rows show median wall time, median user plus system CPU time and median peak resident memory (MiB) with its range, after one warm-up and five measured runs. The monitor rows show four rounds in one process, three five-second waits, total CPU time, average utilization of one core including waits and peak RSS. Each fixed-window monitor round rereads the same 10,000 records. Exclude build time and the Python driver. Recheck with representative traffic before sizing a deployment.

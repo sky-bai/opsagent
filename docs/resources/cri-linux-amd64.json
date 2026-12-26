@@ -1,0 +1,18 @@
+{
+  "source": "1268bb74d4035301c0c4c314cf5dc4d7a50201a8",
+  "platform": "linux-amd64",
+  "rows_by_round": [
+    10000,
+    100,
+    100,
+    100
+  ],
+  "bytes_per_row": 139,
+  "tail_cri": {
+    "wall_ms": 15042.9351,
+    "cpu_ms": 38.159,
+    "peak_rss_mib": 14.5898,
+    "rounds": 4,
+    "cpu_one_core_pct": 0.2537
+  }
+}
