@@ -54,7 +54,22 @@ type Finding struct {
 
 // Client has immutable configuration. Its zero value supports offline diagnosis.
 // Concurrent collection requires a concurrency-safe provider.
-type Client struct{ sources *sourceSet }
+type Client struct {
+	sources  *sourceSet
+	apiP95MS int
+}
+
+// WithAPIP95ThresholdMS returns a new client that also flags API P95 at or
+// above ms (1..1,000,000,000). It distinguishes one high window from two.
+// The receiver, snapshot format and relative latency rule are unchanged.
+func (c *Client) WithAPIP95ThresholdMS(ms int) (*Client, error) {
+	if err := app.ValidateAPIP95Threshold(ms); err != nil {
+		return nil, err
+	}
+	configured := *c
+	configured.apiP95MS = ms
+	return &configured, nil
+}
 
 // New creates an offline client. It opens no connections.
 func New() *Client { return &Client{} }
@@ -76,7 +91,7 @@ func (c *Client) Diagnose(ctx context.Context, snapshot Snapshot) (Report, error
 // Both methods return a zero Report on error and preserve context cancellation.
 // Missing evidence in a valid snapshot is reported in Report.Missing.
 func (c *Client) DiagnoseJSON(ctx context.Context, raw []byte) (Report, error) {
-	r, err := app.DiagnoseSnapshot(ctx, raw)
+	r, err := app.DiagnoseSnapshot(ctx, raw, c.apiP95MS)
 	if errors.Is(err, app.ErrInvalidSnapshot) {
 		return Report{}, ErrInvalidSnapshot
 	}

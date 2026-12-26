@@ -111,6 +111,10 @@ func report(s Snapshot, h History) Report {
 	if len(h.get("host").Signals) > 0 {
 		add("主机资源使用率高", "按进程查看资源使用和限流记录，与请求变慢的时间对齐。", "host")
 	}
+	if h.apiAtLimit() {
+		api := h.get("api")
+		add(strings.Join(api.Signals, "、"), fmt.Sprintf("前窗 P95 %d ms，当前窗 P95 %d ms，阈值 %d ms。核对样本量和路由，再对照慢请求与失败请求的链路。", api.Values["previous_p95_ms"], api.Values["p95_ms"], s.registry.apiP95MS), "api")
+	}
 	for _, o := range h {
 		if verify := s.registry.byName[o.Tool].Verify; !o.Missing && len(o.Signals) > 0 && verify != "" {
 			add(strings.Join(o.Signals, "、"), verify, o.Tool)

@@ -35,6 +35,8 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 	source := fs.String("source", "nginx", "nginx（入口与可选补充证据）、app（单窗日志统计）或 mysql、redis、rabbitmq（短采样文件）")
 	path := fs.String("file", "", "单服务固定导出文件，最多 8 MiB（必填）")
 	var opts nginxlog.Options
+	var apiP95MS int
+	bindAPIP95(fs, &apiP95MS)
 	fs.StringVar(&opts.Service, "service", "", "服务名，单独读取 Nginx 时默认 nginx，其他模式必填")
 	bindLogFilter(fs, &opts)
 	fs.DurationVar(&opts.Duration, "duration", 30*time.Minute, "每窗长度，1m 至 24h 的整分钟")
@@ -50,7 +52,7 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 		return err
 	}
 	usage := errors.New("请指定数据源和文件，联合排查及 app 模式需指定服务名，详见 diagnose -h")
-	if *path == "" {
+	if *path == "" || apiP95MS != 0 && *source != "nginx" {
 		return usage
 	}
 	if metricGroup(*source) != "" {
@@ -97,6 +99,7 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 	if err != nil {
 		return err
 	}
+	reg = reg.withAPIP95(apiP95MS)
 	response, err := reg.joinExports(ctx, opts, access, files)
 	if err != nil {
 		return err
@@ -211,7 +214,7 @@ func (r exportReport) writeText(reg *Registry, out io.Writer, service string) er
 	}
 	fmt.Fprintf(&b, "\n日志共 %d 行，筛除 %d 行，窗外 %d 行。\n", r.Lines, r.Filtered, r.Outside)
 	window := func(label string, w nginxlog.Window) {
-		fmt.Fprintf(&b, "%s [%s, %s)  %d 次请求，5xx %d 次，P95 %d ms\n", label, w.Start.Format(time.RFC3339), w.End.Format(time.RFC3339), w.Requests, w.Errors5xx, w.P95MS)
+		fmt.Fprintf(&b, "%s [%s, %s)  %d 次请求，5xx %d 次，P50 %d ms，P95 %d ms，P99 %d ms\n", label, w.Start.Format(time.RFC3339), w.End.Format(time.RFC3339), w.Requests, w.Errors5xx, w.P50MS, w.P95MS, w.P99MS)
 	}
 	window("前窗", r.Previous)
 	window("当前窗", r.Current)

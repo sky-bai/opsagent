@@ -38,7 +38,7 @@ func when(rank int, match bool) int {
 
 func entryAlert(p Plan, h History) bool { return len(h.get(p.Entry).Signals) > 0 }
 func databaseHint(h History) bool {
-	return h.has("api", "延迟升高") || h.has("logs", "等待连接超时")
+	return h.apiLatency() || h.has("logs", "等待连接超时")
 }
 
 // 注册顺序也决定补查顺序。各工具的触发条件只使用已读证据和指标组是否存在。
@@ -57,7 +57,7 @@ func builtinTools() []Tool {
 				},
 			},
 			check: func(v map[string]int, flag func(bool, string)) {
-				flag(v["p95_ms"] >= 500 && float64(v["p95_ms"])/float64(v["previous_p95_ms"]) >= 2, "延迟升高")
+				flag(v["p95_ms"] >= 500 && float64(v["p95_ms"])/float64(v["previous_p95_ms"]) >= 2, latencyRise)
 				flag(float64(v["errors_5xx"])/float64(v["requests"]) >= 0.01, "5xx 比例偏高")
 			},
 		},
@@ -145,7 +145,7 @@ func builtinTools() []Tool {
 					if h.has("logs", "上游请求报错") {
 						return 50
 					}
-					return when(90, p.present["network"] && h.has("api", "延迟升高"))
+					return when(90, p.present["network"] && h.apiLatency())
 				},
 			},
 			check: func(v map[string]int, flag func(bool, string)) {
@@ -223,7 +223,7 @@ func (redisTool) Spec() ToolSpec {
 	return ToolSpec{
 		Name: "redis", Description: "Redis 缓存", Optional: true,
 		Fields:   []metric{{"memory_pct", "内存预算使用率", "%", 100}, {"hit_rate_pct", "缓存命中率", "%", 100}, {"connected_clients", "客户端连接", " 个", 0}},
-		Priority: func(p Plan, h History) int { return when(80, h.has("api", "延迟升高")) },
+		Priority: func(p Plan, h History) int { return when(80, h.apiLatency()) },
 	}
 }
 

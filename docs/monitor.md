@@ -51,6 +51,8 @@ go build -o ./opsagent ./cmd/opsagent
 
 日志为[固定导出](../examples/incident)，单文件最多 8 MiB。请在可信目录生成新文件并原子替换，程序每轮重新打开。以本轮开始前最近的整分钟为不含的结束点。`--window` 是每窗时长，默认 5 分钟，范围 1 分钟至 24 小时。Nginx 需连续两窗均有匹配请求且基线 P95 大于零。应用日志需当前窗至少一个匹配事件。没有数据不能证明服务健康。云端指标取云端时间，两次读数保留实际间隔。各来源的时间覆盖不同，不能据此证明某个请求的根因。
 
+源码版使用 `--nginx-file` 时可加 `--api-p95-ms 1500`。只有当前窗达到目标和连续两窗达到目标是两种不同信号。信号不变时，数值波动不会单独触发新告警。所有数据源完整且无异常后才报告恢复。更改、启用或关闭阈值时请换用独立的 `--history` 文件，以免把策略变化当成恢复。[离线验证](guide.md#持续偏慢的接口源码版)
+
 ## 模型与通知如何工作
 
 在前面的真实监控命令末尾按需追加下列参数。首次接入时建议先运行 `--once` 检查采集权限，随后使用新的历史库启用外发。
@@ -73,6 +75,8 @@ go build -o ./opsagent ./cmd/opsagent
 Run the [four-round local demo](#先看一个完整周期) from a native archive or a source checkout. Open [the local dashboard](http://127.0.0.1:8787/). The demo creates one alert, suppresses a duplicate, records a missing source and then recovers. It never sends data. After stopping the monitor, use `./opsagent dashboard --history demo.db` to browse the latest 100 recorded transitions. The UI is in Chinese, with UTC times and a read-only JSON endpoint at `/api/incidents`.
 
 For authorized tests, select `monitor --live --service orders-api --sources mysql,redis,rabbitmq,aliyun` or a subset. See the [reader settings](../examples/sources#english) and [ECS settings](../pkg/aliyuncms). Optionally supply `--nginx-file` and `--app-log` as fixed exports, replaced atomically. Windows end at the last whole minute. Each source retains its observation time. A missing source cannot clear an alert. Timing alone cannot establish causation.
+
+In a source build, add `--api-p95-ms 1500` with `--nginx-file` to distinguish one high window from two. A timing change alone does not repeat the same signal. Use a new history file when enabling, disabling or changing the threshold. [Replay locally](guide.en.md#sustained-api-latency-source-checkout).
 
 The next round starts one minute after completion by default. Use `--once` for JSON output and a nonzero exit on missing inputs or failed delivery. Use a separate private history file for each environment and target. The loopback dashboard has no login. Keep the port and reports private.
 

@@ -39,13 +39,15 @@ type Options struct {
 	Format   string
 }
 
-// Window contains only aggregate counts and nearest-rank latency.
+// Window contains aggregate counts and nearest-rank request latencies in milliseconds.
 type Window struct {
 	Start     time.Time `json:"start"`
 	End       time.Time `json:"end"`
 	Requests  int       `json:"requests"`
 	Errors5xx int       `json:"errors_5xx"`
+	P50MS     int       `json:"p50_ms"`
 	P95MS     int       `json:"p95_ms"`
+	P99MS     int       `json:"p99_ms"`
 }
 
 // Result combines per-window metrics with the export accounting counters.
@@ -166,7 +168,7 @@ func scan(ctx context.Context, r io.Reader, format string, match filter, visit f
 
 // Signals returns a new API metric group for the SDK snapshot. No host,
 // application error counter, database or query data is implied by access logs.
-// Only use with the SDK when Previous.P95MS is positive.
+// P50 and P99 are for display only. SDK comparisons require a positive Previous.P95MS.
 func (r Result) Signals() map[string]map[string]int {
 	return map[string]map[string]int{"api": {
 		"previous_p95_ms": r.Previous.P95MS, "p95_ms": r.Current.P95MS,
@@ -273,6 +275,13 @@ func (b *bucket) add(s sample) {
 func (b bucket) window(start, end time.Time) Window {
 	slices.Sort(b.values)
 	n := len(b.values)
-	// One-based nearest rank ceil(0.95 * n).
-	return Window{Start: start, End: end, Requests: n, Errors5xx: b.failures, P95MS: b.values[n-n/20-1]}
+	// One-based rank ceil(p*n/100). MaxBytes bounds p*n even on 32-bit systems.
+	nearestRank := func(p int) int {
+		rank := (p*n + 99) / 100
+		return b.values[rank-1]
+	}
+	return Window{
+		Start: start, End: end, Requests: n, Errors5xx: b.failures,
+		P50MS: nearestRank(50), P95MS: nearestRank(95), P99MS: nearestRank(99),
+	}
 }

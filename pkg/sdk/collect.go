@@ -48,7 +48,9 @@ func (c *Client) WithProvider(name string, p provider.Provider) (*Client, error)
 		sources = make(map[string]provider.Provider)
 	}
 	sources[name] = p
-	return &Client{sources: &sourceSet{byName: sources}}, nil
+	configured := *c
+	configured.sources = &sourceSet{byName: sources}
+	return &configured, nil
 }
 
 // An interface may contain a typed nil even when the interface itself is non-nil.

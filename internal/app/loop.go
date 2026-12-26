@@ -52,7 +52,7 @@ func demoNext(_ context.Context, h History, allowed []string) (modelChoice, erro
 		next = "db"
 	case h.has("sql", "慢 SQL 增多") && slices.Contains(allowed, "mysql"):
 		next = "mysql"
-	case (h.has("db", "连接池等待") || h.has("api", "延迟升高")) && slices.Contains(allowed, "sql"):
+	case (h.has("db", "连接池等待") || h.apiLatency()) && slices.Contains(allowed, "sql"):
 		next = "sql"
 	case h.has("db", "连接池等待") && slices.Contains(allowed, "mysql"):
 		next = "mysql"

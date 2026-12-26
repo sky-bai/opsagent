@@ -74,6 +74,41 @@ func TestDiagnoseNginx(t *testing.T) {
 	}
 }
 
+func TestDiagnoseNginxLatencyPercentiles(t *testing.T) {
+	// The current window has ten 80 ms, nine 130 ms and one 3200 ms request.
+	const fast = `{"time_iso8601":"2026-04-02T10:42:00+08:00","request_method":"GET","uri":"/orders/1","status":200,"request_time":0.080}
+`
+	medium := strings.Replace(fast, "0.080", "0.130", 1)
+	path := nginxExportPath(t, nginxExport+strings.Repeat(fast, 10)+strings.Repeat(medium, 9))
+	args := []string{"diagnose", "-file", path, "-route", "/orders/:id"}
+	var out bytes.Buffer
+	if err := Run(context.Background(), args, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"P50 120 ms，P95 120 ms，P99 120 ms", "P50 80 ms，P95 130 ms，P99 3200 ms"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("missing %q in %s", want, &out)
+		}
+	}
+
+	out.Reset()
+	if err := Run(context.Background(), append(args, "-json"), &out); err != nil {
+		t.Fatal(err)
+	}
+	type percentiles struct {
+		P50 int `json:"p50_ms"`
+		P95 int `json:"p95_ms"`
+		P99 int `json:"p99_ms"`
+	}
+	var got struct{ Previous, Current percentiles }
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Previous != (percentiles{120, 120, 120}) || got.Current != (percentiles{80, 130, 3200}) {
+		t.Fatalf("unexpected percentiles: %+v", got)
+	}
+}
+
 func TestDiagnoseNginxRejectsUnsafeInput(t *testing.T) {
 	path := nginxExportPath(t, nginxExport)
 	link := path + ".symlink"
@@ -118,11 +153,17 @@ func TestDiagnoseNginxZeroBaseline(t *testing.T) {
 	var got struct {
 		Report     json.RawMessage
 		SkipReason string `json:"skip_reason"`
+		Previous   map[string]json.RawMessage
 		Current    struct {
 			P95MS int `json:"p95_ms"`
 		}
 	}
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil || string(got.Report) != "null" || got.SkipReason == "" || got.Current.P95MS != 3200 {
 		t.Fatalf("want aggregates without diagnosis: %v %s", err, &out)
+	}
+	for _, key := range []string{"p50_ms", "p95_ms", "p99_ms"} {
+		if string(got.Previous[key]) != "0" {
+			t.Fatalf("expected explicit zero for previous.%s in %s", key, &out)
+		}
 	}
 }
