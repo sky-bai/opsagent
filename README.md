@@ -90,7 +90,7 @@ go run ./cmd/opsagent replan
 | 排查方向 | 可运行的示例 |
 | --- | --- |
 | 请求为什么慢？ | [访问日志](examples/sdk-client/accesslog) · [请求关联](examples/sdk-client/correlation) · [连接池](examples/sdk-client/pooldiag) · [慢 SQL](examples/sdk-client/slowsql) |
-| 负载为什么变化？ | [Redis](examples/sdk-client/redisdiag) · [消息队列的 13 组样例](examples/sdk-client/mqdiag) · [网络耗时](examples/sdk-client/netdiag) |
+| 负载为什么变化？ | [Redis](examples/sdk-client/redisdiag) · [消息队列的 14 组样例](examples/sdk-client/mqdiag) · [网络耗时](examples/sdk-client/netdiag) |
 | 如何接入其他工具？ | [阿里云响应离线回放](examples/sdk-client/aliyun) · [MCP 客户端](examples/sdk-client/mcpwalk) · [独立 MCP 服务端](examples/mcp-stdio) |
 
 <details>

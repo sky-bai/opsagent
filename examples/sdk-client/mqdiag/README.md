@@ -10,6 +10,8 @@ go run ./mqdiag -case burst
 go run ./mqdiag -case slow
 go run ./mqdiag -case retry
 go run ./mqdiag -case recovery
+go run ./mqdiag -case empty -input
+go run ./mqdiag -case empty
 go test -count=1 ./mqdiag
 ```
 
@@ -32,6 +34,7 @@ Retries are a subset of attempts and may span windows. Some retries succeed. A m
 | `offline` | No active workers, zero completions | Check group membership and assignments |
 | `mysql`, `redis`, `http` | One 250 ms handler spends 220 ms on a dependency | Sample more traces, then inspect that dependency |
 | `recovery` | 30,050 remain, 700 successes/s vs 500 arrivals/s | About 151 s to drain if throughput holds |
+| `empty` | 90,050 opening + 150,000 arrivals − 240,050 successes − 0 dead letters = 0 remaining | Check the next window. The report omits `drain_seconds` |
 | `flat` | 90,050 remain at equal rates | No spare capacity at these rates |
 | `skew` | Total drops, P1 grows from 50 to 10,050 | Inspect partition assignment and key distribution |
 | `dlq` | 60,000 items leave for dead letters | Check failure reasons and unresolved work |
