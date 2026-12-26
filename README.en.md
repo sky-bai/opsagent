@@ -118,7 +118,7 @@ In an external module, run `go get github.com/sky-bai/opsagent/pkg/sdk@v0.4.0`. 
 | Question | Runnable examples |
 | --- | --- |
 | Why is the request slow? | [Access logs](examples/sdk-client/accesslog) · [Request correlation](examples/sdk-client/correlation) · [Pool waits](examples/sdk-client/pooldiag) · [Slow SQL](examples/sdk-client/slowsql) |
-| What changed the load? | [Redis](examples/sdk-client/redisdiag) · [Thirteen queue scenarios](examples/sdk-client/mqdiag) · [Network timing](examples/sdk-client/netdiag) |
+| What changed the load? | [Redis](examples/sdk-client/redisdiag) · [Fourteen queue scenarios](examples/sdk-client/mqdiag) · [Network timing](examples/sdk-client/netdiag) |
 | How do I connect other tools? | [Offline Alibaba Cloud replay](examples/sdk-client/aliyun) · [MCP client](examples/sdk-client/mcpwalk) · [Standalone MCP server](examples/mcp-stdio) |
 
 <details>

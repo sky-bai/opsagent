@@ -24,11 +24,13 @@ func example(name string) (sample, error) {
 		s.Trace = &trace{Dependency: name, HandlerMS: 250, WaitMS: 220}
 	case "offline":
 		n.Workers, n.Success, n.Closing = 0, 0, 150050
-	case "recovery", "skew", "flat", "dlq":
+	case "recovery", "empty", "skew", "flat", "dlq":
 		b.Opening, b.Closing, b.Success = 50, 90050, 60000
 		n.Attempts = &attempts{}
 		n.Opening, n.Success, n.Closing = 90050, 210000, 30050
 		switch name {
+		case "empty":
+			n.Success, n.Closing = n.Opening+n.Arrivals, 0
 		case "skew":
 			s.Partitions = []partition{{"P0", 90000, 20000}, {"P1", 50, 10050}}
 		case "flat":
@@ -66,7 +68,7 @@ func run(name string, input bool, out io.Writer) error {
 }
 
 func main() {
-	name := flag.String("case", "slow", "burst, slow, retry, mysql, redis, http, offline, recovery, flat, skew, dlq, gap or other")
+	name := flag.String("case", "slow", "burst, slow, retry, mysql, redis, http, offline, recovery, empty, flat, skew, dlq, gap or other")
 	input := flag.Bool("input", false, "show normalized fictional observations")
 	flag.Parse()
 	if flag.NArg() != 0 {

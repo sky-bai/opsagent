@@ -17,6 +17,7 @@ func TestCases(t *testing.T) {
 		{"http", "growing", "dependency_heavy_sample", "inspect_upstream_latency"},
 		{"offline", "growing", "no_active_workers", "verify_consumer_membership"},
 		{"recovery", "shrinking", "observe_trend", "compare_next_window"},
+		{"empty", "empty", "observe_trend", "compare_next_window"},
 		{"flat", "flat", "observe_trend", "compare_next_window"},
 		{"skew", "shrinking", "partition_growth", "inspect_partition_assignment"},
 		{"dlq", "shrinking", "dead_letters", "inspect_failed_items"},
@@ -50,6 +51,15 @@ func TestCases(t *testing.T) {
 				t.Fatal(buf.String())
 			}
 			switch tc.name {
+			case "empty":
+				var fields map[string]json.RawMessage
+				if err := json.Unmarshal(buf.Bytes(), &fields); err != nil {
+					t.Fatal(err)
+				}
+				if _, hasETA := fields["drain_seconds"]; hasETA || string(fields["state"]) != `"empty"` ||
+					string(fields["closing"]) != "0" || string(fields["backlog_delta"]) != "-90050" {
+					t.Fatal(buf.String())
+				}
 			case "burst", "slow":
 				if r.Delta != 90000 || r.In != 500 || r.Out != 200 || r.AttemptRate != nil {
 					t.Fatal(buf.String())
