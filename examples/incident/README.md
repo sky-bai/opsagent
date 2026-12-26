@@ -1,8 +1,8 @@
 # 从接口变慢查到数据库线索 · Investigate a slow API
 
-[English](#english) · [Nginx 日志格式](https://github.com/sky-bai/opsagent/tree/v0.3.0/examples/nginx)
+[English](#english) · [Nginx 日志格式](https://github.com/sky-bai/opsagent/tree/v0.4.0/examples/nginx)
 
-下面的命令在 v0.3.0 原生安装包解压目录运行。也可以在源码根目录先执行 `go build -o ./opsagent ./cmd/opsagent`。全部示例使用虚构数据，不需要账号、模型或数据库。
+下面的命令在 v0.4.0 原生安装包解压目录运行。也可以在源码根目录先执行 `go build -o ./opsagent ./cmd/opsagent`。全部示例使用虚构数据，不需要账号、模型或数据库。
 
 ## 先看入口，再补证据
 

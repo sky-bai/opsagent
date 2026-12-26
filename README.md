@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml"><img src="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml/badge.svg?branch=main" alt="持续集成"></a>
-  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/release-v0.3.0-17615b" alt="发布版 v0.3.0"></a>
+  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/release-v0.4.0-17615b" alt="发布版 v0.4.0"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.22%2B-116785" alt="Go 1.22 或更高版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-475569" alt="Apache 2.0"></a>
 </p>
@@ -31,14 +31,18 @@
 安装 Go 1.22 或更高版本后，从任意目录运行。Go 会从模块源获取公开版本及依赖。排查使用内置快照和离线规则。
 
 ```sh
-go run github.com/sky-bai/opsagent/cmd/opsagent@v0.3.0 -case slow
+go run github.com/sky-bai/opsagent/cmd/opsagent@v0.4.0 -case slow
 ```
 
-也可[下载 v0.3.0](https://github.com/sky-bai/opsagent/releases/tag/v0.3.0)，按照[安装说明](RELEASING.md)校验并解压，再运行 `./opsagent -case slow`。下载版请看[对应版本手册](https://github.com/sky-bai/opsagent/blob/v0.3.0/docs/guide.md)。
+也可[下载 v0.4.0](https://github.com/sky-bai/opsagent/releases/tag/v0.4.0)，按照[安装说明](RELEASING.md)校验并解压，再运行 `./opsagent -case slow`。下载版请看[对应版本手册](https://github.com/sky-bai/opsagent/blob/v0.4.0/docs/guide.md)。
 
-**联合排查**　[用 v0.3.0 复现一次接口变慢](examples/incident)，对比 Nginx 访问日志，脱敏并关联应用事件、Linux 采样和数据库快照。原生安装包自带示例，离线即可运行。
+**联合排查**　[用 v0.4.0 复现一次接口变慢](examples/incident)，对比 Nginx 访问日志，脱敏并关联应用事件、Linux 采样和数据库快照。原生安装包自带示例，离线即可运行。
 
-**开发版**　[回放 MySQL、Redis 和 RabbitMQ 短采样](examples/sources)。先用虚构文件离线排查，再按需用 `sample --live` 读取已授权的测试实例。v0.3.0 尚无此命令。
+**自动监控**　[用虚构数据体验告警与恢复](docs/monitor.md)，或[回放 MySQL、Redis 和 RabbitMQ 采样](examples/sources)。下载并解压后运行以下命令，再打开[本机控制台](http://127.0.0.1:8787/)。演练不需要密钥。
+
+```sh
+./opsagent monitor --demo --every 5s --dashboard 8787
+```
 
 ### 对照三份报告
 
@@ -52,7 +56,7 @@ go run github.com/sky-bai/opsagent/cmd/opsagent@v0.3.0 -case slow
 
 ### 从源码运行
 
-[v0.3.0](CHANGELOG.md#v030) 的命令行程序包含 `drill`、`replan` 和 `team`。[独立 MCP 示例](examples/mcp-stdio)需使用 Go 1.25+ 单独构建。用同一份虚构告警比较两种计划。
+[v0.4.0](CHANGELOG.md#v040) 的命令行程序包含 `drill`、`replan` 和 `team`。[独立 MCP 示例](examples/mcp-stdio)需使用 Go 1.25+ 单独构建。用同一份虚构告警比较两种计划。
 
 ```sh
 git clone https://github.com/sky-bai/opsagent.git
@@ -73,7 +77,7 @@ go run ./cmd/opsagent replan
 
 ## Go SDK
 
-外部模块使用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.3.0`。将一份快照的原始 JSON 字节传入 `sdk.New().DiagnoseJSON(ctx, raw)`，检查错误后再读取 `report.Missing` 和 `report.Findings`。[完整示例](examples/sdk-client/main.go) · [自定义数据源](docs/guide.md#接入自定义数据源)
+外部模块使用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.4.0`。将一份快照的原始 JSON 字节传入 `sdk.New().DiagnoseJSON(ctx, raw)`，检查错误后再读取 `report.Missing` 和 `report.Findings`。[完整示例](examples/sdk-client/main.go) · [自定义数据源](docs/guide.md#接入自定义数据源)
 
 | 排查方向 | 可运行的示例 |
 | --- | --- |

@@ -2,8 +2,21 @@
 
 ## Unreleased
 
+## v0.4.0
+
+**Incident monitoring · 自动监控与事件历史**
+
+[Quick start / 快速上手](https://github.com/sky-bai/opsagent/blob/v0.4.0/docs/monitor.md) · [Dashboard preview / 控制台预览](https://github.com/sky-bai/opsagent/blob/v0.4.0/docs/assets/monitor.png)
+
+From a native archive run `./opsagent monitor --demo --every 5s --dashboard 8787` and visit `http://127.0.0.1:8787/`. The demo is entirely local. Use Ctrl+C to stop.
+
+- Schedule independent read-only sources including Nginx and application exports, MySQL, Redis, RabbitMQ and the latest CPU average for one Alibaba Cloud ECS instance.
+- Detect changes, suppress repeated alerts and distinguish missing data from recovery. Browse 100 transitions through an optional private history file and a loopback-only dashboard.
+- Opt into bounded Ollama Cloud ranking and text notifications to Feishu, DingTalk or WeCom. These features transmit data. Cloud services can incur charges. No automated remediation or delivery guarantee.
+- 使用原生包体验四轮离线演练。云端分析、机器人通知和外部采集需分别开启。监控历史请使用独立数据库，启用真实接入前核对授权、成本和证据范围。容器保留离线用途。
+
 - Added explicit `sample --live` for MySQL transaction and lock summaries, Redis INFO deltas and RabbitMQ queue statistics. Credentials stay out of flags and reports. Verified TLS is the default.
-- [Replay short samples offline](examples/sources#english) with `diagnose --source`. Nginx investigations can join time-aligned `--mysql-file` and `--redis-file`. CI exercises all three readers against disposable services.
+- [Replay short samples offline](https://github.com/sky-bai/opsagent/tree/v0.4.0/examples/sources#english) with `diagnose --source`. Nginx investigations can join time-aligned `--mysql-file` and `--redis-file`. CI exercises all three readers against disposable services.
 - 新增三种只读采样及离线回放。保留采样的实际时间，联合排查时核对服务、来源和当前窗口。未显式采样时无需连接外部数据源。
 
 ## v0.3.0
