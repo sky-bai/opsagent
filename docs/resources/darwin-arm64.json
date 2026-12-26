@@ -4,68 +4,68 @@
   "one_shot": {
     "slow": {
       "wall_ms": {
-        "median": 18.2111,
-        "min": 16.8701,
-        "max": 24.3294
+        "median": 14.0443,
+        "min": 12.207,
+        "max": 16.4107
       },
       "cpu_ms": {
-        "median": 12.727,
-        "min": 11.921,
-        "max": 14.332
+        "median": 11.598,
+        "min": 10.619,
+        "max": 13.207
       },
       "peak_rss_mib": {
-        "median": 11.2656,
-        "min": 11.1094,
-        "max": 11.6094
+        "median": 11.3125,
+        "min": 11.1719,
+        "max": 11.4375
       }
     },
     "outcomes_1000": {
       "wall_ms": {
-        "median": 17.1932,
-        "min": 12.1945,
-        "max": 28.924
+        "median": 15.6173,
+        "min": 13.8176,
+        "max": 20.8512
       },
       "cpu_ms": {
-        "median": 13.434,
-        "min": 10.754,
-        "max": 15.274
+        "median": 13.574,
+        "min": 11.931,
+        "max": 15.804
       },
       "peak_rss_mib": {
-        "median": 12.4531,
-        "min": 12.3594,
-        "max": 13.0625
+        "median": 12.3594,
+        "min": 12.25,
+        "max": 12.5625
       }
     },
     "outcomes_10000": {
       "wall_ms": {
-        "median": 44.7602,
-        "min": 30.4761,
-        "max": 47.4196
+        "median": 30.9261,
+        "min": 27.6089,
+        "max": 33.7565
       },
       "cpu_ms": {
-        "median": 34.058,
-        "min": 31.716,
-        "max": 39.146
+        "median": 30.389,
+        "min": 30.019,
+        "max": 33.815
       },
       "peak_rss_mib": {
-        "median": 17.0469,
-        "min": 16.6719,
-        "max": 17.8594
+        "median": 17.0781,
+        "min": 16.9375,
+        "max": 17.7656
       }
     }
   },
   "monitor_demo": {
-    "wall_ms": 15024.4463,
-    "cpu_ms": 15.532,
+    "wall_ms": 15019.7948,
+    "cpu_ms": 14.56,
     "peak_rss_mib": 11.3125,
     "rounds": 4,
-    "cpu_one_core_pct": 0.1034
+    "cpu_one_core_pct": 0.0969
   },
   "monitor_outcomes_10000": {
-    "wall_ms": 15193.0886,
-    "cpu_ms": 124.667,
-    "peak_rss_mib": 16.8594,
+    "wall_ms": 15218.3598,
+    "cpu_ms": 112.611,
+    "peak_rss_mib": 16.4375,
     "rounds": 4,
-    "cpu_one_core_pct": 0.8206
+    "cpu_one_core_pct": 0.74
   }
 }

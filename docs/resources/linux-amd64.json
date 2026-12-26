@@ -1,0 +1,71 @@
+{
+  "warmups": 1,
+  "repeats": 5,
+  "one_shot": {
+    "slow": {
+      "wall_ms": {
+        "median": 3.2946,
+        "min": 3.216,
+        "max": 3.5946
+      },
+      "cpu_ms": {
+        "median": 3.866,
+        "min": 3.694,
+        "max": 4.107
+      },
+      "peak_rss_mib": {
+        "median": 9.3672,
+        "min": 8.9922,
+        "max": 9.3672
+      }
+    },
+    "outcomes_1000": {
+      "wall_ms": {
+        "median": 4.8776,
+        "min": 4.7371,
+        "max": 5.0013
+      },
+      "cpu_ms": {
+        "median": 5.448,
+        "min": 5.377,
+        "max": 5.624
+      },
+      "peak_rss_mib": {
+        "median": 10.6172,
+        "min": 10.4297,
+        "max": 10.7422
+      }
+    },
+    "outcomes_10000": {
+      "wall_ms": {
+        "median": 20.0,
+        "min": 19.6803,
+        "max": 21.8055
+      },
+      "cpu_ms": {
+        "median": 25.734,
+        "min": 24.792,
+        "max": 26.552
+      },
+      "peak_rss_mib": {
+        "median": 14.6797,
+        "min": 14.1172,
+        "max": 14.8672
+      }
+    }
+  },
+  "monitor_demo": {
+    "wall_ms": 15013.1749,
+    "cpu_ms": 5.328,
+    "peak_rss_mib": 9.4922,
+    "rounds": 4,
+    "cpu_one_core_pct": 0.0355
+  },
+  "monitor_outcomes_10000": {
+    "wall_ms": 15063.5488,
+    "cpu_ms": 76.464,
+    "peak_rss_mib": 14.4648,
+    "rounds": 4,
+    "cpu_one_core_pct": 0.5076
+  }
+}
