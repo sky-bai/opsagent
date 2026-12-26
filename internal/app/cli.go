@@ -32,6 +32,8 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 			return reg.replanCLI(ctx, args[1:], out, nil)
 		case "drill":
 			return reg.drillCLI(ctx, args[1:], out)
+		case "diagnose":
+			return reg.diagnoseCLI(ctx, args[1:], out)
 		case "collect":
 			return reg.collectCLI(ctx, args[1:], out)
 		case "context":
@@ -81,6 +83,7 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 		fmt.Fprintln(out, "ops-agent compare -h（同题比较取证策略，默认离线）")
 		fmt.Fprintln(out, "ops-agent replan -h（动态排查计划，默认离线，-live 最多请求两次）")
 		fmt.Fprintln(out, "ops-agent drill -h（离线回放从取证到复核的完整过程）")
+		fmt.Fprintln(out, "ops-agent diagnose -h（只读本地 Nginx 访问日志，离线对比两个窗口）")
 		fmt.Fprintln(out, "ops-agent collect -h（本机模拟监控采集与排查）")
 		fmt.Fprintln(out, "ops-agent context -h（离线比较初稿和复核的消息长度）")
 		fmt.Fprintln(out, "ops-agent eval -h（离线评估复核结果）")
