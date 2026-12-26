@@ -1,0 +1,10 @@
+{
+  "service": "orders-api",
+  "start": "2026-01-08T09:30:00+08:00",
+  "minutes": 30,
+  "entry": "api",
+  "signals": {
+    "db": {"in_use": 98, "capacity": 100, "wait_ms": 1450},
+    "sql": {"previous_count": 3, "count": 156, "max_ms": 2750}
+  }
+}

@@ -60,3 +60,24 @@ for sample in timed.jsonl timed.txt; do
       .report.missing == ["host","logs","db","sql"] and
       (.report.findings | length) == 0)'
 done
+
+echo "Checking aligned, redacted exports with host and database evidence"
+fixtures="$script_dir/../examples"
+# When testing an extracted archive, require the samples shipped with it.
+if [[ -f examples/incident/app.jsonl ]]; then
+  fixtures=examples
+fi
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/app.jsonl" "$tmp/access.jsonl"; rmdir "$tmp"' EXIT
+"$cli" redact --source app --file "$fixtures/incident/app.jsonl" --service orders-api >"$tmp/app.jsonl"
+"$cli" redact --source nginx --file "$fixtures/nginx/timed.txt" --route '/orders/:id' >"$tmp/access.jsonl"
+jq -se 'length == 5 and all(.[]; keys == ["event","service","time"])' "$tmp/app.jsonl"
+jq -se 'length == 6 and all(.[]; .uri == "/redacted")' "$tmp/access.jsonl"
+"$cli" diagnose --source nginx --file "$tmp/access.jsonl" \
+  --service orders-api --duration 30m --end 2026-01-08T10:00:00+08:00 \
+  --app-log "$tmp/app.jsonl" --host-file "$fixtures/incident/host.json" \
+  --db-snapshot "$fixtures/incident/db.json" --json |
+  jq -e '.application.matched == 3 and .application.pool_timeouts == 2 and
+    .application.consumer_errors == 0 and .host.cpu_pct == 32 and
+    [.report.evidence[].tool] == ["api","host","logs","db","sql"] and
+    (.report.missing | length) == 0 and .report.findings[0].sources == ["db","sql"]'

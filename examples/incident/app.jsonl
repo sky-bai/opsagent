@@ -1,0 +1,5 @@
+{"time":"2026-01-08T09:29:59+08:00","service":"orders-api","event":"upstream_error"}
+{"time":"2026-01-08T09:30:00+08:00","service":"orders-api","event":"other","msg":"fictional request started"}
+{"time":"2026-01-08T09:40:00.014+08:00","service":"orders-api","event":"pool_timeout","context":{"user":"example","query":"demo"}}
+{"time":"2026-01-08T09:41:03+08:00","service":"orders-api","event":"pool_timeout","msg":"fictional retry"}
+{"time":"2026-01-08T10:00:00+08:00","service":"orders-api","event":"consumer_error"}

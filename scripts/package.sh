@@ -20,7 +20,9 @@ repo=$PWD
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 stage=$work/stage
-mkdir -p "$stage/configs" "$work/dist"
+mkdir -p "$stage/configs" "$work/dist" "$stage/examples/incident" "$stage/examples/nginx"
+cp examples/incident/{app.jsonl,db.json,host.json,README.md} "$stage/examples/incident/"
+cp examples/nginx/{timed.jsonl,timed.txt} "$stage/examples/nginx/"
 cp LICENSE THIRD_PARTY_NOTICES.md "$stage/"
 cp configs/collect.example.yaml "$stage/configs/"
 goroot=$(go env GOROOT)
@@ -34,7 +36,7 @@ for os in linux darwin; do
     GOOS=$os GOARCH=$arch go build -mod=readonly -trimpath -buildvcs=false \
       -ldflags='-s -w' -o "$stage/opsagent" ./cmd/opsagent
     tar --mtime=@0 --owner=0 --group=0 --numeric-owner -czf "$work/dist/$archive" \
-      -C "$stage" opsagent LICENSE THIRD_PARTY_NOTICES.md GO-LICENSE GO-PATENTS configs/collect.example.yaml
+      -C "$stage" opsagent LICENSE THIRD_PARTY_NOTICES.md GO-LICENSE GO-PATENTS configs/collect.example.yaml examples/
   done
 done
 

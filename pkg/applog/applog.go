@@ -132,6 +132,9 @@ func Project(ctx context.Context, r io.Reader, service string, out io.Writer) er
 		if err := enc.Encode(rec); err != nil {
 			return errors.New("app: cannot encode projection")
 		}
+		if buf.Len() > MaxBytes {
+			return errors.New("app: projection exceeds 8 MiB")
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
