@@ -42,7 +42,7 @@ type client struct {
 	messages []json.RawMessage
 }
 
-var invalidReply = errors.New("unexpected lab response")
+var errInvalidReply = errors.New("unexpected lab response")
 
 // Each pair is kept in order for inspection. Only complete responses are
 // supported in this exercise. No pagination or input elicitation.
@@ -66,7 +66,7 @@ func (c *client) rpc(ctx context.Context, method string, params object, dst any)
 	}
 	var r reply
 	if json.Unmarshal(answer, &r) != nil || r.JSONRPC != "2.0" || r.ID != id || (r.Error != nil) == (r.Result != nil) {
-		return invalidReply
+		return errInvalidReply
 	}
 	c.messages = append(c.messages, raw, answer)
 	if r.Error != nil {
@@ -77,7 +77,7 @@ func (c *client) rpc(ctx context.Context, method string, params object, dst any)
 		NextCursor string
 	}
 	if json.Unmarshal(r.Result, &header) != nil || header.ResultType != "complete" || header.NextCursor != "" || json.Unmarshal(r.Result, dst) != nil {
-		return invalidReply
+		return errInvalidReply
 	}
 	return nil
 }
@@ -105,7 +105,7 @@ func (c *client) walk(ctx context.Context, scenario string) (string, error) {
 		return "", err
 	}
 	if !slices.Contains(server.SupportedVersions, version) || server.Capabilities.Tools == nil {
-		return "", invalidReply
+		return "", errInvalidReply
 	}
 
 	var list struct{ Tools []listedTool }
@@ -138,7 +138,7 @@ func (c *client) walk(ctx context.Context, scenario string) (string, error) {
 		return "", err
 	}
 	if len(result.Content) != 1 || result.Content[0].Type != "text" || result.Content[0].Text == "" {
-		return "", invalidReply
+		return "", errInvalidReply
 	}
 	if result.IsError {
 		return "工具错误  " + result.Content[0].Text, nil

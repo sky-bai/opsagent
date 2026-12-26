@@ -1,5 +1,7 @@
 # 参与 OpsAgent 开发
 
+[Run static analysis, vulnerability checks and coverage locally · 运行质量与安全检查](docs/quality.md)
+
 OpsAgent 帮助值班工程师用只读指标排查故障。每项新功能都要让不了解原业务的开发者能独立复现、检查判断依据、验证改动。当前版本支持本地快照回放，开发和测试无需生产账号。
 
 新增代码前先查看[架构与扩展边界](ARCHITECTURE.md)，确认对外行为、适配器和内部规则各自的归属。

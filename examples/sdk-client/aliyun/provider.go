@@ -49,13 +49,13 @@ type adapter struct{ source reader }
 
 var _ provider.Provider = adapter{}
 
-var invalid = errors.New("incomplete or mismatched cloud evidence")
+var errInvalidEvidence = errors.New("incomplete or mismatched cloud evidence")
 
 // This fixture labels each minute by its start. Select exactly those
 // millisecond timestamps with an API whose interval is (start, end].
 func queries(q provider.Query) (metricQuery, logQuery, error) {
 	if q.Service != service || q.Start.IsZero() || !q.Start.Equal(q.Start.Truncate(time.Minute)) || !q.End.Equal(q.Start.Add(minutes*time.Minute)) {
-		return metricQuery{}, logQuery{}, invalid
+		return metricQuery{}, logQuery{}, errInvalidEvidence
 	}
 	m := metricQuery{"acs_ecs_dashboard", "VPC_PublicIP_InternetOutRate", instance, address, q.Start.UnixMilli() - 1, q.End.UnixMilli() - 1, period}
 	l := logQuery{"demo-project", "summary", service, q.Start.Unix(), q.End.Unix()}
@@ -86,7 +86,7 @@ func (a adapter) egress(ctx context.Context, q metricQuery) (int, error) {
 			return 0, err
 		}
 		if tokens[token] || len(tokens) >= minutes {
-			return 0, invalid
+			return 0, errInvalidEvidence
 		}
 		tokens[token] = true
 		data, err := a.source.metric(ctx, q, token)
@@ -95,17 +95,17 @@ func (a adapter) egress(ctx context.Context, q metricQuery) (int, error) {
 		}
 		var page metricPage
 		if json.Unmarshal(data, &page) != nil || !page.Success || page.Code != "200" || page.Period != strconv.Itoa(q.Period) {
-			return 0, invalid
+			return 0, errInvalidEvidence
 		}
 		var rows []point
 		if json.Unmarshal([]byte(page.Datapoints), &rows) != nil || len(rows) == 0 || len(rows) > minutes {
-			return 0, invalid
+			return 0, errInvalidEvidence
 		}
 		for _, p := range rows {
 			if p.Account != account || p.Instance != q.Instance || p.IP != q.IP ||
 				p.Time <= q.StartMS || p.Time > q.EndMS || p.Time%(period*1000) != 0 || seen[p.Time] ||
 				p.Average == nil || *p.Average < 0 || *p.Average > 1_000_000_000_000 {
-				return 0, invalid
+				return 0, errInvalidEvidence
 			}
 			seen[p.Time] = true
 			sum += *p.Average
@@ -119,7 +119,7 @@ func (a adapter) egress(ctx context.Context, q metricQuery) (int, error) {
 	// for this example rather than rounding across a diagnostic threshold.
 	const divisor = minutes * 1_000_000
 	if len(seen) != minutes || sum%divisor != 0 {
-		return 0, invalid
+		return 0, errInvalidEvidence
 	}
 	return int(sum / divisor), nil
 }
@@ -137,23 +137,23 @@ type logResult struct {
 func summary(data []byte, q logQuery) (map[string]int, error) {
 	var page logResult
 	if json.Unmarshal(data, &page) != nil || page.Meta.Progress != "Complete" || page.Meta.Count != 1 || len(page.Data) != 1 {
-		return nil, invalid
+		return nil, errInvalidEvidence
 	}
 	row := page.Data[0]
 	if row["service"] != q.Service || row["instance"] != instance || row["ip"] != address ||
 		row["from_s"] != strconv.FormatInt(q.From, 10) || row["to_s"] != strconv.FormatInt(q.To, 10) {
-		return nil, invalid
+		return nil, errInvalidEvidence
 	}
 	values := map[string]int{}
 	for _, key := range []string{"p95_ms", "requests", "errors_5xx", "pool_timeouts", "upstream_errors", "consumer_errors", "loss_pct", "rtt_ms"} {
 		n, err := strconv.ParseInt(row[key], 10, 32)
 		if err != nil || n < 0 {
-			return nil, invalid
+			return nil, errInvalidEvidence
 		}
 		values[key] = int(n)
 	}
 	if values["requests"] == 0 || values["errors_5xx"] > values["requests"] || values["loss_pct"] > 100 {
-		return nil, invalid
+		return nil, errInvalidEvidence
 	}
 	return values, nil
 }
