@@ -47,8 +47,21 @@ jobs:
           cache-dependency-path: |
             go.sum
             examples/sdk-client/go.sum
+            examples/mcp-stdio/go.sum
 
-      - name: Verify both modules
+      - name: Check standalone MCP stdio module
+        if: matrix.mode == 'race'
+        working-directory: examples/mcp-stdio
+        run: |
+          go mod download
+          go mod verify
+          go vet -mod=readonly ./...
+          go test -race -mod=readonly -count=1 ./...
+          go build -mod=readonly -o "$RUNNER_TEMP/opsagent-mcp" ./server
+          go run -mod=readonly ./client -server "$RUNNER_TEMP/opsagent-mcp" -probe
+          git diff --exit-code -- go.mod go.sum
+
+      - name: Verify core and SDK client modules
         run: |
           go version
           go mod download
