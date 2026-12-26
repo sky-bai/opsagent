@@ -61,6 +61,34 @@ go run ./cmd/opsagent replan
 
 Both plans check the API, host and logs first. The static plan spends its last two reads on the pool and slow queries. The dynamic plan follows Redis timeouts to the cache hit rate and fallback query count, leaving `db` and `sql` pending. [Planning rules and budgets](docs/guide.en.md#dynamic-planning)
 
+### All 11 built-in cases
+
+From the repository root, list the cases and tools, then inspect just the connection pool (`db`) in `slow`.
+
+```sh
+go run ./cmd/opsagent -list
+go run ./cmd/opsagent -tools
+go run ./cmd/opsagent -case slow -tool db -json
+```
+
+For a full replay, run `go run ./cmd/opsagent -case mq -json` with any case name below. Each link opens the input snapshot. The last column follows `evidence[].tool` in report order.
+
+| Case | What to look for | Tools in order |
+| --- | --- | --- |
+| [errors](examples/errors.json) | API 5xx responses and upstream errors | api → host → logs → network |
+| [linux-disk](examples/linux-disk.json) | Slow requests with high disk I/O wait | api → host → linux → logs → db → sql → network |
+| [linux-net](examples/linux-net.json) | Slow requests with high egress and packet loss | api → host → linux → logs → db → sql → network |
+| [missing](examples/missing.json) | API slowdown with gaps in the evidence | api → host → logs → db → sql |
+| [mq](examples/mq.json) | Growing queue lag and consumer errors | mq → host → logs |
+| [mysql-lock](examples/mysql-lock.json) | Long-running transactions and lock waits | api → host → logs → db → sql → mysql |
+| [mysql-pool](examples/mysql-pool.json) | A full connection pool with no lock waiters | api → host → logs → db → sql → mysql |
+| [network](examples/network.json) | Outbound traffic near the bandwidth limit | network → host |
+| [quiet](examples/quiet.json) | Stable API latency with no follow-up checks | api |
+| [redis](examples/redis.json) | High Redis memory usage and a low cache hit rate | api → host → logs → db → sql → redis |
+| [slow](examples/slow.json) | A busy connection pool and more slow queries | api → host → logs → db → sql |
+
+In `missing`, OpsAgent tried to read `logs`, `db` and `sql` but found no data. All three appear in both `evidence` and `missing`. In `quiet`, it checked only `api`. An empty `missing` list says nothing about the health of unchecked components.
+
 ## How it works
 
 ![Architecture: validate snapshots or collected metrics, run read-only checks and report evidence, gaps and next steps](docs/assets/architecture.svg)
