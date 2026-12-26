@@ -41,7 +41,7 @@ docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
 
 ## Maintainers · 维护流程
 
-1. 在变更记录增加 `## vX.Y.Z`，说明兼容性与限制。核对许可、依赖、嵌入清单和敏感数据。通过 PR 检查，再等待 main 对应提交的推送检查完成。
+1. 在变更记录增加 `## vX.Y.Z`，说明兼容性与限制。核对许可、依赖、嵌入清单和敏感数据。通过 PR 检查，再等待 main 同一提交的 [CI](.github/workflows/ci.yml) 和[质量与安全检查](docs/quality.md)都通过。两项均为发布前置条件。
 2. [CI](.github/workflows/ci.yml) 用临时版本 `v0.0.0` 调用 [build-dist.sh](scripts/build-dist.sh)，无发布权限。标准 Linux amd64 执行机需要官方 Go 工具链、Docker、GNU tar 和 jq。四个平台均编译和校验，自动执行覆盖 Linux amd64。原生程序包附带示例配置和许可文件。
 3. 确认 main 的提交号和未使用的版本号。向源仓库推送指向该提交的新 `vX.Y.Z` 标签会触发[发布工作流](.github/workflows/release.yml)。仅从可信提交创建标签。发布作业重新构建，测试归档、导入、回放及 SIGTERM，推送版本镜像，按摘要拉回比对，然后创建带校验清单的 GitHub Release。
 4. 首次发布单独检查 [GHCR 包可见性](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)，用匿名客户端复核镜像和下载链接。若部分发布失败，先核对已有摘要和发布状态。保留已公开产物，修正内容使用新版本号，避免移动标签或覆盖用户已下载的版本。

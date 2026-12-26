@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Staticcheck, govulncheck and module coverage reports to pull requests, main and weekly checks. Releases require both workflows to pass on the tagged main commit. Dependabot proposes weekly updates for Go modules and Actions.
+
 ## v0.2.0
 
 **Evidence-driven replay · 按证据调整排查计划**
