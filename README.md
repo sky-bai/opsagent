@@ -10,11 +10,25 @@ OpsAgent 通过只读工具检查接口延迟、连接池、慢 SQL、消息积�
 
 ## 第一次运行
 
-从 [v0.1.0](https://github.com/sky-bai/opsagent/releases/tag/v0.1.0) 选择 Linux 或 macOS 的 amd64、arm64 压缩包，按[安装与升级说明](RELEASING.md)校验后运行 `./opsagent -case slow`。Linux amd64 也可用离线回放镜像。
+**先选版本。** [v0.1.0 下载页](https://github.com/sky-bai/opsagent/releases/tag/v0.1.0)对应[发布时的使用说明](https://github.com/sky-bai/opsagent/blob/v0.1.0/README.md)。当前页面跟随 `main`。运行 `drill`、`replan`、`team` 或独立的 [MCP 服务端](examples/mcp-stdio)时请使用当前源码，这些功能在 v0.1.0 发布后加入。详见[版本差异](CHANGELOG.md#unreleased)。
+
+在下载页选择 Linux 或 macOS 的 amd64、arm64 压缩包，按[安装与升级说明](RELEASING.md)校验后运行 `./opsagent -case slow`。Linux amd64 也可用离线回放镜像。
 
 ```sh
 docker run --rm --read-only --network=none ghcr.io/sky-bai/opsagent:v0.1.0 -case slow
 ```
+
+### 对照三份报告
+
+用解压得到的程序运行以下命令。使用源码时，把 `./opsagent` 换成 `go run ./cmd/opsagent`。三个样例均使用内置虚构数据，无需模型、账号或运行中的服务。
+
+| 命令 | 核对输出 | 可以得出的结论 |
+| --- | --- | --- |
+| `./opsagent -case slow -json` | 接口 P95 从 120 升至 3,200 ms，首条建议引用 `db` 和 `sql` | 优先核查数据库路径，根因仍需确认 |
+| `./opsagent -case missing -json` | `missing` 列出 `logs`、`db`、`sql` | 缺少证据，不能将未知值当作零 |
+| `./opsagent -case quiet -json` | `evidence` 只有 `api`，P95 为 145 ms | 入口未触发阈值，其他组件尚未检查 |
+
+在当前源码根目录，有 Bash 和 jq 时可用 `bash scripts/check-quickstart.sh ./opsagent` 自动核对上述结果。脚本也接受解压后程序的绝对路径。若结果不符，请按[贡献指南](CONTRIBUTING.md)提供版本、完整命令、预期和实际字段，只使用虚构数据。
 
 ### 从源码运行
 
@@ -402,6 +416,8 @@ go test -v -count=1 -run '^TestLinux' ./internal/app
 - 旧快照无需增加 linux。默认路径在入口异常且查过 host 后才追加已提供的 linux。接口延迟升高且提供了 network 时，即使没有上游报错也会查询网络。已有自定义快照同时满足这两个条件时，可能新增网络证据及建议。
 
 ## 验证
+
+下列命令覆盖根模块。SDK 调用示例和独立 MCP 示例各有自己的 `go.mod`，请按[分模块测试说明](CONTRIBUTING.md#运行入口和测试)另行验证。
 
 ```sh
 go test -v ./...

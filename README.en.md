@@ -8,11 +8,25 @@ OpsAgent is a Go command-line tool and loopback HTTP service for read-only incid
 
 ## Quick start
 
+**Choose a version.** For a downloaded binary see the [v0.1.0 guide](https://github.com/sky-bai/opsagent/blob/v0.1.0/README.en.md). This page tracks `main`. Use current source for `drill`, `replan`, `team` and the [standalone MCP server](examples/mcp-stdio). These arrived [after v0.1.0](CHANGELOG.md#unreleased).
+
 Download a [v0.1.0 archive](https://github.com/sky-bai/opsagent/releases/tag/v0.1.0) for Linux or macOS on amd64 or arm64. [Verify the checksum](RELEASING.md) before running `./opsagent -case slow`. The offline replay image targets Linux amd64.
 
 ```sh
 docker run --rm --read-only --network=none ghcr.io/sky-bai/opsagent:v0.1.0 -case slow
 ```
+
+### Compare three offline reports
+
+Use the unpacked binary, or replace `./opsagent` with `go run ./cmd/opsagent` in the source tree. The fixtures require no accounts, running services or models.
+
+| Command | Check the JSON | Interpretation |
+| --- | --- | --- |
+| `./opsagent -case slow -json` | API P95 rises from 120 to 3,200 ms. The first finding cites `db` and `sql`. | Investigate database waits and slow queries. The cause is still unconfirmed. |
+| `./opsagent -case missing -json` | `missing` lists `logs`, `db` and `sql`. | The values are unknown. |
+| `./opsagent -case quiet -json` | `evidence` contains just `api`, with a P95 of 145 ms. | The entry check stopped before examining other components. |
+
+With Bash and jq, run `bash scripts/check-quickstart.sh ./opsagent` from the current source root. You can also pass the absolute path to an unpacked binary. For any mismatch, [report](CONTRIBUTING.md) the version, command, expected fields and actual fields using only fictional data.
 
 ### From source
 

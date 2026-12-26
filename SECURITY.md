@@ -15,4 +15,4 @@ OpsAgent is an early development preview. Reports against the latest 0.x release
 - Use authorized, sanitized data only. Treat snapshots, task databases, traces and reports as potentially sensitive.
 - Run the offline examples first. Opt-in model commands can send data to a model service and incur charges. Never include keys in a command line, issue or test fixture.
 
-当前维护范围为 main 分支。服务仅供本机试验，接入生产系统前需要单独设计认证、授权、审计和数据保留策略。请使用只读、最小权限的凭据。注册外部数据源前核对其代码，启用模型前确认数据去向。密钥如已泄露，请立即在签发平台撤销并轮换。
+欢迎私下报告最新 0.x 发布版和 main 分支的问题。项目尚未承诺稳定版或长期维护分支。服务仅供本机试验，接入生产系统前需要单独设计认证、授权、审计和数据保留策略。请使用只读、最小权限的凭据。注册外部数据源前核对其代码，启用模型前确认数据去向。密钥如已泄露，请立即在签发平台撤销并轮换。

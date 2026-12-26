@@ -2,6 +2,7 @@
 # Run at the repository root with a compiled CLI. No server or model is needed.
 set -euo pipefail
 cli=${1:?pass the path to the opsagent binary}
+bash scripts/check-quickstart.sh "$cli"
 config=configs/collect.example.yaml
 unset OPSAGENT_COLLECT_PROVIDER OPSAGENT_COLLECT_CASE OPSAGENT_COLLECT_WINDOW_MINUTES OPSAGENT_COLLECT_TIMEOUT
 
