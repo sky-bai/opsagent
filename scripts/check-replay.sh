@@ -31,3 +31,9 @@ echo "Checking the offline diagnostic drill"
   jq -e 'map(.case) == ["slow", "errors", "mq", "network"] and
     all(.[]; .loop.request_attempts == 0 and .review.request_attempts == 0 and
       .stop == "checks_complete" and (.review.next_check | length > 0))'
+
+echo "Checking bounded offline replanning"
+"$cli" replan -json |
+  jq -e '.request_attempts == 0 and .stop_reason == "read_budget" and
+    (.report.evidence | map(.tool)) == ["api","host","logs","redis","origin"] and
+    .pending == ["db","sql"] and (.revisions | length == 2)'

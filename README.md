@@ -65,6 +65,33 @@ flowchart LR
 | [证据缺失](examples/missing.json) | `go run . -case missing` | api → host → logs 缺失 → db 缺失 → sql 缺失 |
 | [入口平稳](examples/quiet.json) | `go run . -case quiet` | api，停止 |
 
+## 动态任务规划
+
+从当前源码运行 [replan](internal/app/replan.go)，观察新证据怎样改变同一笔读取预算的用途。默认在进程内执行离线规则，只读内置样例。不会调用 MCP、模型或现场系统。
+
+```sh
+go run . replan -static
+go run . replan
+go run . replan -case control
+go run . replan -case normal-hit
+go run . replan -case missing
+go run . replan -budget 7 -json
+```
+
+所有场景以虚构订单快照为基础。本命令专用的日志计数、Redis 组和回源计数都是教学数据。初始计划为 `api → host → logs → db → sql`。离线策略将新检查提到最前，保留尚未读取的旧项。
+
+| 模式或场景 | 默认五次读取的最后两步 | 解释 |
+| --- | --- | --- |
+| `-static` | db → sql | 忽略新增分支，执行固定清单 |
+| `cache`（默认） | redis → origin | 日志出现 1,286 条 Redis 超时，命中率 60%，核对带回源标记的查询量 |
+| `control` | db → sql | 只把 Redis 超时计数改成 0，保留原计划 |
+| `normal-hit` | redis → db | 只把命中率改成 98%，未触发低命中率分支 |
+| `missing` | redis 缺失 → db | 缺失消耗一次读取，不代入零值 |
+
+`origin` 是独立的应用计数，前窗 80、当前 1,600。窗口上升不能证明具体超时导致回源。`-budget` 限制总读取次数（1～7），`pending` 为尚未检查，`report.missing` 为读过却无数据。`revisions` 保留修改前后的顺序。新线索出现时若预算正好耗尽，只登记待查项，跳过排序。
+
+**可选云端重排**　仅在明确允许发送内置虚构数据时，运行 [macOS 隐藏输入脚本](scripts/ollama-cloud-replan.zsh) `./scripts/ollama-cloud-replan.zsh`。它调用 `replan -live -json`，通过 `OLLAMA_API_KEY` 向 Ollama Cloud 发送已读观测、候选和剩余次数，最多两次，可能计费。密钥不写进参数或聊天。模型只能完整重排获准的检查，不能增加、遗漏、重复或重做已读项。`source=model` 表示通过校验。无效计划、云端错误、用量未知或累计已知词元达到 1,200 时停止，最后一次响应可能超过阈值。查看 `stop_reason` 判断停止原因，进程正常输出报告不保证模型成功。
+
 ## 端到端故障演练
 
 从当前源码运行 [drill](internal/app/drill.go)。默认一次回放接口慢、接口报错、消息积压和网络异常。输入为虚构快照，函数选择由离线策略模拟，模型请求为零。无需启动服务。
