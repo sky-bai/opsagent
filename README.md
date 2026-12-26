@@ -146,6 +146,8 @@ go run ./cmd/opsagent trace-loop -case missing
 
 可选的 `-live` 会使用本机环境变量 `OLLAMA_API_KEY` 向 Ollama Cloud 发送最多两次可能计费的请求。输入仅含虚构请求别名、状态、耗时和已读节点摘要。Go 逐轮校验[工具名和参数](internal/app/trace_functions.go)，拒绝越界调用，不自动重试。`-token-limit` 默认 1200，按已返回的用量决定能否继续，单次请求可能超过该值。用量未知时不再发起下一次请求。此命令不接受文件、外部链路编号或数据库地址，不会改变服务模式。
 
+[MCP 客户端离线演练](examples/sdk-client/mcpwalk)用三对 JSON-RPC 消息演示发现能力、列举工具和查询连接池指标。进入 `examples/sdk-client` 运行 `go run ./mcpwalk -json` 查看报文。进程内模拟，无需启动服务或模型。
+
 [阿里云离线适配器](examples/sdk-client/aliyun)读取虚构的云监控分页与日志服务汇总，核对服务、时间窗口和单位，再通过公开 SDK 生成可回放的快照。无需云账号。
 
 [网络诊断](examples/sdk-client/netdiag)用 11 组离线样例区分公网出口压力、限速丢包和连接异常。另可运行本机 HTTP 回环实验，比较首字节到达前后的延迟。
