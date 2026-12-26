@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Trace MCP client messages](examples/sdk-client/mcpwalk) against a fixed in-process peer.
+
 - [Replay four incidents end to end](README.md#端到端故障演练) with local snapshots, explicit evidence gaps and a reviewed next check.
 
 - [Replay Alibaba Cloud metrics and log summaries](examples/sdk-client/aliyun) with a standalone offline provider.
