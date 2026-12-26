@@ -200,3 +200,40 @@ func TestOptionsAndLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestReadBatch(t *testing.T) {
+	opts := withMapping(t)
+	read := func(r io.Reader) (outcomes.Result, error) {
+		return outcomes.ReadBatch(context.Background(), r, service, opts.Mapping)
+	}
+	last := strings.Replace(prefix, "2026-01-08T09:00:00", "2026-02-09T09:00:00.999999999", 1) + `503,"result_code":"OK"}`
+	first := prefix + `200,"result_code":42}`
+	got, err := read(strings.NewReader(last + "\n" + first + "\n" + row))
+	rate := 0.5
+	want := outcomes.Result{
+		Start: time.Date(2026, 1, 8, 1, 0, 0, 0, time.UTC),
+		End:   time.Date(2026, 2, 9, 1, 0, 1, 0, time.UTC),
+		Lines: 3, Matched: 3, Success: 1, Failure: 1, Unknown: 1,
+		Errors5xx: 1, HTTP200Failures: 1, Decidable: 2, FailureRate: &rate,
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, %v, want %+v", got, err, want)
+	}
+	if got, err := read(strings.NewReader("")); err != nil || got != (outcomes.Result{}) {
+		t.Fatalf("empty batch returned %+v, %v", got, err)
+	}
+	for _, r := range []io.Reader{
+		nil, strings.NewReader(row + "\nsecret"), strings.NewReader(row + "\n" + strings.Replace(row, service, "secret", 1)),
+		strings.NewReader(prefix + `200,"outcome":"success","result_code":"OK"}`),
+		io.MultiReader(strings.NewReader(row+"\n"), iotest.ErrReader(errors.New("secret"))),
+	} {
+		if got, err := read(r); err == nil || got != (outcomes.Result{}) || strings.Contains(err.Error(), "secret") {
+			t.Fatalf("rejected batch returned %+v, %v", got, err)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := outcomes.ReadBatch(ctx, strings.NewReader(row), service, nil); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+}

@@ -16,6 +16,7 @@ import (
 )
 
 type monitorConfig struct {
+	cri, method                         string
 	outcomes                            outcomeInput
 	service, history, nginx, app, route string
 	sources                             []string
@@ -33,11 +34,13 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 	bindAPIP95(fs, &c.apiP95MS)
 	fs.BoolVar(&c.demo, "demo", false, "只用内置演练数据，禁止外发")
 	live := fs.Bool("live", false, "允许读取已授权的实例或固定日志导出")
-	fs.StringVar(&c.service, "service", "", "非敏感服务标签，通知会包含此标签")
+	singleString(fs, &c.cri, "cri-file", "单服务 CRI 固定导出，不能与其他日志源同用")
+	singleString(fs, &c.method, "method", "CRI 请求方法（精确匹配）")
+	singleString(fs, &c.service, "service", "非敏感服务标签，通知会包含此标签")
 	sources := fs.String("sources", "", "逗号分隔 mysql,redis,rabbitmq,aliyun")
-	fs.StringVar(&c.nginx, "nginx-file", "", "最近两窗的 Nginx 固定导出，按整分钟对齐")
-	fs.StringVar(&c.route, "route", "", "可选 Nginx 路由模板")
-	fs.StringVar(&c.app, "app-log", "", "当前窗的应用事件固定导出")
+	singleString(fs, &c.nginx, "nginx-file", "最近两窗的 Nginx 固定导出，按整分钟对齐")
+	singleString(fs, &c.route, "route", "可选 Nginx 或 CRI 路由模板")
+	singleString(fs, &c.app, "app-log", "当前窗的应用事件固定导出")
 	fs.DurationVar(&c.window, "window", 5*time.Minute, "单个日志窗口的时长（1m 至 24h 的整分钟）")
 	fs.BoolVar(&c.plain, "plain-loopback", false, "仅 MySQL、Redis 和 RabbitMQ 回环 IP 允许明文")
 	fs.Int64Var(&c.memory, "memory-limit-bytes", 0, "Redis 未设置 maxmemory 时的内存预算")
@@ -53,14 +56,14 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 		return c, err
 	}
 	usage := errors.New("监控参数不匹配，请用 monitor --demo --once 或查看 monitor -h")
-	if c.apiP95MS != 0 && c.nginx == "" || c.demo == *live || c.every < 5*time.Second || c.every > 24*time.Hour || c.cooldown < time.Minute || c.cooldown > 24*time.Hour ||
+	if c.apiP95MS != 0 && c.nginx == "" && c.cri == "" || c.demo == *live || c.every < 5*time.Second || c.every > 24*time.Hour || c.cooldown < time.Minute || c.cooldown > 24*time.Hour ||
 		c.window < time.Minute || c.window > 24*time.Hour || c.window%time.Minute != 0 ||
 		(hasFlag(fs, "dashboard") && (c.port < 1 || c.port > 65535 || c.once)) || hasFlag(fs, "history") && c.history == "" ||
 		c.budget < 1 || c.budget > 100 || (!c.ai && hasFlag(fs, "ai-budget")) {
 		return c, usage
 	}
 	if c.demo {
-		if hasFlag(fs, "sources", "outcome-log", "outcome-map", "nginx-file", "route", "app-log", "window", "plain-loopback", "service", "memory-limit-bytes", "ai", "notify") {
+		if hasFlag(fs, "sources", "cri-file", "method", "outcome-log", "outcome-map", "nginx-file", "route", "app-log", "window", "plain-loopback", "service", "memory-limit-bytes", "ai", "notify") {
 			return c, usage
 		}
 		c.service = "orders-api"
@@ -68,10 +71,11 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 		return c, nil
 	}
 	if !servicePattern.MatchString(c.service) || hasFlag(fs, "sources") && *sources == "" ||
-		hasFlag(fs, "nginx-file", "route") && c.nginx == "" || hasFlag(fs, "app-log") && c.app == "" ||
-		hasFlag(fs, "outcome-log", "outcome-map") && c.outcomes.log == "" ||
-		hasFlag(fs, "outcome-map") && c.outcomes.config == "" ||
-		hasFlag(fs, "window") && c.nginx == "" && c.app == "" && c.outcomes.log == "" {
+		c.cri != "" && hasFlag(fs, "nginx-file", "outcome-log", "app-log") ||
+		c.method != "" && c.cri == "" ||
+		c.route != "" && c.cri == "" && c.nginx == "" ||
+		c.outcomes.config != "" && c.outcomes.log == "" && c.cri == "" ||
+		hasFlag(fs, "window") && c.cri == "" && c.nginx == "" && c.app == "" && c.outcomes.log == "" {
 		return c, usage
 	}
 	if *sources != "" {
@@ -92,10 +96,17 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 	if c.app != "" {
 		c.sources = append(c.sources, "logs")
 	}
-	if c.outcomes.log != "" {
+	if c.outcomes.log != "" || c.cri != "" {
 		if err := c.outcomes.load(c.service); err != nil {
 			return c, err
 		}
+	}
+	if c.cri != "" {
+		if err := c.criOptions(time.Time{}).Validate(); err != nil {
+			return c, err
+		}
+		c.sources = append(c.sources, "cri")
+	} else if c.outcomes.log != "" {
 		c.sources = append(c.sources, "outcomes")
 	}
 	if len(c.sources) == 0 {
@@ -123,6 +134,9 @@ func (reg *Registry) monitorCLI(ctx context.Context, args []string, out io.Write
 		return err
 	}
 	scope := c.service + "/" + strings.Join(c.sources, ",") + c.outcomes.scope
+	if c.cri != "" {
+		scope += c.criScope()
+	}
 	if c.apiP95MS != 0 {
 		reg = reg.withAPIP95(c.apiP95MS)
 		scope += "/p95=" + strconv.Itoa(c.apiP95MS)

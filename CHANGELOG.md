@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [单服务 CRI 导出](examples/cri)支持固定窗口和监控。`tail` 在 Linux 和 macOS 上按检查点汇总 CRI 或业务结果 JSONL，报告轮转和截断缺口。
+- [CRI replay and incremental reads](examples/cri#english) add fixed-window diagnosis, monitoring and resumable local batches with rotation and truncation warnings.
+
 - [业务结果回放](examples/outcomes)支持按服务映射结果码，区分 HTTP 200 下的业务失败、取消、未知和独立的 5xx 计数。附[可复现的运行资源记录](docs/resources.md)。
 - [Business outcomes](examples/outcomes#english) adds local per-service result mappings, standalone diagnosis, joint replay and monitoring. [Reproduce CPU and memory measurements](docs/resources.md).
 

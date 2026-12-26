@@ -22,8 +22,8 @@ type outcomeInput struct {
 }
 
 func (in *outcomeInput) bind(fs *flag.FlagSet) {
-	fs.StringVar(&in.log, "outcome-log", "", "同服务的业务结果 JSONL 固定导出")
-	fs.StringVar(&in.config, "outcome-map", "", "该服务的本地结果码映射 JSON")
+	singleString(fs, &in.log, "outcome-log", "同服务的业务结果 JSONL 固定导出")
+	singleString(fs, &in.config, "outcome-map", "该服务的本地结果码映射 JSON")
 }
 
 func (in *outcomeInput) load(service string) error {

@@ -1,0 +1,4 @@
+2026-01-08T09:30:00+08:00 stdout F {"service":"orders-api","method":"POST","route":"/orders/:id","duration_ms":120,"status":200,"result_code":"OK"}
+2026-01-08T01:31:00.123456789Z stderr F {"service":"orders-api","method":"POST","route":"/orders/:id","duration_ms":2200,"status":200,"result_code":"42"}
+2026-01-08T01:32:00Z stdout F {"service":"orders-api","method":"POST","route":"/orders/:id","duration_ms":230,"status":499,"result_code":"STOP"}
+2026-01-08T01:33:00Z stdout F {"service":"orders-api","method":"GET","route":"/health","duration_ms":5,"status":200,"outcome":"success"}

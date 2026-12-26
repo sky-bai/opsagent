@@ -34,6 +34,8 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 			return reg.drillCLI(ctx, args[1:], out)
 		case "redact":
 			return redactCLI(ctx, args[1:], out)
+		case "tail":
+			return tailCLI(ctx, args[1:], out)
 		case "monitor":
 			return reg.monitorCLI(ctx, args[1:], out)
 		case "dashboard":
@@ -93,7 +95,8 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 		fmt.Fprintln(out, "ops-agent compare -h（同题比较取证策略，默认离线）")
 		fmt.Fprintln(out, "ops-agent replan -h（动态排查计划，默认离线，-live 最多请求两次）")
 		fmt.Fprintln(out, "ops-agent drill -h（离线回放从取证到复核的完整过程）")
-		fmt.Fprintln(out, "opsagent diagnose -h（只读 Nginx、应用日志及同窗主机与数据库快照）")
+		fmt.Fprintln(out, "opsagent diagnose -h（只读 Nginx、CRI、应用日志及同窗主机与数据库快照）")
+		fmt.Fprintln(out, "opsagent tail -h（按检查点增量汇总 CRI 或业务结果日志）")
 		fmt.Fprintln(out, "opsagent monitor -h（定时采集、告警、诊断和通知）")
 		fmt.Fprintln(out, "opsagent dashboard -h（本机只读历史控制台）")
 		fmt.Fprintln(out, "opsagent sample -h（显式只读采样 MySQL、Redis、RabbitMQ）")

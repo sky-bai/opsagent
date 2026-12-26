@@ -68,7 +68,7 @@ if [[ -f examples/incident/app.jsonl ]]; then
   fixtures=examples
 fi
 tmp=$(mktemp -d)
-trap 'rm -f "$tmp/app.jsonl" "$tmp/access.jsonl" "$tmp/demo.db"; rmdir "$tmp"' EXIT
+trap 'rm -f "$tmp/app.jsonl" "$tmp/access.jsonl" "$tmp/demo.db" "$tmp/requests.cursor"; rmdir "$tmp"' EXIT
 "$cli" redact --source app --file "$fixtures/incident/app.jsonl" --service orders-api >"$tmp/app.jsonl"
 "$cli" redact --source nginx --file "$fixtures/nginx/timed.txt" --route '/orders/:id' >"$tmp/access.jsonl"
 jq -se 'length == 5 and all(.[]; keys == ["event","service","time"])' "$tmp/app.jsonl"
@@ -110,3 +110,14 @@ echo "Checking business outcomes independent of HTTP status"
 "$cli" diagnose --source outcomes --service labels \
   --file "$fixtures/outcomes/labels.jsonl" --outcome-map "$fixtures/outcomes/labels-map.json" --json |
   jq -e '.success == 1 and .cancelled == 1 and .failure_rate == 0 and .signals == []'
+
+echo "Checking single-service CRI windows and checkpoint replay"
+cri=(--file "$fixtures/cri/requests.cri" --source cri --service orders-api
+  --outcome-map "$fixtures/outcomes/orders-map.json" --method POST --route /orders/:id)
+"$cli" diagnose "${cri[@]}" --api-p95-ms 1500 --json |
+  jq -e '.matched == 3 and .filtered == 1 and .http_200_failures == 1 and
+    .stdout == 2 and .stderr == 1 and .p95_ms == 2200 and (.signals | length) == 2'
+"$cli" tail "${cri[@]}" --checkpoint "$tmp/requests.cursor" |
+  jq -e '.start_offset == 0 and .end_offset > 0 and .result.matched == 3'
+"$cli" tail "${cri[@]}" --checkpoint "$tmp/requests.cursor" |
+  jq -e '.start_offset == .end_offset and .result == null'

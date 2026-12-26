@@ -5,12 +5,15 @@ import signal
 import sys
 import tempfile
 import time
+from functools import partial
 from statistics import median
 
 
 REPEATS = 5
 ROUNDS = 4
 DEMO = ("alert", "alert", "incomplete", "recovered")
+CRI_LINE = (b'2026-01-08T09:30:00Z stdout F {"service":"labels","method":"GET",'
+            b'"route":"/labels/:id","duration_ms":100,"status":200,"outcome":"success"}\n')
 
 
 def write_log(path, rows, timestamp):
@@ -31,21 +34,50 @@ def check_round(event, index, rows):
         raise ValueError
 
 
+def measure_tail(binary, directory):
+    path = os.path.join(directory, "container.log")
+    checkpoint = os.path.join(directory, "checkpoint.cursor")
+    start = 0
+    with open(path, "wb") as log:
+        log.write(CRI_LINE * 10000)
+        log.flush()
+
+        def check_tail(event, index):
+            nonlocal start
+            end = log.tell()
+            if (index >= ROUNDS or event["source"] != "cri"
+                    or event["result"]["matched"] != (10000 if index == 0 else 100)
+                    or event["start_offset"] != start or event["end_offset"] != end
+                    or event.get("gap", "") != ""
+                    or event["more"] is not False or event["partial"] is not False):
+                raise ValueError
+            start = end
+            if index + 1 < ROUNDS:
+                log.write(CRI_LINE * 100)
+                log.flush()
+
+        return measure([binary, "tail", "--source", "cri", "--file", path,
+                        "--service", "labels", "--checkpoint", checkpoint,
+                        "--every", "5s", "--max-bytes", "4194304"], on_round=check_tail)
+
+
 def timeout(signum, frame):
     raise TimeoutError
 
 
-def measure(argv, rows=0):
+def measure(argv, rows=0, on_round=None):
     case = f"{argv[1]} ({rows} rows)" if rows else argv[1]
+    if argv[1] == "monitor":
+        on_round = partial(check_round, rows=rows)
     try:
-        return run(argv, rows)
+        return run(argv, rows, on_round)
     except TimeoutError:
         sys.exit(f"{case} exceeded the 30-second per-process timeout")
     except (ValueError, LookupError, TypeError):
         sys.exit(f"Unexpected OpsAgent output for {case}")
 
 
-def run(argv, rows):
+def run(argv, rows, on_round):
     # Linux can carry the Python launcher's high-water mark across exec.
     # GNU time forks from a small process and reports its own child's peak.
     # The elapsed and CPU times include the small cost of the Linux wrapper.
@@ -53,12 +85,11 @@ def run(argv, rows):
         with tempfile.TemporaryDirectory() as directory:
             peak = os.path.join(directory, "rss")
             command = ["/usr/bin/time", "-f", "%M", "-o", peak, *argv]
-            return collect(command, rows, argv[1], peak)
-    return collect(argv, rows, argv[1], None)
+            return collect(command, rows, argv[1], peak, on_round)
+    return collect(argv, rows, argv[1], None, on_round)
 
 
-def collect(argv, rows, mode, peak):
-    monitor = mode == "monitor"
+def collect(argv, rows, mode, peak, on_round):
     rounds = 0
     read_fd, write_fd = os.pipe()
     with os.fdopen(read_fd, "rb") as output, os.fdopen(write_fd, "wb") as writer:
@@ -69,13 +100,13 @@ def collect(argv, rows, mode, peak):
         try:
             writer.close()
             signal.alarm(30)
-            if monitor:
+            if on_round:
                 for line in output:
-                    check_round(json.loads(line), rounds, rows)
+                    on_round(json.loads(line), rounds)
                     rounds += 1
                     if rounds == ROUNDS:
                         # GNU time ignores SIGINT while waiting. OpsAgent
-                        # handles it by cancelling the current monitor loop.
+                        # handles it by cancelling the current loop.
                         os.killpg(pid, signal.SIGINT)
             else:
                 data = output.read()
@@ -101,7 +132,7 @@ def collect(argv, rows, mode, peak):
     if rss <= 0:
         raise ValueError
     result = {"wall_ms": elapsed * 1000, "cpu_ms": cpu * 1000, "peak_rss_mib": rss}
-    if monitor:
+    if on_round:
         if rounds < ROUNDS:
             raise ValueError
         result.update(rounds=rounds, cpu_one_core_pct=100 * cpu / elapsed)
@@ -141,8 +172,10 @@ def main(binary):
         write_log(path, 10000, timestamp)
         live = measure([binary, "monitor", "--live", "--service", "labels",
                         "--outcome-log", path, "--every", "5s"], 10000)
+        tail = measure_tail(binary, directory)
     print(json.dumps({"warmups": 1, "repeats": REPEATS, "one_shot": cases,
-                      "monitor_demo": demo, "monitor_outcomes_10000": live}, indent=2))
+                      "monitor_demo": demo, "monitor_outcomes_10000": live,
+                      "tail_cri": tail}, indent=2))
 
 
 if __name__ == "__main__":

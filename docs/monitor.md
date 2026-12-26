@@ -42,6 +42,8 @@ go build -o ./opsagent ./cmd/opsagent
 | Nginx | `--nginx-file access.jsonl`，可加 `--route '/orders/:id'` | P95 ≥ 500ms 且至少翻倍，或 5xx 占比 ≥ 1% |
 | 应用事件 | `--app-log app.jsonl`，读取当前窗口匹配服务的分类事件 | 连接等待超时、上游或消费错误 |
 
+源码版可用 `--cri-file PATH` 检查最近一窗[单服务容器日志](../examples/cri)，支持 `--method`、`--route`、`--outcome-map` 和 `--api-p95-ms`。每轮读取固定导出，不能与其他日志来源同用。缺少可判定结果时保留缺失标记。改变过滤条件或窗口后请另用历史库。只想消费追加的完整行时用 `tail`，它不会触发监控状态变更、通知或模型分析。
+
 源码版还可加 [`--outcome-log` 和 `--outcome-map`](../examples/outcomes) 检查业务失败。映射在启动时加载，监控只保留汇总计数。若启用云端分析，计数和候选说明也可发往模型。另见[运行开销](resources.md)。
 
 前三种来源沿用[短采样的环境变量与权限](../examples/sources)。默认 TLS，`--plain-loopback` 仅供隔离测试中的字面回环 IP，不能关闭云服务证书校验。阿里云需[指定地域、实例和 RAM 凭据](../pkg/aliyuncms)，请求会消耗 API 配额。凭据请由密钥管理工具注入，勿写入终端参数或 Git。
@@ -79,6 +81,8 @@ Run the [four-round local demo](#先看一个完整周期) from a native archive
 For authorized tests, select `monitor --live --service orders-api --sources mysql,redis,rabbitmq,aliyun` or a subset. See the [reader settings](../examples/sources#english) and [ECS settings](../pkg/aliyuncms). Optionally supply `--nginx-file` and `--app-log` as fixed exports, replaced atomically. Windows end at the last whole minute. Each source retains its observation time. A missing source cannot clear an alert. Timing alone cannot establish causation.
 
 In a source build, add `--api-p95-ms 1500` with `--nginx-file` to distinguish one high window from two. A timing change alone does not repeat the same signal. Use a new history file when enabling, disabling or changing the threshold. [Replay locally](guide.en.md#sustained-api-latency-source-checkout).
+
+Use `--cri-file PATH` in a source build for [single-service CRI exports](../examples/cri#english). Each round checks a recent fixed window with optional `--route`, `--method`, `--outcome-map` and `--api-p95-ms`. Use one log source and separate histories for different filters and windows. For appended lines use `tail`, which emits batch summaries without monitor transitions, notifications or AI.
 
 A source build can also [monitor business results](../examples/outcomes#english) with `--outcome-log` and an optional `--outcome-map`. With cloud ranking enabled, aggregate counts and candidate descriptions may be transmitted. [Runtime footprint](resources.md).
 

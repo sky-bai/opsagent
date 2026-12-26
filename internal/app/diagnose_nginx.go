@@ -14,6 +14,7 @@ import (
 	"github.com/sky-bai/opsagent/pkg/applog"
 	"github.com/sky-bai/opsagent/pkg/linuxhost"
 	"github.com/sky-bai/opsagent/pkg/nginxlog"
+	"github.com/sky-bai/opsagent/pkg/outcomes"
 )
 
 type evidenceFiles struct {
@@ -36,12 +37,13 @@ type exportReport struct {
 // comparison window. Never silently shift a supplemental source to fit it.
 func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("diagnose", flag.ContinueOnError)
-	source := fs.String("source", "nginx", "nginx（入口与可选补充证据）、app（单窗日志统计）、outcomes（业务结果）或 mysql、redis、rabbitmq（短采样文件）")
-	path := fs.String("file", "", "单服务固定导出文件，最多 8 MiB（必填）")
+	source, path := "nginx", ""
+	singleString(fs, &source, "source", "cri（单服务容器日志）、nginx（入口与可选补充证据）、app（单窗日志统计）、outcomes（业务结果）或 mysql、redis、rabbitmq（短采样文件）")
+	singleString(fs, &path, "file", "单服务固定导出文件，最多 8 MiB（必填）")
 	var opts nginxlog.Options
 	var apiP95MS int
 	bindAPIP95(fs, &apiP95MS)
-	fs.StringVar(&opts.Service, "service", "", "服务名，单独读取 Nginx 时默认 nginx，其他模式必填")
+	singleString(fs, &opts.Service, "service", "服务名，单独读取 Nginx 时默认 nginx，其他模式必填")
 	bindLogFilter(fs, &opts)
 	fs.DurationVar(&opts.Duration, "duration", 30*time.Minute, "每窗长度，1m 至 24h 的整分钟")
 	end := fs.String("end", "", "当前窗截止时间（不含），RFC3339 整秒。默认最后一次匹配请求所在秒的下一秒")
@@ -56,19 +58,19 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 	if err := parseLocal(ctx, fs, args, out); err != nil {
 		return err
 	}
-	usage := errors.New("请指定数据源和文件，联合排查、app 和 outcomes 模式需指定服务名，详见 diagnose -h")
-	if *path == "" || apiP95MS != 0 && *source != "nginx" {
+	usage := errors.New("请指定数据源和文件，联合排查、cri、app 和 outcomes 模式需指定服务名，详见 diagnose -h")
+	if path == "" || apiP95MS != 0 && source != "nginx" && source != "cri" {
 		return usage
 	}
-	if hasFlag(fs, "outcome-log") && (*source != "nginx" || files.outcomes.log == "") ||
-		hasFlag(fs, "outcome-map") && (files.outcomes.config == "" || *source != "outcomes" && files.outcomes.log == "") {
+	if files.outcomes.log != "" && source != "nginx" ||
+		files.outcomes.config != "" && source != "outcomes" && source != "cri" && files.outcomes.log == "" {
 		return usage
 	}
-	if metricGroup(*source) != "" {
+	if metricGroup(source) != "" {
 		if opts.Service == "" || hasFlag(fs, "method", "route", "format", "duration", "end", "app-log", "host-file", "db-snapshot", "mysql-file", "redis-file") {
 			return usage
 		}
-		return reg.diagnoseSample(ctx, *path, *source, opts.Service, *asJSON, out)
+		return reg.diagnoseSample(ctx, path, source, opts.Service, *asJSON, out)
 	}
 	if hasFlag(fs, "end") {
 		var err error
@@ -77,18 +79,30 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 			return errors.New("-end 需带时区的 RFC3339 整秒时间")
 		}
 	}
-	if *source == "app" || *source == "outcomes" {
+	if source == "cri" {
+		if opts.Service == "" || hasFlag(fs, "format", "app-log", "host-file", "db-snapshot", "mysql-file", "redis-file") {
+			return usage
+		}
+		if err := files.outcomes.load(opts.Service); err != nil {
+			return err
+		}
+		return diagnoseCRI(ctx, path, outcomes.CRIOptions{
+			Options: outcomes.Options{Service: opts.Service, End: opts.End, Duration: opts.Duration, Mapping: files.outcomes.mapping},
+			Route:   opts.Route, Method: opts.Method,
+		}, apiP95MS, *asJSON, out)
+	}
+	if source == "app" || source == "outcomes" {
 		if opts.Service == "" || hasFlag(fs, "method", "route", "format", "app-log", "host-file", "db-snapshot", "mysql-file", "redis-file") {
 			return usage
 		}
-		if *source == "outcomes" {
-			files.outcomes.log = *path
+		if source == "outcomes" {
+			files.outcomes.log = path
 			if err := files.outcomes.load(opts.Service); err != nil {
 				return err
 			}
 			return files.outcomes.diagnose(ctx, opts, *asJSON, out)
 		}
-		app, err := readEvents(ctx, *path, opts)
+		app, err := readEvents(ctx, path, opts)
 		if err != nil {
 			return err
 		}
@@ -98,7 +112,7 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 		_, err = fmt.Fprintf(out, "OpsAgent · %s · 应用日志 [%s, %s)\n%s\n", opts.Service, app.Start.Format(time.RFC3339), app.End.Format(time.RFC3339), eventSummary(app))
 		return err
 	}
-	if *source != "nginx" ||
+	if source != "nginx" ||
 		(hasFlag(fs, "app-log") && files.app == "") ||
 		(hasFlag(fs, "host-file") && files.host == "") ||
 		(hasFlag(fs, "mysql-file") && files.mysql == "") || (hasFlag(fs, "redis-file") && files.redis == "") ||
@@ -114,7 +128,7 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 	if err := files.outcomes.load(opts.Service); err != nil {
 		return err
 	}
-	access, err := readExport(*path, func(r io.Reader) (nginxlog.Result, error) { return nginxlog.Read(ctx, r, opts) })
+	access, err := readExport(path, func(r io.Reader) (nginxlog.Result, error) { return nginxlog.Read(ctx, r, opts) })
 	if err != nil {
 		return err
 	}

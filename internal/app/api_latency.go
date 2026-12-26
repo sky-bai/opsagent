@@ -23,7 +23,7 @@ func ValidateAPIP95Threshold(ms int) error {
 }
 
 func bindAPIP95(fs *flag.FlagSet, ms *int) {
-	fs.Func(apiP95Flag, "可选 API P95 绝对阈值（正整数毫秒），默认只按相对变化判断延迟", func(value string) error {
+	fs.Func(apiP95Flag, "可选 API P95 绝对阈值（正整数毫秒），CRI 单窗或增量批次仅按此阈值判断延迟", func(value string) error {
 		n, err := strconv.Atoi(value)
 		if err != nil {
 			return errors.New("api-p95-ms requires an integer")
