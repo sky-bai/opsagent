@@ -2,7 +2,7 @@
 
 [English](#english) · [解析器与边界测试](../../pkg/nginxlog) · [命令入口](../../internal/app/diagnose_nginx.go)
 
-`diagnose` 已在 `main` 提供，v0.2.0 的下载包尚未包含此命令。使用 Go 1.22+ 在源码根目录运行。两个文件是同一组虚构请求的不同表示，请分开运行。
+v0.3.0 原生安装包已包含 `diagnose` 和示例。解压后跳过构建命令，或用 Go 1.22+ 从源码构建。[可继续关联应用事件与主机快照](../incident)。两个文件是同一组虚构请求的不同表示，请分开运行。
 
 ```sh
 go build -o ./opsagent ./cmd/opsagent
@@ -42,7 +42,7 @@ log_format timed '$remote_addr - $remote_user [$time_local] "$request" $status $
 
 ## English
 
-Build from `main` with Go 1.22+ and run the commands above from the repository root. The v0.2.0 binary predates this command. Use one authorized, sanitized, frozen export per service and observation point. Keep exports out of Git. No tailing, model calls or remote collection. The service label appears in the report. Raw lines and paths do not.
+Build from source with Go 1.22+ or skip the build step in an unpacked v0.3.0 native archive. See the [multi-source example](../incident#english). Use one authorized, sanitized, frozen export per service and observation point. Keep exports out of Git. No tailing, model calls or remote collection. The service label appears in the report. Raw lines and paths do not.
 
 Use either JSON Lines or Nginx combined **with a trailing request time in seconds**. The two `log_format` definitions above describe the accepted projections. Standard combined lacks timing. With rewrites, `$uri` and the original requested path can differ. Check that both windows use the same convention. `--service` only labels the report. `--method` and `--route` select requests. A placeholder such as `:id` matches one nonempty segment. Without filters all routes and methods are aggregated.
 
