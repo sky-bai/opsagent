@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added explicit `sample --live` for MySQL transaction and lock summaries, Redis INFO deltas and RabbitMQ queue statistics. Credentials stay out of flags and reports. Verified TLS is the default.
+- [Replay short samples offline](examples/sources#english) with `diagnose --source`. Nginx investigations can join time-aligned `--mysql-file` and `--redis-file`. CI exercises all three readers against disposable services.
+- 新增三种只读采样及离线回放。保留采样的实际时间，联合排查时核对服务、来源和当前窗口。未显式采样时无需连接外部数据源。
+
 ## v0.3.0
 
 **Local incident diagnosis · 多数据源只读排查**

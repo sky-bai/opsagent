@@ -43,6 +43,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 - [Replay two access log formats](examples/sdk-client/accesslog) and compare route-level latency and error counts.
 
+- [Replay short MySQL, Redis and RabbitMQ samples](examples/sources#english) or explicitly collect from authorized test instances on the development branch.
+
 - [Install and verify](RELEASING.md) a native archive or the Linux amd64 offline container.
 
 - Replay [fictional incidents](examples) and inspect the ordered evidence, missing data and suggested checks.

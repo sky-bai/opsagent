@@ -38,6 +38,8 @@ Alternatively, [download v0.3.0](https://github.com/sky-bai/opsagent/releases/ta
 
 **Combine local evidence.** Use the [v0.3.0 incident walkthrough](examples/incident#english) to compare Nginx windows, project logs to a small field set and correlate application events with Linux and database snapshots. The native archives include the fixtures.
 
+**Development branch.** [Replay MySQL, Redis and RabbitMQ samples](examples/sources#english) offline or explicitly opt into `sample --live` for an authorized test instance. These options are newer than v0.3.0.
+
 ### Compare three offline reports
 
 Change the `-case` value above. Append `-json` to inspect the ordered `evidence`, `missing` groups and `findings`. The CLI prints diagnostic text in Chinese.

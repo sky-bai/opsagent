@@ -1,0 +1,7 @@
+{
+  "service": "orders-api",
+  "source": "redis",
+  "start": "2026-01-08T01:55:00Z",
+  "end": "2026-01-08T01:55:02Z",
+  "metrics": {"hit_rate_pct": 67, "memory_pct": 76, "connected_clients": 50}
+}

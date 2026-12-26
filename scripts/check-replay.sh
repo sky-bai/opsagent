@@ -81,3 +81,16 @@ jq -se 'length == 6 and all(.[]; .uri == "/redacted")' "$tmp/access.jsonl"
     .application.consumer_errors == 0 and .host.cpu_pct == 32 and
     [.report.evidence[].tool] == ["api","host","logs","db","sql"] and
     (.report.missing | length) == 0 and .report.findings[0].sources == ["db","sql"]'
+
+echo "Checking short samples, aligned with the access log or replayed separately"
+"$cli" diagnose --file "$fixtures/nginx/timed.jsonl" --service orders-api \
+  --route '/orders/:id' --end 2026-01-08T10:00:00+08:00 \
+  --db-snapshot "$fixtures/incident/db.json" --mysql-file "$fixtures/sources/mysql.json" \
+  --redis-file "$fixtures/sources/redis.json" --json |
+  jq -e '[.samples[].source] == ["mysql","redis"] and
+    ([.report.evidence[].tool] | contains(["mysql","redis"])) and
+    ([.report.findings[].sources[]] | contains(["mysql","redis"]))'
+"$cli" diagnose --source rabbitmq --service billing-consumer \
+  --file "$fixtures/sources/rabbitmq.json" --json |
+  jq -e '(.evidence | length) == 1 and .evidence[0].values.lag == 350 and
+    .findings[0].sources == ["mq"]'

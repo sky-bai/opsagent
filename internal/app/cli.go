@@ -34,6 +34,8 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 			return reg.drillCLI(ctx, args[1:], out)
 		case "redact":
 			return redactCLI(ctx, args[1:], out)
+		case "sample":
+			return reg.sampleCLI(ctx, args[1:], out)
 		case "sample-linux":
 			return sampleLinuxCLI(ctx, args[1:], out)
 		case "diagnose":
@@ -88,6 +90,7 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 		fmt.Fprintln(out, "ops-agent replan -h（动态排查计划，默认离线，-live 最多请求两次）")
 		fmt.Fprintln(out, "ops-agent drill -h（离线回放从取证到复核的完整过程）")
 		fmt.Fprintln(out, "opsagent diagnose -h（只读 Nginx、应用日志及同窗主机与数据库快照）")
+		fmt.Fprintln(out, "opsagent sample -h（显式只读采样 MySQL、Redis、RabbitMQ）")
 		fmt.Fprintln(out, "opsagent sample-linux -h（Linux 本机 CPU 和内存采样）")
 		fmt.Fprintln(out, "opsagent redact -h（投影为仅含允许字段的 JSONL）")
 		fmt.Fprintln(out, "ops-agent collect -h（本机模拟监控采集与排查）")

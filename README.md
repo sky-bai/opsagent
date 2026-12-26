@@ -38,6 +38,8 @@ go run github.com/sky-bai/opsagent/cmd/opsagent@v0.3.0 -case slow
 
 **联合排查**　[用 v0.3.0 复现一次接口变慢](examples/incident)，对比 Nginx 访问日志，脱敏并关联应用事件、Linux 采样和数据库快照。原生安装包自带示例，离线即可运行。
 
+**开发版**　[回放 MySQL、Redis 和 RabbitMQ 短采样](examples/sources)。先用虚构文件离线排查，再按需用 `sample --live` 读取已授权的测试实例。v0.3.0 尚无此命令。
+
 ### 对照三份报告
 
 在上面的命令中更换 `-case` 参数。追加 `-json` 可查看实际读取的 `evidence`、缺失的 `missing` 和建议的 `findings`。
