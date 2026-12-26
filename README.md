@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml"><img src="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml/badge.svg?branch=main" alt="持续集成"></a>
-  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/release-v0.1.0-17615b" alt="发布版 v0.1.0"></a>
+  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/release-v0.2.0-17615b" alt="发布版 v0.2.0"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.22%2B-116785" alt="Go 1.22 或更高版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-475569" alt="Apache 2.0"></a>
 </p>
@@ -31,10 +31,10 @@
 安装 Go 1.22 或更高版本后，从任意目录运行。Go 会从模块源获取公开版本及依赖。排查使用内置快照和离线规则。
 
 ```sh
-go run github.com/sky-bai/opsagent/cmd/opsagent@v0.1.0 -case slow
+go run github.com/sky-bai/opsagent/cmd/opsagent@v0.2.0 -case slow
 ```
 
-也可[下载 v0.1.0](https://github.com/sky-bai/opsagent/releases/tag/v0.1.0)，按照[安装说明](RELEASING.md)校验并解压，再运行 `./opsagent -case slow`。下载版请看[对应版本手册](https://github.com/sky-bai/opsagent/blob/v0.1.0/README.md)。
+也可[下载 v0.2.0](https://github.com/sky-bai/opsagent/releases/tag/v0.2.0)，按照[安装说明](RELEASING.md)校验并解压，再运行 `./opsagent -case slow`。下载版请看[对应版本手册](https://github.com/sky-bai/opsagent/blob/v0.2.0/docs/guide.md)。
 
 ### 对照三份报告
 
@@ -48,7 +48,7 @@ go run github.com/sky-bai/opsagent/cmd/opsagent@v0.1.0 -case slow
 
 ### 从源码运行
 
-`main` 包含 v0.1.0 之后加入的 `drill`、`replan`、`team` 和[独立 MCP 服务端](examples/mcp-stdio)（Go 1.25+）。对照[未发布变更](CHANGELOG.md#unreleased)，用同一份虚构告警比较两种计划。
+[v0.2.0](CHANGELOG.md#v020) 的命令行程序包含 `drill`、`replan` 和 `team`。[独立 MCP 示例](examples/mcp-stdio)需使用 Go 1.25+ 单独构建。用同一份虚构告警比较两种计划。
 
 ```sh
 git clone https://github.com/sky-bai/opsagent.git
@@ -69,7 +69,7 @@ go run ./cmd/opsagent replan
 
 ## Go SDK
 
-外部模块使用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.1.0`。将一份快照的原始 JSON 字节传入 `sdk.New().DiagnoseJSON(ctx, raw)`，检查错误后再读取 `report.Missing` 和 `report.Findings`。[完整示例](examples/sdk-client/main.go) · [自定义数据源](docs/guide.md#接入自定义数据源)
+外部模块使用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.2.0`。将一份快照的原始 JSON 字节传入 `sdk.New().DiagnoseJSON(ctx, raw)`，检查错误后再读取 `report.Missing` 和 `report.Findings`。[完整示例](examples/sdk-client/main.go) · [自定义数据源](docs/guide.md#接入自定义数据源)
 
 | 排查方向 | 可运行的示例 |
 | --- | --- |
