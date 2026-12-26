@@ -20,6 +20,7 @@
 !pkg/correlation/*.go
 !pkg/nginxlog/*.go
 !pkg/applog/*.go
+!pkg/outcomes/*.go
 !pkg/linuxhost/*.go
 !pkg/mysqlstats/*.go
 !pkg/rabbitstats/*.go

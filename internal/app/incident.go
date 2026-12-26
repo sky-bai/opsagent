@@ -46,6 +46,11 @@ type incident struct {
 func (m *monitor) observations(samples []sourceSample) (History, error) {
 	h := History{}
 	for _, s := range samples {
+		if s.Source == "outcomes" {
+			v := s.Metrics
+			h = append(h, Observation{Tool: "outcomes", Values: v, Signals: outcomeSignals(v["failure"], v["http_200_failures"], v["errors_5xx"], v["matched"])})
+			continue
+		}
 		if s.Source == "aliyun" {
 			o := Observation{Tool: "aliyun", Values: s.Metrics}
 			if s.Metrics["cpu_pct"] >= 90 {
@@ -76,6 +81,9 @@ func (m *monitor) summarize(at time.Time, samples []sourceSample, missing []stri
 	}
 	for _, o := range h {
 		e.Signals = append(e.Signals, o.Signals...)
+		if o.Tool == "outcomes" && o.Values["decidable"] == 0 {
+			e.Missing = append(e.Missing, "outcomes")
+		}
 	}
 	// Keep the times of each source independent. The existing report builder
 	// produces candidate checks; its synthetic single-window header is unused.
@@ -102,7 +110,7 @@ func (m *monitor) summarize(at time.Time, samples []sourceSample, missing []stri
 	switch {
 	case len(e.Signals) > 0:
 		e.Status = "alert"
-	case len(missing) > 0:
+	case len(e.Missing) > 0:
 		e.Status = "incomplete"
 	}
 	return e, nil

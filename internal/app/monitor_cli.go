@@ -16,6 +16,7 @@ import (
 )
 
 type monitorConfig struct {
+	outcomes                            outcomeInput
 	service, history, nginx, app, route string
 	sources                             []string
 	every, window, cooldown             time.Duration
@@ -28,6 +29,7 @@ type monitorConfig struct {
 func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorConfig, error) {
 	fs := flag.NewFlagSet("monitor", flag.ContinueOnError)
 	var c monitorConfig
+	c.outcomes.bind(fs)
 	bindAPIP95(fs, &c.apiP95MS)
 	fs.BoolVar(&c.demo, "demo", false, "只用内置演练数据，禁止外发")
 	live := fs.Bool("live", false, "允许读取已授权的实例或固定日志导出")
@@ -58,7 +60,7 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 		return c, usage
 	}
 	if c.demo {
-		if hasFlag(fs, "sources", "nginx-file", "route", "app-log", "window", "plain-loopback", "service", "memory-limit-bytes", "ai", "notify") {
+		if hasFlag(fs, "sources", "outcome-log", "outcome-map", "nginx-file", "route", "app-log", "window", "plain-loopback", "service", "memory-limit-bytes", "ai", "notify") {
 			return c, usage
 		}
 		c.service = "orders-api"
@@ -67,7 +69,9 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 	}
 	if !servicePattern.MatchString(c.service) || hasFlag(fs, "sources") && *sources == "" ||
 		hasFlag(fs, "nginx-file", "route") && c.nginx == "" || hasFlag(fs, "app-log") && c.app == "" ||
-		hasFlag(fs, "window") && c.nginx == "" && c.app == "" {
+		hasFlag(fs, "outcome-log", "outcome-map") && c.outcomes.log == "" ||
+		hasFlag(fs, "outcome-map") && c.outcomes.config == "" ||
+		hasFlag(fs, "window") && c.nginx == "" && c.app == "" && c.outcomes.log == "" {
 		return c, usage
 	}
 	if *sources != "" {
@@ -87,6 +91,12 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 	}
 	if c.app != "" {
 		c.sources = append(c.sources, "logs")
+	}
+	if c.outcomes.log != "" {
+		if err := c.outcomes.load(c.service); err != nil {
+			return c, err
+		}
+		c.sources = append(c.sources, "outcomes")
 	}
 	if len(c.sources) == 0 {
 		return c, usage
@@ -112,7 +122,7 @@ func (reg *Registry) monitorCLI(ctx context.Context, args []string, out io.Write
 	if err != nil {
 		return err
 	}
-	scope := c.service + "/" + strings.Join(c.sources, ",")
+	scope := c.service + "/" + strings.Join(c.sources, ",") + c.outcomes.scope
 	if c.apiP95MS != 0 {
 		reg = reg.withAPIP95(c.apiP95MS)
 		scope += "/p95=" + strconv.Itoa(c.apiP95MS)
@@ -149,7 +159,7 @@ func (m *monitor) run(ctx context.Context, out io.Writer) error {
 			return err
 		}
 		if m.cfg.once {
-			if len(missing) > 0 || e.NotifyStatus == "failed" {
+			if len(e.Missing) > 0 || e.NotifyStatus == "failed" {
 				return errors.New("单轮监控未完整完成，请检查 missing 与 notify_status")
 			}
 			return nil

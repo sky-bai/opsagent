@@ -20,8 +20,9 @@ repo=$PWD
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 stage=$work/stage
-mkdir -p "$stage/examples/sources" "$stage/configs" "$work/dist" "$stage/examples/incident" "$stage/examples/nginx"
+mkdir -p "$stage/examples/outcomes" "$stage/examples/sources" "$stage/configs" "$work/dist" "$stage/examples/incident" "$stage/examples/nginx"
 cp examples/incident/{app.jsonl,db.json,host.json,README.md} "$stage/examples/incident/"
+cp examples/outcomes/{orders.jsonl,orders-map.json,labels.jsonl,labels-map.json,README.md} "$stage/examples/outcomes/"
 cp examples/sources/{mysql.json,redis.json,rabbitmq.json,README.md} "$stage/examples/sources/"
 cp examples/nginx/{timed.jsonl,timed.txt} "$stage/examples/nginx/"
 cp LICENSE THIRD_PARTY_NOTICES.md "$stage/"

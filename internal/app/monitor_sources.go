@@ -56,6 +56,13 @@ func (m *monitor) readSource(ctx context.Context, source string, end time.Time) 
 			return s, err
 		}
 		s.Metrics = a.Signals()["api"]
+	case "outcomes":
+		a, err := c.outcomes.read(ctx, opts)
+		if err != nil {
+			return s, err
+		}
+		s.Metrics = a.metrics()
+		return s, nil
 	case "logs":
 		a, err := readEvents(ctx, c.app, opts)
 		if err != nil {

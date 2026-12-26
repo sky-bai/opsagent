@@ -1,0 +1,6 @@
+{"time":"2026-01-08T09:30:00+08:00","service":"orders-api","status":200,"result_code":"OK"}
+{"time":"2026-01-08T09:33:00+08:00","service":"orders-api","status":200,"outcome":"success"}
+{"time":"2026-01-08T09:34:00+08:00","service":"orders-api","status":200,"result_code":42}
+{"time":"2026-01-08T09:41:00+08:00","service":"orders-api","status":200,"result_code":"STOP"}
+{"time":"2026-01-08T09:42:00+08:00","service":"orders-api","status":200,"result_code":"UNMAPPED"}
+{"time":"2026-01-08T09:49:00+08:00","service":"orders-api","status":503,"outcome":"failure"}

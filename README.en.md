@@ -40,6 +40,8 @@ Alternatively, [download v0.4.0](https://github.com/sky-bai/opsagent/releases/ta
 
 **Case 001.** [Why did the API wait another 650 ms after the print result became readable?](examples/incidents/device-command-polling#english) Replay a fictional request from a source checkout and compare its spans with the job timeline.
 
+**From source.** [Replay business failures under HTTP 200](examples/outcomes#english) · [Review CPU time, peak RSS and elapsed time](docs/resources.md).
+
 **Incident monitor.** [Follow an alert through recovery](docs/monitor.md#english) or [replay short samples](examples/sources#english). From an unpacked native archive, run the command below and open the [loopback dashboard](http://127.0.0.1:8787/). The demo needs no credentials.
 
 ```sh

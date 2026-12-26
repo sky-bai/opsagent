@@ -1,0 +1,6 @@
+{
+  "service": "labels",
+  "codes": {
+    "42": "success"
+  }
+}

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [业务结果回放](examples/outcomes)支持按服务映射结果码，区分 HTTP 200 下的业务失败、取消、未知和独立的 5xx 计数。附[可复现的运行资源记录](docs/resources.md)。
+- [Business outcomes](examples/outcomes#english) adds local per-service result mappings, standalone diagnosis, joint replay and monitoring. [Reproduce CPU and memory measurements](docs/resources.md).
+
 - [持续偏慢诊断](docs/guide.md#持续偏慢的接口源码版)支持在快照、Nginx 回放和监控中显式指定 `--api-p95-ms`。默认规则不变。Nginx 双窗汇总新增 P50 与 P99。更改阈值后请使用独立的监控历史文件。
 - [API latency](docs/guide.en.md#sustained-api-latency-source-checkout) adds an optional P95 threshold, a two-window signal and `sdk.Client.WithAPIP95ThresholdMS`. Nginx summaries add `p50_ms` and `p99_ms`. Users constructing `nginxlog.Window` in Go should use keyed fields. The API snapshot schema is unchanged.
 

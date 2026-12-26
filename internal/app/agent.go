@@ -155,6 +155,9 @@ func (o Observation) textWith(reg *Registry) string {
 	if o.Missing {
 		return "缺少数据"
 	}
+	if o.Tool == "outcomes" {
+		return outcomeCounts(o.Values)
+	}
 	var fields []string
 	for _, f := range reg.byName[o.Tool].Fields {
 		if o.Tool == "linux" && f.key == "load1_x100" {
