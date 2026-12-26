@@ -20,6 +20,14 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) > 0 {
 		switch args[0] {
+		case "team":
+			return reg.teamCLI(ctx, args[1:], out)
+		case "experience":
+			return experienceCLI(ctx, args[1:], out)
+		case "skill":
+			return skillCLI(ctx, args[1:], out)
+		case "compare":
+			return reg.compareCLI(ctx, args[1:], out, nil)
 		case "replan":
 			return reg.replanCLI(ctx, args[1:], out, nil)
 		case "drill":
@@ -67,6 +75,10 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 		fmt.Fprintln(out, "ops-agent knowledge -h（离线元数据过滤）")
 		fmt.Fprintln(out, "ops-agent hybrid -h（离线混合检索）")
 		fmt.Fprintln(out, "ops-agent rerank -h（离线重排序）")
+		fmt.Fprintln(out, "ops-agent team -h（离线对照单体与双专家共享取证）")
+		fmt.Fprintln(out, "ops-agent experience -h（已确认经验与按需检索）")
+		fmt.Fprintln(out, "ops-agent skill -h（缓存回源核实与模拟审批）")
+		fmt.Fprintln(out, "ops-agent compare -h（同题比较取证策略，默认离线）")
 		fmt.Fprintln(out, "ops-agent replan -h（动态排查计划，默认离线，-live 最多请求两次）")
 		fmt.Fprintln(out, "ops-agent drill -h（离线回放从取证到复核的完整过程）")
 		fmt.Fprintln(out, "ops-agent collect -h（本机模拟监控采集与排查）")

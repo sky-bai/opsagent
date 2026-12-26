@@ -65,6 +65,55 @@ flowchart LR
 | [证据缺失](examples/missing.json) | `go run . -case missing` | api → host → logs 缺失 → db 缺失 → sql 缺失 |
 | [入口平稳](examples/quiet.json) | `go run . -case quiet` | api，停止 |
 
+## 协作排查实验
+
+从源码运行，使用虚构订单快照。下面四个命令可分别运行，默认不请求模型。它们演示不同环节，没有把排查报告自动写入经验库或发给工单系统。
+
+### 双专家与调度
+
+```sh
+go run . team
+go run . team -budget 6 -first database
+go run . team -budget 6 -fault cache -json
+```
+
+[单体](internal/app/replan.go)与[双专家](internal/app/team.go)每组享有相同的 1～7 次读取预算，默认五次。两个进程内规则智能体共用一次日志读取，各自维护待办。调度器串行轮流分配剩余机会。默认单体查到了回源量，协作组查到了连接池。`-fault cache|database` 只模拟协作组专属读取失败，失败占用一次机会，其他分支可继续。`steps` 记录尝试，`report.evidence` 记录已返回的观测，`missing`、`unavailable`、`pending` 分别表示缺数据、读取失败和未读。
+
+### 按需查阅已确认的旧案
+
+```sh
+store="$(mktemp -d)/orders.db"
+go run . experience -store "$store" -action save -topic cache -confirmed
+go run . experience -store "$store" -action save -topic database -confirmed
+go run . experience -store "$store" -budget 3
+go run . experience -store "$store" -case cache
+go run . experience -store "$store" -case control
+go run . experience -store "$store" -scope other
+go run . experience -store "$store" -action forget -topic cache -confirmed
+```
+
+[经验库](internal/app/experience.go)只保存两份预设案例。使用独立的本地 bbolt 文件，`lab` 和 `other` 用于演示键隔离，不提供身份认证。有效期 `-ttl` 默认 24h，上限 720h。过期不返回历史内容，删除只移除指定键。已读观测决定跳过检索或查询一个主题，低命中率且有超时优先查缓存，否则有连接池等待才查数据库。建议由模板生成，旧案不能证明当前根因。
+
+### 技能和审批
+
+```sh
+go run . skill -budget 4
+go run . skill -case missing
+go run . skill -decision repeat
+```
+
+[核实回源技能](internal/app/skill_gate.go)读取本轮离线单体取证历史，仅在超时、命中率低和回源增长同时有证据时生成模拟工单提案。`-decision pending|approve|reject|expired|repeat` 演示审批。提案在虚构窗口结束五分钟后过期。每次运行从头开始，重复提交保护限于本进程。无真实工单、外部写入或生产权限。
+
+### 同题比较
+
+```sh
+go run . compare -budget 5
+```
+
+[比较器](internal/app/compare.go)以 4 个固定样例对照固定顺序、动态规则、缓存优先协作和数据库优先协作。每行记录路径、停止原因、请求数、已知词元和本次执行纳秒数。`cache` 的 `follow_up` 要求查到缓存和回源，`coverage` 要求查到缓存和连接池。其他样例两列使用相同判据。`control` 查到连接池和慢查询，`normal-hit` 查到缓存和连接池，`missing` 明确发现缓存观测缺失且查到连接池。判据衡量证据覆盖，无法推算真实故障准确率。耗时含决策、读取和报告生成，排除样例构建、启动与序列化。
+
+只有显式使用 `compare -live -models <模型名1>,<模型名2>` 才会在原有四组外增加两组 Ollama Cloud 单体排序，使用本机 `OLLAMA_API_KEY`，最多八次可能计费的请求。输入沿用下方 `replan` 限制，模型须支持相应参数。未触发重排的样例没有模型调用。保留失败行并核对 `stop_reason`，已知词元不代表实际账单。请勿把凭据放入命令参数。
+
 ## 动态任务规划
 
 从当前源码运行 [replan](internal/app/replan.go)，观察新证据怎样改变同一笔读取预算的用途。默认在进程内执行离线规则，只读内置样例。不会调用 MCP、模型或现场系统。

@@ -37,3 +37,12 @@ echo "Checking bounded offline replanning"
   jq -e '.request_attempts == 0 and .stop_reason == "read_budget" and
     (.report.evidence | map(.tool)) == ["api","host","logs","redis","origin"] and
     .pending == ["db","sql"] and (.revisions | length == 2)'
+
+echo "Checking shared evidence, approval replay and offline comparisons"
+"$cli" team -json |
+  jq -e '(.team.steps | map(.tool)) == ["api","host","logs","redis","db"] and
+    .team.steps[2].owners == ["cache","database"] and .team.pending == ["origin","sql"]'
+"$cli" skill -decision repeat |
+  jq -e '.events == ["approved","duplicate"] and .simulated_tickets == 1'
+"$cli" compare |
+  jq -e '(.rows | length) == 16 and all(.rows[]; .request_attempts == 0)'

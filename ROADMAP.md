@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Compare specialist teams](README.md#协作排查实验), recall confirmed fictional cases and simulate approval of a verification ticket.
+
 - [Revise a read-only investigation plan](README.md#动态任务规划) with evidence gates, explicit stop reasons and an optional cloud ranker.
 
 - [Run a read-only MCP stdio server](examples/mcp-stdio) with scoped fictional observations and an independent client.

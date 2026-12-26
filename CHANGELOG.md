@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `team` for shared-budget specialist replay, `experience` for scoped local case retrieval, `skill` for simulated approvals and `compare` for evidence coverage across strategies. Cloud ranking is opt-in.
 - Added `replan` for bounded evidence-driven changes to a read-only investigation, with a fixed baseline, offline rules and optional cloud ranking.
 - Added a standalone Go 1.25+ MCP stdio example with three read-only tools, a subprocess client and scope checks on fictional data.
 - Added an in-process MCP client walkthrough with tool discovery, a pool metric and three failure fixtures.

@@ -64,6 +64,7 @@ type planRevision struct {
 }
 
 type planRun struct {
+	model     string         // an explicit comparison can override the default without mutating the provider
 	Mode      string         `json:"mode"`
 	Initial   []string       `json:"initial"`
 	Budget    int            `json:"read_budget"`
@@ -142,7 +143,11 @@ func (r *planRun) revise(ctx context.Context, h History, added, trigger, key str
 	default:
 		var call cloudRun
 		input := rankingInput{h, r.Budget - len(h), before, added}
-		raw, err := askAnalysis(ctx, key, rt, &call, analysisRequest{prompt: rankPrompt, input: input})
+		model := r.model
+		if model == "" {
+			model = ollamaCloud.model
+		}
+		raw, err := askRankedModel(ctx, key, rt, &call, analysisRequest{prompt: rankPrompt, input: input}, model)
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
