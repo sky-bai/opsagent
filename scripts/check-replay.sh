@@ -101,3 +101,12 @@ echo "Checking the offline monitor and persistent duplicate suppression"
     .notify_status == "disabled" and ([.samples[].source] == ["api","mysql","redis"])'
 "$cli" monitor --demo --once --history "$tmp/demo.db" |
   jq -e '(.changed | not) and .status == "alert"'
+
+echo "Checking business outcomes independent of HTTP status"
+"$cli" diagnose --source outcomes --service orders-api \
+  --file "$fixtures/outcomes/orders.jsonl" --outcome-map "$fixtures/outcomes/orders-map.json" --json |
+  jq -e '.matched == 6 and .http_200_failures == 1 and .errors_5xx == 1 and
+    .decidable == 4 and .failure_rate == 0.5 and .cancelled == 1 and .unknown == 1'
+"$cli" diagnose --source outcomes --service labels \
+  --file "$fixtures/outcomes/labels.jsonl" --outcome-map "$fixtures/outcomes/labels-map.json" --json |
+  jq -e '.success == 1 and .cancelled == 1 and .failure_rate == 0 and .signals == []'

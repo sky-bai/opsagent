@@ -16,10 +16,14 @@ import (
 	"github.com/sky-bai/opsagent/pkg/nginxlog"
 )
 
-type evidenceFiles struct{ app, host, db, mysql, redis string }
+type evidenceFiles struct {
+	app, host, db, mysql, redis string
+	outcomes                    outcomeInput
+}
 
 type exportReport struct {
 	nginxlog.Result
+	Outcomes    *outcomeReport          `json:"outcomes,omitempty"`
 	Application *applog.Result          `json:"application,omitempty"`
 	Host        *linuxhost.SampleResult `json:"host,omitempty"`
 	Samples     []sourceSample          `json:"samples,omitempty"`
@@ -32,7 +36,7 @@ type exportReport struct {
 // comparison window. Never silently shift a supplemental source to fit it.
 func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("diagnose", flag.ContinueOnError)
-	source := fs.String("source", "nginx", "nginx（入口与可选补充证据）、app（单窗日志统计）或 mysql、redis、rabbitmq（短采样文件）")
+	source := fs.String("source", "nginx", "nginx（入口与可选补充证据）、app（单窗日志统计）、outcomes（业务结果）或 mysql、redis、rabbitmq（短采样文件）")
 	path := fs.String("file", "", "单服务固定导出文件，最多 8 MiB（必填）")
 	var opts nginxlog.Options
 	var apiP95MS int
@@ -43,6 +47,7 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 	end := fs.String("end", "", "当前窗截止时间（不含），RFC3339 整秒。默认最后一次匹配请求所在秒的下一秒")
 	asJSON := fs.Bool("json", false, "输出汇总和离线诊断报告 JSON")
 	var files evidenceFiles
+	files.outcomes.bind(fs)
 	fs.StringVar(&files.app, "app-log", "", "同服务的应用事件 JSONL")
 	fs.StringVar(&files.host, "host-file", "", "当前窗内的 sample-linux 快照")
 	fs.StringVar(&files.db, "db-snapshot", "", "同服务、同窗的 db 或 sql 快照（仅这些组）")
@@ -51,8 +56,12 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 	if err := parseLocal(ctx, fs, args, out); err != nil {
 		return err
 	}
-	usage := errors.New("请指定数据源和文件，联合排查及 app 模式需指定服务名，详见 diagnose -h")
+	usage := errors.New("请指定数据源和文件，联合排查、app 和 outcomes 模式需指定服务名，详见 diagnose -h")
 	if *path == "" || apiP95MS != 0 && *source != "nginx" {
+		return usage
+	}
+	if hasFlag(fs, "outcome-log") && (*source != "nginx" || files.outcomes.log == "") ||
+		hasFlag(fs, "outcome-map") && (files.outcomes.config == "" || *source != "outcomes" && files.outcomes.log == "") {
 		return usage
 	}
 	if metricGroup(*source) != "" {
@@ -68,9 +77,16 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 			return errors.New("-end 需带时区的 RFC3339 整秒时间")
 		}
 	}
-	if *source == "app" {
+	if *source == "app" || *source == "outcomes" {
 		if opts.Service == "" || hasFlag(fs, "method", "route", "format", "app-log", "host-file", "db-snapshot", "mysql-file", "redis-file") {
 			return usage
+		}
+		if *source == "outcomes" {
+			files.outcomes.log = *path
+			if err := files.outcomes.load(opts.Service); err != nil {
+				return err
+			}
+			return files.outcomes.diagnose(ctx, opts, *asJSON, out)
 		}
 		app, err := readEvents(ctx, *path, opts)
 		if err != nil {
@@ -94,6 +110,9 @@ func (reg *Registry) diagnoseCLI(ctx context.Context, args []string, out io.Writ
 	}
 	if opts.Service == "" {
 		return usage
+	}
+	if err := files.outcomes.load(opts.Service); err != nil {
+		return err
 	}
 	access, err := readExport(*path, func(r io.Reader) (nginxlog.Result, error) { return nginxlog.Read(ctx, r, opts) })
 	if err != nil {
@@ -127,8 +146,16 @@ func (reg *Registry) joinExports(ctx context.Context, opts nginxlog.Options, acc
 	window := access.Current
 	snapshot := Snapshot{Service: opts.Service, Entry: "api", Start: window.Start, Minutes: int(opts.Duration / time.Minute), Signals: access.Signals()}
 	sources := []string{"Nginx 访问日志"}
+	opts.End = window.End
+	if files.outcomes.log != "" {
+		results, err := files.outcomes.read(ctx, opts)
+		if err != nil {
+			return exportReport{}, err
+		}
+		response.Outcomes = &results
+		sources = append(sources, "业务结果")
+	}
 	if files.app != "" {
-		opts.End = window.End
 		app, err := readEvents(ctx, files.app, opts)
 		if err != nil {
 			return exportReport{}, fmt.Errorf("应用日志读取失败: %w", err)
@@ -196,12 +223,17 @@ func (reg *Registry) joinExports(ctx context.Context, opts nginxlog.Options, acc
 	if err != nil {
 		return exportReport{}, err
 	}
-	report, err := diagnose(ctx, checked, nil)
+	history, err := run(ctx, checked.plan(), checked.read, nil)
 	if err != nil {
 		return exportReport{}, err
 	}
-	report.Source = strings.Join(sources, " + ")
-	response.Report = &report
+	if a := response.Outcomes; a != nil {
+		history = append(history, Observation{Tool: "outcomes", Values: a.metrics(), Signals: a.Signals})
+	}
+	result := report(checked, history)
+	result.Planner = "离线规则"
+	result.Source = strings.Join(sources, " + ")
+	response.Report = &result
 	return response, nil
 }
 
@@ -218,6 +250,9 @@ func (r exportReport) writeText(reg *Registry, out io.Writer, service string) er
 	}
 	window("前窗", r.Previous)
 	window("当前窗", r.Current)
+	if a := r.Outcomes; a != nil && r.Report == nil {
+		fmt.Fprintln(&b, a.summary())
+	}
 	if a := r.Application; a != nil {
 		fmt.Fprintln(&b, eventSummary(*a))
 	}

@@ -40,6 +40,8 @@ go run github.com/sky-bai/opsagent/cmd/opsagent@v0.4.0 -case slow
 
 **排障案例 001**　[标签打印成功了，接口为什么还多等了 650 毫秒？](examples/incidents/device-command-polling) 在源码仓库里回放虚构请求，用调用链和任务时间线验证轮询延迟。
 
+**业务结果与运行开销**　[复现 HTTP 200 下的业务失败](examples/outcomes) · [查看 CPU、内存与耗时实测](docs/resources.md)。这两项使用当前源码版。
+
 **自动监控**　[用虚构数据体验告警与恢复](docs/monitor.md)，或[回放 MySQL、Redis 和 RabbitMQ 采样](examples/sources)。下载并解压后运行以下命令，再打开[本机控制台](http://127.0.0.1:8787/)。演练不需要密钥。
 
 ```sh

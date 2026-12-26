@@ -1,0 +1,51 @@
+name: Runtime resource sample
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/resources.yml'
+      - 'scripts/measure-resources.py'
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Synthetic replay / linux-amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      CGO_ENABLED: '0'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Build a stripped native binary
+        run: |
+          go mod download
+          go mod verify
+          go build -mod=readonly -trimpath -buildvcs=false -ldflags='-s -w' -o "$RUNNER_TEMP/opsagent" ./cmd/opsagent
+      - name: Measure five offline workloads
+        run: |
+          python3 scripts/measure-resources.py "$RUNNER_TEMP/opsagent" > "$RUNNER_TEMP/usage.json"
+          {
+            echo '### OpsAgent process sample'
+            echo '```text'
+            git rev-parse HEAD
+            go version
+            python3 --version
+            nproc
+            stat -c '%s bytes' "$RUNNER_TEMP/opsagent"
+            echo '```'
+            echo '```json'
+            cat "$RUNNER_TEMP/usage.json"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
