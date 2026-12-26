@@ -185,11 +185,15 @@ func (in rcaInput) ask(ctx context.Context, key string, rt http.RoundTripper, ru
 }
 
 func askAnalysis(ctx context.Context, key string, rt http.RoundTripper, run *cloudRun, req analysisRequest) (string, error) {
+	return askRankedModel(ctx, key, rt, run, req, ollamaCloud.model)
+}
+
+func askRankedModel(ctx context.Context, key string, rt http.RoundTripper, run *cloudRun, req analysisRequest, model string) (string, error) {
 	messages, err := req.messages()
 	if err != nil {
 		return "", err
 	}
-	body, err := json.Marshal(map[string]any{"model": ollamaCloud.model, "stream": false, "think": false, "options": map[string]int{"temperature": 0, "num_predict": 256},
+	body, err := json.Marshal(map[string]any{"model": model, "stream": false, "think": false, "options": map[string]int{"temperature": 0, "num_predict": 256},
 		"messages": messages})
 	if err != nil {
 		return "", err

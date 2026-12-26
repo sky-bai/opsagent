@@ -43,6 +43,14 @@ flowchart LR
     d --> r["Evidence, gaps and next checks"]
 ```
 
+## Collaborative diagnosis
+
+Run `go run . team` to compare a single planner with two in-process rule-based specialists. They share log evidence and take turns spending a common read budget. Try `-budget 6 -first database` or inject an isolated failure with `-fault cache -json`.
+
+`experience` stores only explicitly confirmed fictional cases in a dedicated local bbolt file. Retrieval uses observed signals and one exact scoped key. `skill -decision repeat` demonstrates an in-memory approval gate for a simulated verification ticket. There is no external action. See [examples and limits](README.md#协作排查实验).
+
+`go run . compare -budget 5` reports evidence coverage, requests, known tokens and elapsed time across four synthetic cases and four offline strategies. Only explicit `compare -live -models name1,name2` adds two single-agent cloud rankers via Ollama Cloud with `OLLAMA_API_KEY`. This sends fictional observations, candidate checks and remaining budget for up to eight potentially billable requests. Check stop reasons before interpreting scores. Coverage does not establish diagnostic accuracy.
+
 ## Dynamic planning
 
 Run `go run . replan -static` and `go run . replan` against the same fictional incident and five-read budget. The first three observations are identical. Redis timeouts unlock a cache check. A low hit rate unlocks a count of database queries tagged as cache fallbacks. `-case control`, `-case normal-hit` and `-case missing` isolate the two triggers and missing data. `-budget 7 -json` shows revisions, observations, unread checks and the stop reason. The demo adds synthetic counters only within this command.
