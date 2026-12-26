@@ -1,0 +1,9 @@
+{
+  "service": "label-print-demo",
+  "start": "2025-06-01T09:00:00Z",
+  "minutes": 5,
+  "entry": "api",
+  "signals": {
+    "api": {"previous_p95_ms": 1700, "p95_ms": 1710, "requests": 400, "errors_5xx": 0}
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "source": "本地快照",
+  "planner": "离线规则",
+  "service": "label-print-demo",
+  "window": "2025-06-01T09:00:00Z ～ 2025-06-01T09:05:00Z",
+  "status": "入口指标未触发演示阈值，尚未排查其他环节",
+  "evidence": [
+    {
+      "tool": "api",
+      "values": {
+        "errors_5xx": 0,
+        "p95_ms": 1710,
+        "previous_p95_ms": 1700,
+        "requests": 400
+      }
+    }
+  ]
+}
