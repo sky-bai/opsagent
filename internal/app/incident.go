@@ -46,6 +46,10 @@ type incident struct {
 func (m *monitor) observations(samples []sourceSample) (History, error) {
 	h := History{}
 	for _, s := range samples {
+		if s.Source == "cri" {
+			h = append(h, Observation{Tool: "cri", Values: s.Metrics, Signals: criSignals(s.Metrics, m.cfg.apiP95MS)})
+			continue
+		}
 		if s.Source == "outcomes" {
 			v := s.Metrics
 			h = append(h, Observation{Tool: "outcomes", Values: v, Signals: outcomeSignals(v["failure"], v["http_200_failures"], v["errors_5xx"], v["matched"])})
@@ -81,8 +85,8 @@ func (m *monitor) summarize(at time.Time, samples []sourceSample, missing []stri
 	}
 	for _, o := range h {
 		e.Signals = append(e.Signals, o.Signals...)
-		if o.Tool == "outcomes" && o.Values["decidable"] == 0 {
-			e.Missing = append(e.Missing, "outcomes")
+		if (o.Tool == "outcomes" || o.Tool == "cri") && o.Values["decidable"] == 0 {
+			e.Missing = append(e.Missing, o.Tool)
 		}
 	}
 	// Keep the times of each source independent. The existing report builder
@@ -97,6 +101,9 @@ func (m *monitor) summarize(at time.Time, samples []sourceSample, missing []stri
 	}
 	add := func(source, lead, check string) {
 		e.Findings = append(e.Findings, Finding{Hypothesis: lead, Verify: check, Sources: []string{source}})
+	}
+	if o := h.get("cri"); len(o.Signals) > 0 {
+		add("cri", strings.Join(o.Signals, "、"), "按请求方法与路由模板核对慢请求、HTTP 状态和业务结果，检查结果码映射。")
 	}
 	if len(h.get("aliyun").Signals) > 0 {
 		add("aliyun", "ECS 实例 CPU 使用率高", "核对同一实例的进程占用和请求峰值，确认是否与受影响请求重合。")

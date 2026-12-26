@@ -58,9 +58,18 @@ func validOutcome(s string) bool {
 	return s == "success" || s == "failure" || s == "cancelled" || s == "unknown"
 }
 
-func parse(line []byte, opts Options) (record, bool) {
+func (opts Options) parse(line []byte) (record, bool, error) {
 	obj := object(line)
 	ts, _ := obj["time"].(string)
+	rec, ok := opts.classify(ts, obj)
+	if !ok {
+		return record{}, false, errors.New("invalid JSON, time, service, status or business result")
+	}
+	return rec, true, nil
+}
+
+// The caller chooses the authoritative time source for the input format.
+func (opts Options) classify(ts string, obj map[string]any) (record, bool) {
 	number, _ := obj["status"].(json.Number)
 	status, err := number.Int64()
 	if obj["service"] != opts.Service || !timestamp.MatchString(ts) || err != nil || status < 100 || status > 599 {
@@ -71,7 +80,7 @@ func parse(line []byte, opts Options) (record, bool) {
 	if err != nil || at.IsZero() || at.Year() < 1 || at.Year() > 9999 {
 		return record{}, false
 	}
-	rec := record{at: at, status: status, outcome: "unknown"}
+	rec := record{at: at, status: int16(status), outcome: "unknown"}
 	value, explicit := obj["outcome"]
 	raw, coded := obj["result_code"]
 	if explicit {

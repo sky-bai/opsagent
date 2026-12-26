@@ -1,0 +1,18 @@
+{
+  "source": "1268bb74d4035301c0c4c314cf5dc4d7a50201a8",
+  "platform": "darwin-arm64",
+  "rows_by_round": [
+    10000,
+    100,
+    100,
+    100
+  ],
+  "bytes_per_row": 139,
+  "tail_cri": {
+    "wall_ms": 15125.2707,
+    "cpu_ms": 76.144,
+    "peak_rss_mib": 17.5781,
+    "rounds": 4,
+    "cpu_one_core_pct": 0.5034
+  }
+}

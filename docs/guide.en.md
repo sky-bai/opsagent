@@ -34,6 +34,8 @@ Use the unpacked binary, or replace `./opsagent` with `go run ./cmd/opsagent` in
 
 With Bash and jq, run `bash scripts/check-quickstart.sh ./opsagent` from the current source root. You can also pass the absolute path to an unpacked binary. For any mismatch, [report](../CONTRIBUTING.md) the version, command, expected fields and actual fields using only fictional data.
 
+[Single-service CRI logs, incremental reads and rotation gaps](../examples/cri#english)
+
 [Business outcomes and HTTP errors](../examples/outcomes#english) · [Runtime footprint](resources.md)
 
 ### Sustained API latency (source checkout)

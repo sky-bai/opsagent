@@ -36,6 +36,8 @@ docker run --rm --read-only --network=none ghcr.io/sky-bai/opsagent:v0.4.0 -case
 
 在当前源码根目录，有 Bash 和 jq 时可用 `bash scripts/check-quickstart.sh ./opsagent` 自动核对上述结果。脚本也接受解压后程序的绝对路径。若结果不符，请按[贡献指南](../CONTRIBUTING.md)提供版本、完整命令、预期和实际字段，只使用虚构数据。
 
+[单服务 CRI 容器日志、增量读取与轮转缺口](../examples/cri)
+
 [业务失败与 HTTP 状态分开统计](../examples/outcomes) · [运行资源实测](resources.md)
 
 ### 持续偏慢的接口（源码版）

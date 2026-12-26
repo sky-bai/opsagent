@@ -8,6 +8,7 @@
 !internal/app/*.go
 !internal/app/trace_samples.jsonl
 !internal/collection/*.go
+!internal/logcursor/*.go
 !internal/command/*.go
 !internal/config/*.go
 !internal/dashboard/*.go

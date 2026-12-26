@@ -62,10 +62,23 @@ func parseLocal(ctx context.Context, fs *flag.FlagSet, args []string, out io.Wri
 	return ctx.Err()
 }
 
+// Source selection should never silently discard an earlier file or service.
+func singleString(fs *flag.FlagSet, dest *string, name, usage string) {
+	seen := false
+	fs.Func(name, usage, func(s string) error {
+		if seen || s == "" {
+			return errors.New("expected one nonempty value")
+		}
+		seen = true
+		*dest = s
+		return nil
+	})
+}
+
 func bindLogFilter(fs *flag.FlagSet, o *nginxlog.Options) {
 	fs.StringVar(&o.Format, "format", "auto", "Nginx 格式 auto、json 或 combined，均需 request_time（秒）")
-	fs.StringVar(&o.Route, "route", "", "Nginx 路由模板，例如 /orders/:id，默认合并所有路径")
-	fs.StringVar(&o.Method, "method", "", "Nginx 大写 HTTP 方法，例如 GET，默认合并所有方法")
+	singleString(fs, &o.Route, "route", "Nginx 或 CRI（精确匹配）路由模板，例如 /orders/:id，默认合并所有路径")
+	singleString(fs, &o.Method, "method", "Nginx 或 CRI 大写 HTTP 方法，例如 GET，默认合并所有方法")
 }
 
 func hasFlag(fs *flag.FlagSet, names ...string) bool {
