@@ -43,6 +43,12 @@ flowchart LR
     d --> r["Evidence, gaps and next checks"]
 ```
 
+## Dynamic planning
+
+Run `go run . replan -static` and `go run . replan` against the same fictional incident and five-read budget. The first three observations are identical. Redis timeouts unlock a cache check. A low hit rate unlocks a count of database queries tagged as cache fallbacks. `-case control`, `-case normal-hit` and `-case missing` isolate the two triggers and missing data. `-budget 7 -json` shows revisions, observations, unread checks and the stop reason. The demo adds synthetic counters only within this command.
+
+Offline rules put the newly available check first. Only explicit `-live` uses `OLLAMA_API_KEY` for up to two potentially billable Ollama Cloud ranking requests with fictional observations, candidate names and the remaining budget. Go requires a permutation of the approved checks. Invalid output, cloud errors, unknown usage or 1,200 known tokens stop execution. The last response can exceed this threshold. Check `stop_reason` even on a normal process exit. [Walkthrough](README.md#动态任务规划) · [Implementation](internal/app/replan.go)
+
 ## Offline incident drill
 
 From the current source, run `go run . drill` for latency, HTTP errors, queue backlog and network pressure. Each incident shares one evidence trail across constrained tool selection, case retrieval, hypothesis ranking and review. The planner simulates function calls locally. No model requests are made.

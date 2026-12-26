@@ -4,6 +4,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 ## Available now · 当前可用
 
+- [Revise a read-only investigation plan](README.md#动态任务规划) with evidence gates, explicit stop reasons and an optional cloud ranker.
+
 - [Run a read-only MCP stdio server](examples/mcp-stdio) with scoped fictional observations and an independent client.
 
 - [Trace MCP client messages](examples/sdk-client/mcpwalk) against a fixed in-process peer.
