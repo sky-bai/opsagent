@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/resources.yml'
       - 'scripts/measure-resources.py'
+      - 'internal/app/monitor_ai_benchmark_test.go'
 
 permissions:
   contents: read
@@ -48,5 +49,16 @@ jobs:
             echo '```'
             echo '```json'
             cat "$RUNNER_TEMP/usage.json"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Measure monitor ranking with mock responses
+        env:
+          GOMAXPROCS: '2'
+        run: |
+          go test -mod=readonly ./internal/app -run '^$' -bench '^BenchmarkMonitorRank$' -benchmem -benchtime=1s -count=3 > "$RUNNER_TEMP/ranking.txt"
+          {
+            echo '### Mock model ranking (local processing only)'
+            echo '```text'
+            cat "$RUNNER_TEMP/ranking.txt"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"

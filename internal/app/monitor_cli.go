@@ -16,6 +16,9 @@ import (
 )
 
 type monitorConfig struct {
+	thinking                            string
+	aiProvider                          string
+	maxOutput                           int
 	cri, method                         string
 	outcomes                            outcomeInput
 	service, history, nginx, app, route string
@@ -49,17 +52,31 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 	fs.BoolVar(&c.once, "once", false, "仅检查一次，打印一行 JSON 后退出")
 	fs.StringVar(&c.history, "history", "", "专用本地历史库，默认只在内存保留最近 100 条变更")
 	fs.IntVar(&c.port, "dashboard", 0, "在 127.0.0.1 指定端口提供只读控制台，默认关闭")
-	fs.BoolVar(&c.ai, "ai", false, "允许将异常聚合指标发到 Ollama Cloud 分析，可能计费")
+	fs.BoolVar(&c.ai, "ai", false, "允许将异常聚合指标交给指定云端模型排序，可能计费")
+	singleString(fs, &c.aiProvider, "ai-provider", "配合 --ai 选择 deepseek、openai 或 ollama-cloud（默认）")
+	singleString(fs, &c.thinking, "ai-thinking", "Ollama Cloud 1214 的推理档位 off、low、high 或 max，显式选择 ollama-cloud 默认 max")
+	fs.IntVar(&c.maxOutput, "ai-max-output-tokens", defaultRankTokens, "单次请求的输出 Token 上限（64 至 1024，开启推理时最多 4096）")
 	fs.IntVar(&c.budget, "ai-budget", 3, "单次进程最多请求模型次数（1 至 100）")
 	fs.StringVar(&c.notify.Channel, "notify", "", "允许发送摘要到 feishu、dingtalk 或 wecom")
 	if err := parseLocal(ctx, fs, args, out); err != nil {
 		return c, err
 	}
 	usage := errors.New("监控参数不匹配，请用 monitor --demo --once 或查看 monitor -h")
+	if c.aiProvider == ollamaCloud.command && c.thinking == "" {
+		c.thinking = "max"
+	}
+	if c.thinking != "" {
+		if c.aiProvider != ollamaCloud.command || !slices.Contains([]string{"off", "low", "high", "max"}, c.thinking) {
+			return c, usage
+		}
+		if c.thinking != "off" && !hasFlag(fs, "ai-max-output-tokens") {
+			c.maxOutput = 4096
+		}
+	}
 	if c.apiP95MS != 0 && c.nginx == "" && c.cri == "" || c.demo == *live || c.every < 5*time.Second || c.every > 24*time.Hour || c.cooldown < time.Minute || c.cooldown > 24*time.Hour ||
 		c.window < time.Minute || c.window > 24*time.Hour || c.window%time.Minute != 0 ||
 		(hasFlag(fs, "dashboard") && (c.port < 1 || c.port > 65535 || c.once)) || hasFlag(fs, "history") && c.history == "" ||
-		c.budget < 1 || c.budget > 100 || (!c.ai && hasFlag(fs, "ai-budget")) {
+		c.maxOutput == 0 || !c.validRankConfig() || (!c.ai && hasFlag(fs, "ai-budget", "ai-provider", "ai-max-output-tokens")) {
 		return c, usage
 	}
 	if c.demo {
@@ -114,8 +131,12 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 	}
 	slices.Sort(c.sources)
 	if c.ai {
-		if key := os.Getenv(ollamaCloud.keyEnv); key == "" || strings.ContainsAny(key, " \t\r\n") {
-			return c, errors.New("启用云端分析需在进程环境配置 OLLAMA_API_KEY")
+		provider, ok := c.rankProvider()
+		if !ok {
+			return c, usage
+		}
+		if !validRankKey(os.Getenv(provider.keyEnv)) {
+			return c, errors.New("启用云端分析需在进程环境配置 " + provider.keyEnv)
 		}
 	}
 	if hasFlag(fs, "notify") {

@@ -68,8 +68,12 @@ func (reg *Registry) cloudQuery(provider cloudProvider, key string, transport ht
 
 // 文本决策与原生工具调用共用传输限制，不跟随重定向。
 func postCloud(ctx context.Context, provider cloudProvider, key string, body []byte, transport http.RoundTripper, run *cloudRun) ([]byte, error) {
+	return postCloudWithTimeout(ctx, provider, key, body, transport, run, cloudTimeout)
+}
+
+func postCloudWithTimeout(ctx context.Context, provider cloudProvider, key string, body []byte, transport http.RoundTripper, run *cloudRun, timeout time.Duration) ([]byte, error) {
 	client := &http.Client{
-		Timeout: cloudTimeout, Transport: transport,
+		Timeout: timeout, Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, provider.endpoint, bytes.NewReader(body))

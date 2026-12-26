@@ -40,6 +40,8 @@ go run github.com/sky-bai/opsagent/cmd/opsagent@v0.4.0 -case slow
 
 **排障案例 001**　[标签打印成功了，接口为什么还多等了 650 毫秒？](examples/incidents/device-command-polling) 在源码仓库里回放虚构请求，用调用链和任务时间线验证轮询延迟。
 
+**可选模型排序**　[用三组虚构告警验证云端排序，查看模型接入和预算设置](docs/monitor-ai.md)。源码版默认关闭模型调用。
+
 **容器日志与断点续读**　[按时间窗分析 CRI，或从上次的位置接着读](examples/cri)。源码版支持 Linux 和 macOS 上的本地文件，无需集群权限。
 
 **业务结果与运行开销**　[复现 HTTP 200 下的业务失败](examples/outcomes) · [查看 CPU、内存与耗时实测](docs/resources.md)。这两项使用当前源码版。

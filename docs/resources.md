@@ -54,6 +54,27 @@ Apple M1，macOS 15.1，Go 1.27.5，Python 3.10.10。原生程序 9,158,642 字�
 
 The `tail_cri` sample starts with 10,000 synthetic CRI rows and appends 100 before each of three more polls. Peak RSS covers one process. Average single-core CPU includes three five-second waits. This short run measures process cost including local checkpoint handling. It does not estimate sustained throughput or verify the final checkpoint after SIGINT.
 
+## 模型排序的本地处理开销 · Mock ranking
+
+2026-12-26，在 [b6c1bb7](https://github.com/sky-bai/opsagent/tree/b6c1bb6fb81bf7a9ff04303d38aa2573e38914ba) 上对三家提供方使用固定的模拟响应。每次处理一条已生成的告警，创建独立预算，筛选指标，构造请求，解析回答并校验引用。Go 1.27.5，`GOMAXPROCS=2`，每项取 3 次测量的中位数。[原始值](resources/monitor-ranking.json) · [Linux 运行记录](https://github.com/sky-bai/opsagent/actions/runs/51931101532)
+
+| 平台 | 模拟提供方 | 每次耗时（微秒） | 每次分配（字节） | 分配次数 |
+| --- | --- | ---: | ---: | ---: |
+| darwin-arm64 | deepseek | 24.683 | 15437 | 183 |
+| darwin-arm64 | openai | 28.734 | 19185 | 215 |
+| darwin-arm64 | ollama-cloud | 21.253 | 14854 | 170 |
+| linux-amd64 | deepseek | 24.017 | 15433 | 183 |
+| linux-amd64 | openai | 29.845 | 19178 | 215 |
+| linux-amd64 | ollama-cloud | 22.744 | 14850 | 170 |
+
+```sh
+CGO_ENABLED=0 GOMAXPROCS=2 go test -mod=readonly ./internal/app -run '^$'   -bench '^BenchmarkMonitorRank$' -benchmem -benchtime=1s -count=3
+```
+
+这里的每次分配量只统计 Go 基准中的分配，无法代表进程峰值 RSS。计时不含网络、模型推理或采集。Ollama Cloud 样本使用当时未锁版本、关闭思考的请求。实际云端用量见[两轮虚构告警实测](monitor-ai.md)。
+
+These medians describe local processing with mock replies. Allocation volume differs from resident memory. The benchmark excludes network latency, inference and collection.
+
 ## 复现 · Reproduce
 
 在源码根目录使用 Go 和 Python 3.8+，脚本支持 macOS 与 Linux，Linux 需要安装 GNU time（`/usr/bin/time`）。首次获取构建依赖可能需要网络。请用预先构建的程序，以免把 Go 编译器开销算入诊断。

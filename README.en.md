@@ -40,6 +40,8 @@ Alternatively, [download v0.4.0](https://github.com/sky-bai/opsagent/releases/ta
 
 **Case 001.** [Why did the API wait another 650 ms after the print result became readable?](examples/incidents/device-command-polling#english) Replay a fictional request from a source checkout and compare its spans with the job timeline.
 
+[Choose DeepSeek, OpenAI or Ollama Cloud for alert ranking and inspect usage](docs/monitor-ai.md#english) in a source build. Model calls are disabled by default.
+
 [Read a CRI export or resume a local log after restart](examples/cri#english) with a source build. The checkpoint reader runs on Linux and macOS without cluster access.
 
 **From source.** [Replay business failures under HTTP 200](examples/outcomes#english) · [Review CPU time, peak RSS and elapsed time](docs/resources.md).

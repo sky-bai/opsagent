@@ -8,39 +8,46 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sky-bai/opsagent/pkg/notify"
 )
 
 type monitor struct {
-	cfg       monitorConfig
-	reg       *Registry
-	journal   *journal
-	requests  int
-	transport http.RoundTripper
-	send      func(context.Context, notify.Config, string) error
+	cfg        monitorConfig
+	reg        *Registry
+	journal    *journal
+	evaluateMu sync.Mutex
+	budget     monitorBudget
+	transport  http.RoundTripper
+	send       func(context.Context, notify.Config, string) error
 }
 
 type incident struct {
-	ID           string         `json:"id"`
-	Service      string         `json:"service"`
-	At           time.Time      `json:"at"`
-	Status       string         `json:"status"`
-	Changed      bool           `json:"changed"`
-	Sources      []string       `json:"sources"`
-	Missing      []string       `json:"missing,omitempty"`
-	Signals      []string       `json:"signals"`
-	Findings     []Finding      `json:"findings"`
-	Samples      []sourceSample `json:"samples"`
-	AI           *Finding       `json:"ai,omitempty"`
-	Alternative  *Finding       `json:"alternative,omitempty"`
-	AIStatus     string         `json:"ai_status"`
-	Usage        *cloudUsage    `json:"usage,omitempty"`
-	NotifyStatus string         `json:"notify_status"`
-	LastAlert    *time.Time     `json:"last_alert_action,omitempty"`
-	Pending      bool           `json:"pending,omitempty"`
-	OpenNotice   string         `json:"open_notice,omitempty"`
+	AIThinking   string              `json:"ai_thinking,omitempty"`
+	ID           string              `json:"id"`
+	Service      string              `json:"service"`
+	At           time.Time           `json:"at"`
+	Status       string              `json:"status"`
+	Changed      bool                `json:"changed"`
+	Sources      []string            `json:"sources"`
+	Missing      []string            `json:"missing,omitempty"`
+	Signals      []string            `json:"signals"`
+	Findings     []Finding           `json:"findings"`
+	Samples      []sourceSample      `json:"samples"`
+	AI           *Finding            `json:"ai,omitempty"`
+	Alternative  *Finding            `json:"alternative,omitempty"`
+	AIStatus     string              `json:"ai_status"`
+	AIProvider   string              `json:"ai_provider,omitempty"`
+	AIModel      string              `json:"ai_model,omitempty"`
+	AIReason     string              `json:"ai_reason,omitempty"`
+	AIBudget     *monitorBudgetStats `json:"ai_budget,omitempty"`
+	Usage        *cloudUsage         `json:"usage,omitempty"`
+	NotifyStatus string              `json:"notify_status"`
+	LastAlert    *time.Time          `json:"last_alert_action,omitempty"`
+	Pending      bool                `json:"pending,omitempty"`
+	OpenNotice   string              `json:"open_notice,omitempty"`
 }
 
 func (m *monitor) observations(samples []sourceSample) (History, error) {
@@ -126,6 +133,13 @@ func (m *monitor) summarize(at time.Time, samples []sourceSample, missing []stri
 // Only transitions enter the journal. An unavailable source can never clear
 // an alert. Persist cooldown state across restarts when a history file is used.
 func (m *monitor) evaluate(ctx context.Context, at time.Time, samples []sourceSample, missing []string) (incident, error) {
+	// Serialize transition detection through persistence, including concurrent
+	// submissions of the same signal before the first response is available.
+	m.evaluateMu.Lock()
+	defer m.evaluateMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return incident{}, err
+	}
 	e, err := m.summarize(at, samples, missing)
 	if err != nil {
 		return e, err
@@ -142,6 +156,9 @@ func (m *monitor) evaluate(ctx context.Context, at time.Time, samples []sourceSa
 	e.LastAlert = last.LastAlert
 	if m.cfg.ai {
 		e.AIStatus = "skipped"
+		p, _ := m.cfg.rankProvider()
+		e.AIThinking = m.cfg.thinking
+		e.AIProvider, e.AIModel = p.command, p.model
 	}
 	if m.cfg.notify.Channel != "" {
 		e.NotifyStatus = "skipped"
@@ -180,6 +197,9 @@ func (m *monitor) evaluate(ctx context.Context, at time.Time, samples []sourceSa
 				e.LastAlert = &at
 			}
 		}
+	}
+	if m.cfg.ai {
+		e.AIBudget = m.budget.snapshot(m.cfg.budget, m.cfg.outputLimit())
 	}
 	if ctx.Err() != nil {
 		return e, ctx.Err()

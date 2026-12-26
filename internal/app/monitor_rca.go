@@ -2,32 +2,91 @@ package app
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
+	"errors"
 	"net/http"
 	"os"
+	"strings"
+	"time"
 )
 
-// Send only allowlisted metric names, numbers, age and duration. No service,
-// instance, log lines, credentials, exact timestamps or local file names.
-func (e incident) analysis() rcaInput {
-	in := rcaInput{Entry: "monitor", Facts: map[string]string{}, Missing: e.Missing}
-	for _, s := range e.Samples {
-		metrics, _ := json.Marshal(s.Metrics)
-		in.Facts[s.Source] = fmt.Sprintf("age_ms=%d span_ms=%d metrics=%s", e.At.Sub(s.End).Milliseconds(), s.End.Sub(s.Start).Milliseconds(), metrics)
+const defaultRankTokens = 256
+
+func (c monitorConfig) outputLimit() int {
+	if c.maxOutput == 0 {
+		return defaultRankTokens
 	}
-	for i, f := range e.Findings {
-		in.Candidates = append(in.Candidates, hypothesis{ID: fmt.Sprintf("c%d", i+1), Question: f.Hypothesis, Support: f.Sources, Limit: "时间覆盖可能不同，需核对请求归属与时间。"})
+	return c.maxOutput
+}
+
+func validRankKey(key string) bool {
+	return key != "" && !strings.ContainsAny(key, " \t\r\n")
+}
+
+// --ai alone preserves the existing Ollama Cloud opt-in. Never switch
+// providers on error or select a provider by inspecting the environment.
+const ollamaPinnedModel = "deepseek-v4.1-flash:1214"
+
+func (c monitorConfig) validRankConfig() bool {
+	return validRankLimits(c.budget, c.outputLimit()) && (c.outputLimit() <= 1024 || c.usesThinking())
+}
+
+func (c monitorConfig) usesThinking() bool {
+	return c.aiProvider == ollamaCloud.command && (c.thinking == "max" || c.thinking == "high" || c.thinking == "low")
+}
+
+func (c monitorConfig) rankProvider() (cloudProvider, bool) {
+	name := c.aiProvider
+	switch name {
+	case ollamaCloud.command:
+		p := ollamaCloud
+		p.model = ollamaPinnedModel
+		return p, true
+	case "":
+		return ollamaCloud, true
+	case deepSeek.command:
+		return deepSeek, true
+	case openAIRank.command:
+		return openAIRank, true
+	default:
+		return cloudProvider{}, false
 	}
-	return in
 }
 
 func (m *monitor) rank(ctx context.Context, e *incident) {
-	if m.requests >= m.cfg.budget {
-		e.AIStatus = "budget"
+	if !m.cfg.ai {
 		return
 	}
-	m.requests++
+	e.AI, e.Alternative, e.Usage = nil, nil, nil
+	e.AIStatus, e.AIReason = "skipped", ""
+	provider, ok := m.cfg.rankProvider()
+	limit := m.cfg.outputLimit()
+	if !ok || !m.cfg.validRankConfig() {
+		e.AIReason = "invalid"
+		return
+	}
+	e.AIProvider, e.AIModel = provider.command, provider.model
+	data, err := e.modelEvidence()
+	if err != nil {
+		e.AIReason = "evidence"
+		return
+	}
+	body, err := rankBody(provider, data, limit, m.cfg.thinking)
+	if err != nil {
+		e.AIReason = "invalid"
+		return
+	}
+	key := os.Getenv(provider.keyEnv)
+	if !validRankKey(key) {
+		e.AIStatus, e.AIReason = "fallback", "auth"
+		return
+	}
+	if reason := m.budget.reserve(ctx, e.ID, m.cfg.budget, limit); reason != "" {
+		e.AIReason = reason
+		if reason == "budget" {
+			e.AIStatus = "budget"
+		}
+		return
+	}
 	rt := m.transport
 	if rt == nil {
 		tr := &http.Transport{DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10}
@@ -35,11 +94,33 @@ func (m *monitor) rank(ctx context.Context, e *incident) {
 		rt = tr
 	}
 	var run cloudRun
-	data := e.analysis()
-	choice, err := data.ask(ctx, os.Getenv(ollamaCloud.keyEnv), rt, &run, true)
-	e.Usage = run.Usage
+	defer func() { m.budget.finish(run.Usage) }()
+	timeout := cloudTimeout
+	if m.cfg.usesThinking() {
+		timeout = 60 * time.Second
+	}
+	raw, err := postCloudWithTimeout(ctx, provider, key, body, rt, &run, timeout)
 	e.AIStatus = "fallback"
+	if err != nil || ctx.Err() != nil {
+		switch {
+		case errors.Is(ctx.Err(), context.Canceled):
+			e.AIReason = "cancelled"
+		case errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded):
+			e.AIReason = "timeout"
+		default:
+			e.AIReason = cloudFailure(run.Status)
+		}
+		return
+	}
+	answer, err := rankAnswer(provider, raw, &run)
+	e.Usage = run.Usage
+	if err != nil || run.Usage != nil && run.Usage.Completion > limit {
+		e.AIReason = "invalid"
+		return
+	}
+	choice, err := data.parseChoice(answer)
 	if err != nil {
+		e.AIReason = "invalid"
 		return
 	}
 	for i, c := range data.Candidates {
