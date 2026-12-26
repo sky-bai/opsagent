@@ -3,6 +3,11 @@
 set -euo pipefail
 cli=${1:?pass the path to a trusted opsagent executable}
 
+if ! command -v jq >/dev/null 2>&1; then
+  echo "This check requires jq. Install jq or add it to PATH." >&2
+  exit 1
+fi
+
 check_case() {
   local name=$1 predicate=$2
   printf 'Checking -case %s\n' "$name"
