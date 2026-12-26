@@ -48,3 +48,15 @@ echo "Checking shared evidence, approval replay and offline comparisons"
   jq -e '.events == ["approved","duplicate"] and .simulated_tickets == 1'
 "$cli" compare |
   jq -e '(.rows | length) == 16 and all(.rows[]; .request_attempts == 0)'
+
+echo "Checking Nginx timing exports against the same two windows"
+for sample in timed.jsonl timed.txt; do
+  "$cli" diagnose --source nginx --file "$script_dir/../examples/nginx/$sample" \
+    --service orders-api --method GET --route '/orders/:id' --duration 30m --json |
+    jq -se 'length == 1 and (.[0] |
+      [.lines, .filtered, .outside_window] == [7,1,1] and
+      [.previous.requests, .previous.errors_5xx, .previous.p95_ms] == [2,0,120] and
+      [.current.requests, .current.errors_5xx, .current.p95_ms] == [3,1,3200] and
+      .report.missing == ["host","logs","db","sql"] and
+      (.report.findings | length) == 0)'
+done

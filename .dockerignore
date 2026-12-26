@@ -11,6 +11,7 @@
 !internal/command/*.go
 !internal/config/*.go
 !pkg/correlation/*.go
+!pkg/nginxlog/*.go
 !pkg/provider/*.go
 !pkg/sdk/*.go
 **/*_test.go
