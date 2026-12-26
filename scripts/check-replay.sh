@@ -68,7 +68,7 @@ if [[ -f examples/incident/app.jsonl ]]; then
   fixtures=examples
 fi
 tmp=$(mktemp -d)
-trap 'rm -f "$tmp/app.jsonl" "$tmp/access.jsonl"; rmdir "$tmp"' EXIT
+trap 'rm -f "$tmp/app.jsonl" "$tmp/access.jsonl" "$tmp/demo.db"; rmdir "$tmp"' EXIT
 "$cli" redact --source app --file "$fixtures/incident/app.jsonl" --service orders-api >"$tmp/app.jsonl"
 "$cli" redact --source nginx --file "$fixtures/nginx/timed.txt" --route '/orders/:id' >"$tmp/access.jsonl"
 jq -se 'length == 5 and all(.[]; keys == ["event","service","time"])' "$tmp/app.jsonl"
@@ -94,3 +94,10 @@ echo "Checking short samples, aligned with the access log or replayed separately
   --file "$fixtures/sources/rabbitmq.json" --json |
   jq -e '(.evidence | length) == 1 and .evidence[0].values.lag == 350 and
     .findings[0].sources == ["mq"]'
+
+echo "Checking the offline monitor and persistent duplicate suppression"
+"$cli" monitor --demo --once --history "$tmp/demo.db" |
+  jq -e '.changed and .status == "alert" and .ai_status == "disabled" and
+    .notify_status == "disabled" and ([.samples[].source] == ["api","mysql","redis"])'
+"$cli" monitor --demo --once --history "$tmp/demo.db" |
+  jq -e '(.changed | not) and .status == "alert"'

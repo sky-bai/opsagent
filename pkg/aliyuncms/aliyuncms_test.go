@@ -92,7 +92,8 @@ func TestReadSampleTLS(t *testing.T) {
 			t.Fatalf("got %v, %v", s, err)
 		}
 	}
-	if <-nonces == <-nonces {
+	first, second := <-nonces, <-nonces
+	if first == second {
 		t.Error("nonce reused")
 	}
 }

@@ -220,11 +220,12 @@ function render() {
   events.scrollTop = active ? Math.max(0, active.offsetTop + active.offsetHeight - events.clientHeight) : 0;
 }
 
-async function load() {
+async function load(background = false) {
+  if (refresh.disabled) return;
   refresh.disabled = true;
   const updated = byID("updated");
   const previous = updated.textContent;
-  updated.textContent = "正在读取…";
+  if (!background) updated.textContent = "正在读取…";
   const error = byID("error");
   error.textContent = "";
   const controller = new AbortController();
@@ -238,6 +239,13 @@ async function load() {
     if (!Array.isArray(data.incidents) || data.incidents.some(row =>
       !row || typeof row.service !== "string" || typeof row.id !== "string"
     )) throw new Error();
+    byID("demo").hidden = !data.demo;
+    if (background && data.incidents[0]?.id === historyRows[0]?.id) {
+      showLatest(data.latest);
+      updated.textContent = "刷新于 " + new Date().toISOString().slice(11, 19) + " UTC";
+      return;
+    }
+    if (selectedID === historyRows[0]?.id) selectedID = undefined;
     historyRows = data.incidents;
     const filter = source.value;
     source.length = 1;
@@ -245,7 +253,6 @@ async function load() {
       source.add(new Option(label(sources, key), key));
     }
     if ([...source.options].some(option => option.value === filter)) source.value = filter;
-    byID("demo").hidden = !data.demo;
     showLatest(data.latest);
     render();
     updated.textContent = "刷新于 " + new Date().toISOString().slice(11, 19) + " UTC";
@@ -266,5 +273,8 @@ reset.addEventListener("click", () => {
   render();
   query.focus();
 });
-refresh.addEventListener("click", load);
+refresh.addEventListener("click", () => load());
+setInterval(() => {
+  if (!document.hidden && !events.contains(document.activeElement)) load(true);
+}, 5000);
 load();

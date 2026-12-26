@@ -60,6 +60,15 @@ def mysql():
         time.sleep(3)
         m = metrics(sample("mysql", addrs[0], USER="observer", PASSWORD="fixture"))
         assert m["lock_waiters"] == 1 and m["max_lock_wait_ms"] >= 1000
+        event = json.loads(subprocess.check_output([
+            sys.argv[1], "monitor", "--live", "--plain-loopback", "--once",
+            "--service", "ci-example", "--sources", "mysql"],
+            env={"OPSAGENT_MYSQL_ADDR": addrs[0], "OPSAGENT_MYSQL_USER": "observer",
+                 "OPSAGENT_MYSQL_PASSWORD": "fixture"}))
+        assert event["status"] == "alert" and event["changed"]
+        assert event["findings"][0]["sources"] == ["mysql"]
+        assert event["ai_status"] == event["notify_status"] == "disabled"
+        print("Live monitor detected a blocked transaction", flush=True)
 
 
 def redis():

@@ -64,37 +64,45 @@ func (reg *Registry) sampleCLI(ctx context.Context, args []string, out io.Writer
 	if *source == "rabbitmq" && !hasFlag(fs, "interval") {
 		*interval = 10 * time.Second
 	}
-	prefix := "OPSAGENT_" + strings.ToUpper(*source) + "_"
+	sample, err := reg.sampleSource(ctx, *source, *service, *plain, *interval, *limit)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(out).Encode(sample)
+}
+
+func (reg *Registry) sampleSource(ctx context.Context, source, service string, plain bool, interval time.Duration, limit int64) (sourceSample, error) {
+	prefix := "OPSAGENT_" + strings.ToUpper(source) + "_"
 	env := func(key string) string { return os.Getenv(prefix + key) }
 	addr, user, password := env("ADDR"), env("USER"), env("PASSWORD")
 	if addr == "" {
-		return errors.New("请设置 " + prefix + "ADDR（主机:端口）")
+		return sourceSample{}, errors.New("请设置 " + prefix + "ADDR（主机:端口）")
 	}
-	sample := sourceSample{Service: *service, Source: *source, Start: time.Now().UTC()}
+	sample := sourceSample{Service: service, Source: source, Start: time.Now().UTC()}
 	var err error
-	switch *source {
+	switch source {
 	case "mysql":
-		sample.Metrics, err = mysqlstats.Read(ctx, mysqlstats.Config{Address: addr, User: user, Password: password, TLS: !*plain})
+		sample.Metrics, err = mysqlstats.Read(ctx, mysqlstats.Config{Address: addr, User: user, Password: password, TLS: !plain})
 	case "redis":
-		sample.Metrics, err = redisstats.Read(ctx, redisstats.Config{Address: addr, User: user, Password: password, TLS: !*plain, MemoryLimitBytes: *limit}, *interval)
+		sample.Metrics, err = redisstats.Read(ctx, redisstats.Config{Address: addr, User: user, Password: password, TLS: !plain, MemoryLimitBytes: limit}, interval)
 	case "rabbitmq":
 		vhost := env("VHOST")
 		if vhost == "" {
 			vhost = "/"
 		}
-		sample.Metrics, err = rabbitstats.Read(ctx, rabbitstats.Config{Address: addr, User: user, Password: password, TLS: !*plain, VHost: vhost, Queue: env("QUEUE")}, *interval)
+		sample.Metrics, err = rabbitstats.Read(ctx, rabbitstats.Config{Address: addr, User: user, Password: password, TLS: !plain, VHost: vhost, Queue: env("QUEUE")}, interval)
 	}
 	sample.End = time.Now().UTC()
 	if err != nil {
-		return err
+		return sourceSample{}, err
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return sourceSample{}, err
 	}
 	if !reg.validSample(sample) {
-		return errors.New("采样时间或指标超出范围")
+		return sourceSample{}, errors.New("采样时间或指标超出范围")
 	}
-	return json.NewEncoder(out).Encode(sample)
+	return sample, nil
 }
 
 func (reg *Registry) readSample(path, source, service string) (sourceSample, error) {
