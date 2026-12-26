@@ -185,6 +185,10 @@ func (reg *Registry) runReflection(ctx context.Context, name, probe string, opts
 	if err != nil {
 		return reflection{}, err
 	}
+	return reviewAnalysis(ctx, d, p, opts, rt)
+}
+
+func reviewAnalysis(ctx context.Context, d rcaReport, p *poolProbe, opts analysisOptions, rt http.RoundTripper) (reflection, error) {
 	r := reflection{Draft: d, Probe: p, Final: d.Priority, Next: d.Next, Conclusion: d.Conclusion, Reviewer: "rules", Requests: d.Requests}
 	if d.Usage != nil {
 		r.Tokens = uint64(d.Usage.Total)

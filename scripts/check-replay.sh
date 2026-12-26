@@ -25,3 +25,9 @@ echo "Checking the five-minute queue snapshot"
     (.service == "billing-consumer") and (.entry == "mq") and
     (.start == "2026-01-08T06:10:00Z") and (.minutes == 5) and
     (.signals.mq.previous_lag == 50) and (.signals.mq.lag == 90050))'
+
+echo "Checking the offline diagnostic drill"
+"$cli" drill -json |
+  jq -e 'map(.case) == ["slow", "errors", "mq", "network"] and
+    all(.[]; .loop.request_attempts == 0 and .review.request_attempts == 0 and
+      .stop == "checks_complete" and (.review.next_check | length > 0))'

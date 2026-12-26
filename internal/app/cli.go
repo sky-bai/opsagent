@@ -20,6 +20,8 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) > 0 {
 		switch args[0] {
+		case "drill":
+			return reg.drillCLI(ctx, args[1:], out)
 		case "collect":
 			return reg.collectCLI(ctx, args[1:], out)
 		case "context":
@@ -63,6 +65,7 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 		fmt.Fprintln(out, "ops-agent knowledge -h（离线元数据过滤）")
 		fmt.Fprintln(out, "ops-agent hybrid -h（离线混合检索）")
 		fmt.Fprintln(out, "ops-agent rerank -h（离线重排序）")
+		fmt.Fprintln(out, "ops-agent drill -h（离线回放从取证到复核的完整过程）")
 		fmt.Fprintln(out, "ops-agent collect -h（本机模拟监控采集与排查）")
 		fmt.Fprintln(out, "ops-agent context -h（离线比较初稿和复核的消息长度）")
 		fmt.Fprintln(out, "ops-agent eval -h（离线评估复核结果）")

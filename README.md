@@ -65,6 +65,31 @@ flowchart LR
 | [证据缺失](examples/missing.json) | `go run . -case missing` | api → host → logs 缺失 → db 缺失 → sql 缺失 |
 | [入口平稳](examples/quiet.json) | `go run . -case quiet` | api，停止 |
 
+## 端到端故障演练
+
+从当前源码运行 [drill](internal/app/drill.go)。默认一次回放接口慢、接口报错、消息积压和网络异常。输入为虚构快照，函数选择由离线策略模拟，模型请求为零。无需启动服务。
+
+```sh
+go run . drill
+go run . drill -case slow -json
+go run . drill -case slow -max-rounds 1
+go run . drill -case missing
+```
+
+每个场景只取证一次。`loop.report.evidence` 按执行顺序保留观测，`loop.rounds` 记录多候选分支的选择和历史线索，`review` 复用这份证据列出假设、局限与下一步。首选是规则给出的验证顺序。历史症状匹配也不能证明本次根因。
+
+- `自动` 表示入口或唯一选项，`rules` 表示固定规则，`demo` 表示模拟的函数选择。每次最多 1～3 次模拟选择，达到预算后仍按规则完成基本检查。
+- `checks_complete` 表示本轮基本检查完成。`missing_evidence` 表示缺少证据，暂不排序。`no_candidate` 表示没有可排序的假设。
+- `-json` 始终输出数组。`-file` 使用一个本地脱敏快照，禁用内置历史。`drill` 不支持 `-live`。从仓库根目录可直接衔接[阿里云离线示例](examples/sdk-client/aliyun)。
+
+```sh
+snapshot=$(mktemp)
+(cd examples/sdk-client && go run ./aliyun -snapshot) > "$snapshot" &&
+  go run . drill -file "$snapshot"
+```
+
+上面的快照缺少主机、连接池和慢 SQL 数据。报告保留网络观测并要求补证。更详细的专项诊断示例仍需独立运行。
+
 ## Go SDK
 
 在 Go 服务中直接导入 [pkg/sdk](pkg/sdk/sdk.go)，传入同一服务、同一时间窗的指标。客户端使用进程内的离线规则，无需启动服务或配置模型。当前为预览接口。外部 Go 模块可用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.1.0` 固定版本。用[独立示例模块](examples/sdk-client/main.go)从本地源码试用。

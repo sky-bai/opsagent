@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `drill` for offline end-to-end incident replay with a shared evidence trail, bounded decisions, history checks and follow-up questions.
 - Added an offline Alibaba Cloud provider example with two-window collection, pagination, scope checks and CLI snapshot replay.
 - Added a network diagnostics example with egress accounting, path and dial observations, and a local HTTP first-byte experiment.
 - Added an offline queue diagnostics example with logical work accounting, retry observations and conditional drain estimates.
