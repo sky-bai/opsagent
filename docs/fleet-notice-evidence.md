@@ -1,0 +1,67 @@
+# 通知前核查零星取消 / Checking isolated cancellations before alerting
+
+[English](#english) · [钉钉告警](fleet-notify.md) · [趋势判据](fleet-trends.md) · [虚构窗口](../examples/fleet/notice-windows.json) · [配套证据](../examples/fleet/notice-evidence.json)
+
+## 离线对照
+
+从源码根目录运行两次，比较同一组虚构窗口。预览不发送消息，也不需要机器人或模型凭据。
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/notice-windows.json --notify preview
+
+go run ./cmd/opsagent fleet --file examples/fleet/notice-windows.json --notify preview \
+  --notice-evidence examples/fleet/notice-evidence.json
+```
+
+第一次，错误行从 1 增至 7，触发 `spike`（突增），预览中 `notification.opened` 为 1。第二次，7 行都是请求上下文取消，涉及 5 个不同跟踪编号。每个编号都唯一关联到一条耗时低于 500 毫秒的 HTTP 2xx 访问记录，且有明确成功的业务码。结合下表中的其他条件，`notification.opened` 为 0，`notification.suppressed` 为 1。原始错误行数仍为 7。
+
+## 同一窗口有多个服务时
+
+用[双服务窗口](../examples/fleet/notice-batch-windows.json)和[批量证据](../examples/fleet/notice-batch.json)做一次离线预览。
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/notice-batch-windows.json --notify preview \
+  --notice-evidence examples/fleet/notice-batch.json
+```
+
+两个服务各有 7 行取消，分别涉及 5 个跟踪编号。`api` 有完整的业务成功证据，核查结果为 `isolated_cancellations`。`worker` 缺少任务执行结果，核查结果为 `partial`，仍会提醒。预览里 `notification.suppressed` 和 `notification.opened` 各为 1。
+
+- 单个 `schema: 1` 对象沿用 `notification.check`。批量输入为 JSON 数组，可混合两种格式，含 1–256 项，每项最多 4 KiB，整个文件最多 1 MiB。
+- `notification.checks` 按报告中的服务顺序列出有效且与末窗匹配的核查结果。样例刻意把 `worker` 放在输入数组首位。服务名重复会使该服务的全部证据失效，其他服务仍可独立核查。
+- `schema: 2` 仅用于补充错误分类，始终保留原告警判定。必填字段为 `schema`、`service`、`source`、`end`、`minutes`、`lines`、`errors`、`canceled`（取消行数）、`critical`（严重错误行数）、`timeouts`（超时行数）、`traced`（带有效跟踪编号的错误行数）和 `traces`（其中不同编号的个数）。只提供计数，禁止包含实际编号和日志原文。
+
+## 哪些证据能改变决定
+
+只有以下条件同时满足，才跳过本次新告警。已经发出的告警沿用[原恢复规则](fleet-notify.md)，不能靠静音关闭。
+
+| 核查项 | 受信任的适配器需要提供什么 |
+| --- | --- |
+| 窗口 | `schema` 为 1。`service`、`source`、`minutes`、末窗结束时间 `end`、`lines` 和 `errors` 与窗口文件一致。示例末窗为 UTC 00:10 至 00:15。 |
+| 频率 | 只考虑突增。前两个窗口完整且各少于 5 行错误，末窗 5–9 行错误。错误行占比不超过每百万行 30 行，也不超过历史占比的 4 倍。 |
+| 异常类型 | 所有错误均为普通错误级别的 `context canceled`，`canceled` 等于 `errors`，`critical` 为 0。 |
+| 关联结果 | 按跟踪编号去重后有 1–5 个编号。`traces`、唯一匹配数 `matched` 和其中的 `http_2xx` 相等。关联记录中耗时达到 500 毫秒的数量 `slow` 为 0。 |
+| 业务返回 | `business_ok` 是明确返回成功的关联记录数，必须与 `matched` 一致。`business_nonzero` 是非零业务码数，必须为 0。只适用于已确认 0 代表成功的协议。未知、缺失或不明确的业务码保留提醒。 |
+| 全窗 HTTP 指标 | `requests` 至少 10,000，`http_5xx` 为 0，`p95_ms` 低于 500 且不超过 `baseline_p95_ms` 的 2 倍。 |
+| 历史基线 | 从末窗之前 6–12 个完整同口径窗口取得 `baseline_windows`、`baseline_errors`、`baseline_lines` 和 `baseline_p95_ms`。不要把末窗计入基线。 |
+
+样例的历史错误占比为 24 ÷ 3,600,000，约每百万行 6.67 行。末窗为 7 ÷ 300,000，约每百万行 23.33 行，是历史的 3.5 倍。统计分母为日志行数。错误行数不能用来推算失败请求数。
+
+只提交汇总值。适配器必须核对跟踪编号完整性、唯一匹配和基线覆盖，不能把未知量填成零。缺失、错窗、过期或相互矛盾的证据不能让告警静音。HTTP 2xx 不能证明业务成功，`context canceled` 也不能证明谁取消了请求。
+
+## English
+
+Run the first two commands against the synthetic single-service windows. The first preview opens one alert because the error count rose from one to seven. The second uses a separate evidence file. It reports `notification.opened = 0` and `notification.suppressed = 1` while retaining all seven error lines. Preview needs no credentials and sends no messages.
+
+Only a new spike qualifies. The two preceding windows must be complete with fewer than five error lines each. The latest window must have 5–9 error lines, at most 30 per million log lines and at most four times the historical share. Use 6–12 complete preceding windows for the baseline. In the example, 7 out of 300,000 is 3.5 times the historical 24 out of 3,600,000.
+
+All errors must be ordinary `context canceled` events with no critical signal. Each of the 1–5 distinct trace IDs must match exactly one HTTP 2xx access record under 500 ms. Each matched response must also carry an explicit success code (`business_ok` equals `matched`, `business_nonzero` is zero). Use only a verified zero-success contract. Unknown codes keep the alert. Across the full window, require at least 10,000 requests, no HTTP 5xx, and P95 below 500 ms and at most twice baseline P95.
+
+A trusted adapter must verify coverage and one-to-one matches before exporting aggregates. Bind schema 1 evidence to the same service, source, window end, duration and counts. Never substitute zero for unknown data. Missing, stale or contradictory evidence leaves the original decision in place. Suppression cannot close an active incident. HTTP 2xx alone cannot establish business success or identify who canceled the request.
+
+### Multiple services
+
+Run the `notice-batch-windows.json` command above to preview two services with seven cancellations and five distinct traces each. Only `api` has complete evidence of success. It qualifies for `isolated_cancellations`. The `worker` result is `partial` because job outcomes are unknown. Expect one suppressed alert and one new alert.
+
+A single schema 1 object still uses `notification.check`. For a batch, supply a JSON array of 1–256 objects, up to 4 KiB each and 1 MiB in total. Both schemas can appear together. `notification.checks` lists valid matches in report order, independent of input order. Duplicate service names invalidate all evidence for that service only.
+
+Schema 2 provides context and can never suppress an alert. All fields in the [worker example](../examples/fleet/notice-batch.json) are required. Use the same service and window identity, total lines and error count as the report. Include counts of cancellations, critical errors and timeouts. `traced` counts error lines with a valid trace ID and `traces` counts distinct IDs among those lines. Never include the IDs or raw log text.

@@ -64,6 +64,8 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
+	noticeCheck   *noticeDecision
+	noticeChecks  []*noticeDecision
 	Notification  *fleetNotice          `json:"notification,omitempty"`
 	Changes       []fleetChange         `json:"changes,omitempty"`
 	Patterns      []fleetPattern        `json:"patterns,omitempty"`
@@ -269,7 +271,8 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 		return fleetDailyCLI(ctx, args[1:], out)
 	}
 	fs := flag.NewFlagSet("fleet", flag.ContinueOnError)
-	var noticeMode, noticePath string
+	var noticeMode, noticePath, noticeEvidencePath string
+	singleString(fs, &noticeEvidencePath, "notice-evidence", "单服务或多服务末窗错误与业务结果汇总，仅用于通知前核查")
 	singleString(fs, &noticeMode, "notify", "preview 离线预览，dingtalk 加签群机器人（默认关闭）")
 	singleString(fs, &noticePath, "notify-state", "钉钉发送专用状态文件，每个输入流和群单独配置")
 	var path string
@@ -368,6 +371,9 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if path == "" || format != "json" && format != "text" && format != "markdown" {
 		return errors.New("请指定 fleet --file 文件路径，可选 --format json、text 或 markdown")
 	}
+	if noticeEvidencePath != "" && noticeMode == "" {
+		return errors.New("--notice-evidence 需配合 --notify 使用")
+	}
 	send, err := fleetNoticeSender(noticeMode, noticePath, review, inputs)
 	if err != nil {
 		return err
@@ -385,7 +391,11 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	}
 	var deliveryErr error
 	if noticeMode != "" {
+		if noticeEvidencePath != "" {
+			report.assessNotices(noticeEvidencePath)
+		}
 		n, e := report.deliverNotice(ctx, noticePath, send)
+		n.Check, n.Checks = report.noticeCheck, report.noticeChecks
 		if e != nil && n.Status == "" {
 			n.Status = "failed"
 		}
@@ -401,6 +411,18 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	}
 	if n := report.Notification; n != nil && format != "json" && err == nil {
 		_, err = fmt.Fprintf(out, "\n钉钉通知 %s · 新告警 %d · 恢复 %d\n", n.Status, n.Opened, n.Recovered)
+		if err == nil && n.Check != nil {
+			_, err = fmt.Fprintf(out, "核查 %s %s · 仅记录 %d · %s\n", n.Check.Service, n.Check.Reason, n.Suppressed, n.Check.Summary)
+		}
+		if err == nil && len(n.Checks) > 0 {
+			_, err = fmt.Fprintf(out, "批量核查 %d · 仅记录 %d\\n", len(n.Checks), n.Suppressed)
+			for _, d := range n.Checks {
+				if err != nil {
+					break
+				}
+				_, err = fmt.Fprintf(out, "核查 %s %s · %s\\n", d.Service, d.Reason, d.Summary)
+			}
+		}
 		if err == nil && n.Preview != "" {
 			_, err = fmt.Fprintln(out, n.Preview)
 		}

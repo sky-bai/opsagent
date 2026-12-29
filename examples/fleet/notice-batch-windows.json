@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:00:00Z",
+  "minutes": 5,
+  "services": [
+    {
+      "service": "api",
+      "source": "app",
+      "windows": [
+        {"lines": 300000, "labeled": 300000, "errors": 2},
+        {"lines": 300000, "labeled": 300000, "errors": 1},
+        {"lines": 300000, "labeled": 300000, "errors": 7}
+      ]
+    },
+    {
+      "service": "worker",
+      "source": "jobs",
+      "windows": [
+        {"lines": 300000, "labeled": 300000, "errors": 2},
+        {"lines": 300000, "labeled": 300000, "errors": 1},
+        {"lines": 300000, "labeled": 300000, "errors": 7}
+      ]
+    }
+  ]
+}
