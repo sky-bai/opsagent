@@ -88,7 +88,7 @@ func chooseFleetHypothesis(ctx context.Context, r fleetReport, deps []fleetDepen
 		messages[0].Content += " request_sample 是同请求区间的样本统计，按依赖类别分别对照 failed_linked/failed 与 successful_linked/successful。关联只含异常或慢调用，不含关键词。样本量为零表示缺观测，类别间不得相加，优先核查有关联的方向。"
 	}
 	if observations != nil {
-		messages[0].Content += " observations 只包含汇总。ready 和 covered_any 按就绪身份去重，来源数不能当成服务数。sampled 和 business_failures_2xx 包括没有错误日志的请求样本，precision_limited 是因时间精度无法关联的事件数。same_id_only 仅有编号相同的线索，linked_requests 才有链路证据。gap_items 是缺口清单条数。预期拒绝、未分类和疑似故障需分开核查。这些计数不能证明依赖故障，零可能表示没有相应观测。"
+		messages[0].Content += " observations 只包含汇总。ready 和 covered_any 按就绪身份去重，来源数不能当成服务数。sampled 和 business_failures_2xx 包括没有错误日志的请求样本，precision_limited 是因时间精度无法关联的事件数。same_id_only 仅有编号相同的线索，linked_requests 才有链路证据。gap_items 是缺口清单条数。event_groups 是事件模式组数，checked_services 中的 hint_services 仅是线索。预期拒绝、未分类和疑似故障需分开核查。这些计数不能证明依赖故障，零可能表示没有相应观测。"
 	}
 	if mode == "preview" {
 		h.Preview = messages

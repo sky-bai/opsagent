@@ -73,6 +73,9 @@ func (v fleetEvidence) matches(kind string) int {
 }
 
 type fleetInputs struct {
+	sites, confidence, bug                    bool
+	events, followFile, followCollector       string
+	depth                                     int
 	traces                                    string
 	inventory                                 string
 	deployments, requests                     string
@@ -155,14 +158,38 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 			return err
 		}
 	}
+	if in.events != "" {
+		r.Clusters, err = clusterFleet(*r, in.events)
+		if err != nil {
+			return err
+		}
+	}
+	if in.sites {
+		r.Sites, err = locateFleetSites(ctx, *r, in.repo)
+		if err != nil {
+			return err
+		}
+	}
+	if in.depth > 0 {
+		r.Follow, err = followFleet(ctx, *r, in.followFile, in.followCollector, in.depth, mode == "preview")
+		if err != nil {
+			return err
+		}
+	}
 	if err := r.runFleetChecks(ctx, in, mode, query); err != nil {
 		return err
 	}
 	if book != nil {
 		r.History = matchFleetCases(*r, book, in.environment)
 	}
-	if in.repair {
+	if in.repair || in.bug {
 		r.Repairs = suggestFleetRepairs(*r)
+	}
+	if in.confidence || in.bug {
+		r.Confidence = assessFleet(*r)
+	}
+	if in.bug {
+		r.BugReport = renderFleetBug(*r)
 	}
 	return ctx.Err()
 }
