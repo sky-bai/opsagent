@@ -64,6 +64,7 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
+	Terminals     []terminalReport `json:"terminals,omitempty"`
 	noticeCheck   *noticeDecision
 	noticeChecks  []*noticeDecision
 	Notification  *fleetNotice          `json:"notification,omitempty"`
@@ -216,6 +217,7 @@ func (r fleetReport) text(out io.Writer) error {
 	if r.Inventory != nil {
 		r.Inventory.writeText(&b)
 	}
+	writeTerminalReports(&b, r.Terminals)
 	r.writeDiagnosis(&b)
 	r.writeInvestigation(&b)
 	r.writeRepairReview(&b)
@@ -271,7 +273,8 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 		return fleetDailyCLI(ctx, args[1:], out)
 	}
 	fs := flag.NewFlagSet("fleet", flag.ContinueOnError)
-	var noticeMode, noticePath, noticeEvidencePath string
+	var noticeMode, noticePath, noticeEvidencePath, terminalPath string
+	singleString(fs, &terminalPath, "terminal-evidence", "末窗匿名 RPC、业务码、设备回执与异步任务证据，仅供本地分析")
 	singleString(fs, &noticeEvidencePath, "notice-evidence", "单服务或多服务末窗错误与业务结果汇总，仅用于通知前核查")
 	singleString(fs, &noticeMode, "notify", "preview 离线预览，dingtalk 加签群机器人（默认关闭）")
 	singleString(fs, &noticePath, "notify-state", "钉钉发送专用状态文件，每个输入流和群单独配置")
@@ -386,8 +389,23 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	report := data.analyze()
+	var terminals []terminalReport
+	if terminalPath != "" {
+		terminals, err = report.inspectTerminals(terminalPath)
+		if err != nil {
+			return err
+		}
+	}
 	if err := report.investigate(ctx, inputs, review, queryFleetCloud); err != nil {
 		return err
+	}
+	// Keep observations out of cloud prompts and notification decisions.
+	report.Terminals = terminals
+	if format == "markdown" && len(terminals) > 0 {
+		var b strings.Builder
+		b.WriteString("\n\n## 业务结果与执行状态\n\n")
+		writeTerminalReports(&b, terminals)
+		report.BugReport += b.String()
 	}
 	var deliveryErr error
 	if noticeMode != "" {
