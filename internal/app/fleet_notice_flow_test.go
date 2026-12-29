@@ -70,7 +70,7 @@ func TestFleetNoticeFlowLifecycle(t *testing.T) {
 			return nil
 		}
 		r := noticeFlowReport(step.slot, step.before, step.latest)
-		got, err := r.deliverNotice(context.Background(), path, send)
+		got, err := r.deliverNoticeAt(context.Background(), path, send, r.End.Add(time.Duration(step.slot)*time.Hour))
 		if got.Status == "sent" && (got.Opened+got.Recovered != 1 || (got.Recovered == 1) != (step.slot == 17)) {
 			t.Fatalf("slot %d: opened %d, recovered %d", step.slot, got.Opened, got.Recovered)
 		}
@@ -141,7 +141,7 @@ func TestFleetNoticeFlowDeliveryFailure(t *testing.T) {
 	}
 	ctx := context.Background()
 	r := noticeFlowReport(0, bad, bad)
-	got, err := r.deliverNotice(ctx, path, send)
+	got, err := r.deliverNoticeAt(ctx, path, send, r.End)
 	if got.Status != "failed" || err == nil || n != 1 {
 		t.Fatalf("status %q, calls %d, missing error %v", got.Status, n, err == nil)
 	}
@@ -153,7 +153,7 @@ func TestFleetNoticeFlowDeliveryFailure(t *testing.T) {
 		t.Fatalf("same window retried: status %q, calls %d, err %v", again.Status, n, err)
 	}
 	next := noticeFlowReport(1, bad, bad)
-	if got, err := next.deliverNotice(ctx, path, send); err != nil || got.Status != "sent" || n != 2 {
+	if got, err := next.deliverNoticeAt(ctx, path, send, r.End.Add(30*time.Minute)); err != nil || got.Status != "sent" || n != 2 {
 		t.Fatalf("new window lost: status %q, calls %d, err %v", got.Status, n, err)
 	}
 }

@@ -53,7 +53,9 @@ go test -count=1 -run 'TestFleetNoti|TestMessages' ./internal/app ./pkg/notify
   --notify dingtalk --notify-state /path/to/private/dingtalk.json
 ```
 
-同窗多服务变化合并为一条，长消息只展示部分服务和剩余数量。JSON 中的 `notification.status` 可为 `preview`（预览）、`quiet`（无需投递）、`replayed`（旧窗或重复）、`sent`（接口受理）或 `failed`（失败）。投递前先登记窗口，失败时输出报告且退出码非零。同窗不重试，下一窗仍达到门槛时可再告警。超时时消息可能已经送达，请先核对群记录。仅已确认受理的告警进入恢复跟踪。移除两个通知参数即可关闭。
+同一群的所有服务应共用一个通知状态文件。新告警与恢复合计每 30 分钟最多尝试发送 1 条，北京时间每日最多 6 条。按发送时间计算，跨午夜仍遵守 30 分钟间隔。失败也占用额度。限流期间继续检查每个窗口，额度恢复后只合并发送当时仍符合条件的变化，短暂异常可能仅留在本地。不要在重启时删除状态文件。
+
+同窗多服务变化合并为一条，长消息只展示部分服务和剩余数量。JSON 中的 `notification.status` 可为 `preview`（预览）、`quiet`（无需投递）、`replayed`（旧窗或重复）、`cooldown`（冷却）、`daily_limit`（日限额）、`sent`（接口受理）或 `failed`（失败）。投递前先登记窗口，失败时输出报告且退出码非零。同窗不重试，冷却结束且仍达到门槛时可再告警。超时时消息可能已经送达，请先核对群记录。仅已确认受理的告警进入恢复跟踪。移除两个通知参数即可关闭。
 
 ## English
 
@@ -62,3 +64,5 @@ Use the first command for a local preview. The synthetic orders service produces
 Delivery is opt-in. For an authorized existing DingTalk group, inject both `OPSAGENT_NOTIFY_WEBHOOK` and `OPSAGENT_NOTIFY_SECRET` through a credential manager. The last command can send a real message. Use stable non-sensitive aliases and separate private state per stream and destination. Never include credentials in arguments. Run once per new window. External collectors and cloud preview cannot be combined with notifications.
 
 A spike, sustained elevated errors or at least 20 error lines opens an alert. Changes are batched into at most one message per window. Repeated windows are skipped. Recovery requires three consecutive fully labeled windows with at least 20 lines each, no errors and no volume drop of 80% or more. Missing data breaks the streak. This indicates a change in log signals only. A timeout can occur after delivery. Failed sends are not retried in the same window.
+
+Share one persistent notification state file across all services in the group. Alerts and recoveries share a 30-minute minimum interval and six attempts per UTC+8 calendar day, including failures. Midnight does not bypass the interval. Recheck the latest window before sending. Transient changes during throttling may stay local.

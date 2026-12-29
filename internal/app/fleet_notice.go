@@ -28,10 +28,22 @@ type fleetNoticeActive struct {
 
 // Only confirmed openings are eligible for subsequent recovery notices.
 type fleetNoticeState struct {
+	Last    time.Time                    `json:"reserved_at"`
+	Used    int                          `json:"attempts"`
 	Schema  int                          `json:"schema"`
 	End     time.Time                    `json:"end"`
 	Minutes int                          `json:"minutes"`
 	Active  map[string]fleetNoticeActive `json:"active"`
+}
+
+const (
+	fleetNoticeInterval = 30 * time.Minute
+	fleetNoticeDaily    = 6
+)
+
+// Count delivery attempts by wall clock, never by timestamps in input files.
+func noticeDay(t time.Time) string {
+	return t.UTC().Add(8 * time.Hour).Format(time.DateOnly)
 }
 
 var errFleetNoticeState = errors.New("钉钉通知状态不可用，请检查专用文件、权限、窗口长度和锁")
@@ -75,6 +87,9 @@ func readNoticeState(path string, minutes int) (fleetNoticeState, error) {
 		if err != nil || len(raw) > limit || decodePolicy(raw, &s) != nil || s.Schema != 1 || s.End.IsZero() || s.Minutes != minutes || s.Active == nil || len(s.Active) > 256 {
 			return empty, errFleetNoticeState
 		}
+		if s.Used < 0 || s.Used > fleetNoticeDaily || s.Last.IsZero() != (s.Used == 0) {
+			return empty, errFleetNoticeState
+		}
 		for name, v := range s.Active {
 			if !servicePattern.MatchString(name) || !servicePattern.MatchString(v.Source) || v.Clean < 0 || v.Clean >= 3 {
 				return empty, errFleetNoticeState
@@ -104,7 +119,7 @@ func writeNoticeState(path string, s fleetNoticeState) error {
 // Do not forward the full report, source names, model replies or diagnostic errors.
 func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetNotice, string, error) {
 	result := fleetNotice{Status: "quiet"}
-	next := fleetNoticeState{1, r.End, r.Minutes, map[string]fleetNoticeActive{}}
+	next := fleetNoticeState{Schema: 1, End: r.End, Minutes: r.Minutes, Active: map[string]fleetNoticeActive{}, Last: prev.Last, Used: prev.Used}
 	for name, a := range prev.Active {
 		next.Active[name] = fleetNoticeActive{Source: a.Source}
 	}
@@ -173,6 +188,10 @@ func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetN
 }
 
 func (r fleetReport) deliverNotice(ctx context.Context, path string, send func(context.Context, string) error) (fleetNotice, error) {
+	return r.deliverNoticeAt(ctx, path, send, time.Now().UTC())
+}
+
+func (r fleetReport) deliverNoticeAt(ctx context.Context, path string, send func(context.Context, string) error, now time.Time) (fleetNotice, error) {
 	if err := ctx.Err(); err != nil {
 		return fleetNotice{}, err
 	}
@@ -200,12 +219,33 @@ func (r fleetReport) deliverNotice(ctx context.Context, path string, send func(c
 	if text == "" {
 		return n, writeNoticeState(path, next)
 	}
-	// Claim the window before network I/O. On ambiguous failure keep only
-	// confirmed incidents and never count this window as a recovery.
+	// Carry forward confirmed incidents only. A throttled opening must still
+	// qualify on a later window. Keep two clean windows for pending recoveries
+	// so a new error, bad coverage or a time gap can invalidate the recovery.
 	prev.End = r.End
 	for name, a := range prev.Active {
-		prev.Active[name] = fleetNoticeActive{Source: a.Source}
+		if updated, ok := next.Active[name]; ok {
+			prev.Active[name] = updated
+		} else {
+			a.Clean = 2
+			prev.Active[name] = a
+		}
 	}
+	if !prev.Last.IsZero() && now.Sub(prev.Last) < fleetNoticeInterval {
+		n.Status = "cooldown"
+		return n, writeNoticeState(path, prev)
+	}
+	if noticeDay(prev.Last) != noticeDay(now) {
+		prev.Used = 0
+	}
+	if prev.Used >= fleetNoticeDaily {
+		n.Status = "daily_limit"
+		return n, writeNoticeState(path, prev)
+	}
+	// Reserve before I/O. A timeout may mean the group already got the message.
+	prev.Used++
+	prev.Last = now.UTC()
+	next.Last, next.Used = prev.Last, prev.Used
 	if err := writeNoticeState(path, prev); err != nil {
 		return n, err
 	}
