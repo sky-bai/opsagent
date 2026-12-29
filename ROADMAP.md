@@ -2,6 +2,15 @@
 
 Released features are grouped by version. Future plans may change as we learn from users.
 
+## v0.15.0 · 代码关联分析，尚未发布 / Code correlation, unreleased
+
+[GitHub 里程碑 / Milestone](https://github.com/sky-bai/opsagent/milestone/7) · [离线演示 / Offline replay](examples/fleet-changes)
+
+- [部署时间和错误窗口 / Rollout timing](docs/fleet-rollout.md) · #181
+- [Go 变更范围 / Changed lines and functions](docs/fleet-diff.md) · #180
+- [同包直接调用 / Direct callees](docs/fleet-callees.md) · #179
+- [区间提交、证据排序和报告 / Range history, priorities and reporting](docs/fleet-changes.md) · #182, #183, #184
+
 ## v0.14.0 · 开发中，尚未发布 / In development, unreleased
 
 [GitHub 里程碑 / Milestone](https://github.com/sky-bai/opsagent/milestone/6) · 当前正式版 / Latest release [v0.13.0](https://github.com/sky-bai/opsagent/releases/tag/v0.13.0)

@@ -64,6 +64,7 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
+	Changes       []fleetChange         `json:"changes,omitempty"`
 	Patterns      []fleetPattern        `json:"patterns,omitempty"`
 	Trends        []fleetTrend          `json:"trends,omitempty"`
 	Proposal      *fleetProposal        `json:"proposal,omitempty"`
@@ -285,6 +286,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	fs.BoolVar(&inputs.sites, "sites", false, "从业务码常量定位候选返回位置")
 	fs.BoolVar(&inputs.confidence, "confidence", false, "逐个假设评估证据强度和缺口")
 	fs.BoolVar(&inputs.bug, "bug-report", false, "附加本地 Markdown 缺陷报告，包含证据和回归建议")
+	singleString(fs, &inputs.changes, "changes", "代码关联的基线和发布时间 JSON，需 --deployments、--repo 与 --frames 或 --sites")
 	singleString(fs, &inputs.deployments, "deployments", "末窗镜像和可选构建映射 JSON，与 --repo 一起使用")
 	singleString(fs, &inputs.inventory, "inventory", "本地就绪身份与日志来源映射 JSON")
 	singleString(fs, &inputs.traces, "traces", "末窗跨服务调用记录，需配合 --requests")
@@ -324,6 +326,9 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	inputs.evidenceFirst = plan == "evidence-first"
 	if (rounds != "1" || inputs.evidenceFirst) && inputs.file == "" && inputs.collector == "" {
 		return errors.New("多轮核查或优先补证需要 --collector 或 --evidence")
+	}
+	if inputs.changes != "" && (inputs.deployments == "" || inputs.repo == "" || inputs.frames == "" && !inputs.sites) {
+		return errors.New("--changes 需要 --deployments、--repo 和 --frames 或 --sites")
 	}
 	if inputs.sites && (inputs.requests == "" || inputs.repo == "") {
 		return errors.New("--sites 需要 --requests 和 --repo")
