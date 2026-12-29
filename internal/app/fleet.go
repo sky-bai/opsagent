@@ -1,0 +1,230 @@
+package app
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+	"time"
+)
+
+const fleetMaxBytes = 256 << 10
+
+var errFleet = errors.New("请检查 fleet 汇总文件，要求 schema 1、带时区的整分钟起点、1–60 分钟窗口、1–256 个唯一服务以及 2–12 个对齐窗口，文件上限 256 KiB")
+
+// Missing windows stay nil. An explicit window with zero lines is a
+// successful observation and must remain distinguishable from missing input.
+type fleetWindow struct {
+	Lines   int `json:"lines"`
+	Labeled int `json:"labeled"`
+	Errors  int `json:"errors"`
+}
+
+func (w *fleetWindow) UnmarshalJSON(raw []byte) error {
+	type counts fleetWindow
+	c := counts{Lines: -1, Labeled: -1, Errors: -1}
+	if decodePolicy(raw, &c) != nil || c.Errors < 0 || c.Errors > c.Labeled || c.Labeled > c.Lines || c.Lines > 1_000_000_000 {
+		return errFleet
+	}
+	*w = fleetWindow(c)
+	return nil
+}
+
+type fleetSeries struct {
+	Service string         `json:"service"`
+	Source  string         `json:"source"`
+	Windows []*fleetWindow `json:"windows"`
+}
+
+type fleetExport struct {
+	Schema   int           `json:"schema"`
+	Start    time.Time     `json:"start"`
+	Minutes  int           `json:"minutes"`
+	Services []fleetSeries `json:"services"`
+}
+
+type fleetFinding struct {
+	fleetSeries
+	State     string `json:"state"`
+	NextCheck string `json:"next_check"`
+}
+
+// Count services, not log rows. Errors can be observed even if only
+// some rows have a usable severity, so WithErrors is independent of Full.
+type fleetCoverage struct {
+	Reported   int `json:"reported"`
+	Nonempty   int `json:"nonempty"`
+	Full       int `json:"fully_labeled"`
+	WithErrors int `json:"with_errors"`
+}
+
+type fleetReport struct {
+	Coverage  []fleetCoverage `json:"coverage"`
+	Start     time.Time       `json:"start"`
+	End       time.Time       `json:"end"`
+	Minutes   int             `json:"minutes"`
+	RootCause string          `json:"root_cause"`
+	Counts    map[string]int  `json:"counts"`
+	Services  []fleetFinding  `json:"services"`
+}
+
+func readFleet(r io.Reader) (fleetExport, error) {
+	var data fleetExport
+	raw, err := io.ReadAll(io.LimitReader(r, fleetMaxBytes+1))
+	if err != nil || len(raw) > fleetMaxBytes || decodeLocalDocument(raw, &data, 5, true) != nil || data.Schema != 1 ||
+		data.Start.IsZero() || !data.Start.Equal(data.Start.Truncate(time.Minute)) || data.Minutes < 1 || data.Minutes > 60 ||
+		len(data.Services) < 1 || len(data.Services) > 256 {
+		return fleetExport{}, errFleet
+	}
+	n := len(data.Services[0].Windows)
+	if n < 2 || n > 12 || data.end().Year() > 9999 || data.Start.UTC().Year() < 1 {
+		return fleetExport{}, errFleet
+	}
+	seen := make(map[string]bool, len(data.Services))
+	for _, s := range data.Services {
+		if len(s.Windows) != n || !servicePattern.MatchString(s.Service) || !servicePattern.MatchString(s.Source) || seen[s.Service] {
+			return fleetExport{}, errFleet
+		}
+		seen[s.Service] = true
+	}
+	return data, nil
+}
+
+func (f fleetExport) end() time.Time {
+	return f.Start.UTC().Add(time.Duration(f.Minutes*len(f.Services[0].Windows)) * time.Minute)
+}
+
+func (s fleetSeries) latestErrors() int {
+	if w := s.Windows[len(s.Windows)-1]; w != nil {
+		return w.Errors
+	}
+	return 0
+}
+
+var fleetOrder = []string{"recurring", "errors", "volume_drop", "missing", "empty", "unlabeled", "quiet"}
+
+// Look back only through uninterrupted, fully labeled observations.
+// A gap cannot turn two observations of errors into evidence of recurrence.
+func (s fleetSeries) assess() (string, string) {
+	n := len(s.Windows)
+	last, prev := s.Windows[n-1], s.Windows[n-2]
+	switch {
+	case last == nil:
+		return "missing", "核对该窗口的采集和导出状态，再检查服务。"
+	case last.Errors > 0:
+		if last.Labeled == last.Lines {
+			for i := n - 2; i >= 0; i-- {
+				w := s.Windows[i]
+				if w == nil || w.Lines == 0 || w.Labeled != w.Lines {
+					break
+				}
+				if w.Errors > 0 {
+					if i < n-2 {
+						return "recurring", "对照两次错误出现时的调用链与中间窗口的流量，核实是否为同一问题。"
+					}
+					break
+				}
+			}
+		}
+		return "errors", "按请求关联错误与处理结果，检查重复记录。"
+	case prev != nil && prev.Errors > 0 && last.Lines <= prev.Lines/5:
+		return "volume_drop", "未见错误且日志量下降至少 80%，先核对流量和采集连续性。"
+	case last.Lines == 0:
+		return "empty", "确认窗口内是否存在请求或定时任务。"
+	case last.Labeled < last.Lines:
+		return "unlabeled", "核对级别字段映射，缺少级别的行无法判断是否出错。"
+	default:
+		return "quiet", "本窗未见错误级别日志，结合业务结果和延迟核实。"
+	}
+}
+
+func (f fleetExport) analyze() fleetReport {
+	report := fleetReport{
+		Start: f.Start.UTC(), End: f.end(), Minutes: f.Minutes, RootCause: "unknown",
+		Coverage: make([]fleetCoverage, len(f.Services[0].Windows)), Counts: make(map[string]int),
+	}
+	for _, state := range fleetOrder {
+		report.Counts[state] = 0
+	}
+	for _, s := range f.Services {
+		for i, w := range s.Windows {
+			if w == nil {
+				continue
+			}
+			coverage := &report.Coverage[i]
+			coverage.Reported++
+			if w.Lines == 0 {
+				continue
+			}
+			coverage.Nonempty++
+			if w.Labeled == w.Lines {
+				coverage.Full++
+			}
+			if w.Errors > 0 {
+				coverage.WithErrors++
+			}
+		}
+		state, check := s.assess()
+		report.Counts[state]++
+		report.Services = append(report.Services, fleetFinding{s, state, check})
+	}
+	slices.SortFunc(report.Services, func(a, b fleetFinding) int {
+		return cmp.Or(cmp.Compare(slices.Index(fleetOrder, a.State), slices.Index(fleetOrder, b.State)), cmp.Compare(b.latestErrors(), a.latestErrors()), strings.Compare(a.Service, b.Service))
+	})
+	return report
+}
+
+func (r fleetReport) text(out io.Writer) error {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s → %s  每窗 %d 分钟，共 %d 个服务，根因待核实。\n", r.Start.Format(time.RFC3339), r.End.Format(time.RFC3339), r.Minutes, len(r.Services))
+	latest := r.Coverage[len(r.Coverage)-1]
+	fmt.Fprintf(&b, "末窗有观测 %d 个，有日志 %d 个，级别完整 %d 个，有错误 %d 个。\n", latest.Reported, latest.Nonempty, latest.Full, latest.WithErrors)
+	b.WriteString("由早到晚显示错误行/带级别行/总行数，— 表示缺少观测。\n")
+	for _, s := range r.Services {
+		fmt.Fprintf(&b, "%s [%s] %s  ", s.Service, s.Source, s.State)
+		for i, w := range s.Windows {
+			if i > 0 {
+				b.WriteString(" → ")
+			}
+			if w == nil {
+				b.WriteString("—")
+				continue
+			}
+			fmt.Fprintf(&b, "%d/%d/%d", w.Errors, w.Labeled, w.Lines)
+		}
+		fmt.Fprintf(&b, "\n  %s\n", s.NextCheck)
+	}
+	_, err := io.WriteString(out, b.String())
+	return err
+}
+
+func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("fleet", flag.ContinueOnError)
+	var path string
+	format := "json"
+	singleString(fs, &path, "file", "本地多服务日志分窗统计 JSON，如 examples/fleet/windows.json")
+	singleString(fs, &format, "format", "输出 json（默认）或 text")
+	if err := parseLocal(ctx, fs, args, out); err != nil {
+		return err
+	}
+	if path == "" || format != "json" && format != "text" {
+		return errors.New("请指定 fleet --file 文件路径，可选 --format json 或 text")
+	}
+	data, err := readExport(path, readFleet)
+	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	report := data.analyze()
+	if format == "text" {
+		return report.text(out)
+	}
+	return json.NewEncoder(out).Encode(report)
+}

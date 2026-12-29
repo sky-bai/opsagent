@@ -10,6 +10,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 - [Automatic local incident reports](docs/incident-report.md) · 汇总告警影响、证据和下一步。可独立开启，无需模型。选用多项核查时默认生成报告。
 
+- [Offline service log comparison](docs/fleet.md#english) · 离线比较连续窗口，按服务列出异常、覆盖率和待核查项。
+
 ## Available now · 当前可用
 
 - [Rank slow Nginx routes and inspect latency trends](docs/monitor.md#接口耗时趋势). [Detect persistent latency](docs/guide.en.md#sustained-api-latency) and [separate HTTP status from business outcomes](examples/outcomes).
