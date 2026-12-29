@@ -158,6 +158,9 @@ func (m *monitor) rankAttempt(ctx context.Context, e *incident, provider cloudPr
 		timeout = 60 * time.Second
 	}
 	raw, err := postCloudWithTimeout(ctx, provider, key, body, rt, &run, timeout)
+	if e.AIAttempts != nil {
+		*e.AIAttempts += run.Requests
+	}
 	e.AIStatus = "fallback"
 	if err != nil || ctx.Err() != nil {
 		switch {

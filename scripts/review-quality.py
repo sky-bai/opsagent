@@ -50,7 +50,7 @@ def classify(record):
     return status, assessment
 
 
-def summarize(stream):
+def summarize(stream, cost=None):
     counts = dict.fromkeys(AI_STATES, 0)
     assessments = dict.fromkeys(ASSESSMENTS, 0)
     repairs = dict.fromkeys(("recovered", "failed", "budget", "cancelled"), 0)
@@ -63,11 +63,14 @@ def summarize(stream):
         record = json.loads(line.decode("utf-8"), object_pairs_hook=unique_object,
                             parse_constant=reject_constant)
         status, assessment = classify(record)
+        outcome = None
         if "ai_repair" in record:
             outcome = record["ai_repair"]["status"]
             if outcome not in repairs or status != ("selected" if outcome == "recovered" else "fallback"):
                 raise ValueError
             repairs[outcome] += 1
+        if cost is not None:
+            add_cost(cost, record, status, outcome)
         counts[status] += 1
         if assessment is not None:
             assessments[assessment] += 1
@@ -86,12 +89,99 @@ def summarize(stream):
     return result
 
 
+def token_counts(usage):
+    if not isinstance(usage, dict):
+        raise ValueError
+    values = [usage[key] for key in TOKEN_FIELDS]
+    if any(type(n) is not int or n < 0 or n > (1 << 63) - 1 for n in values):
+        raise ValueError
+    if not values[0] or sum(values[:2]) != values[2]:
+        raise ValueError
+    return values
+
+
+TOKEN_FIELDS = ("prompt_tokens", "completion_tokens", "total_tokens")
+
+
+def add_cost(cost, record, status, outcome):
+    # ai_budget is a process snapshot. It can appear on many reports.
+    repaired = outcome in ("recovered", "failed")
+    first = record.get("ai_repair", {})
+    if "first_usage" in first and not repaired:
+        raise ValueError
+    attempts = record.get("ai_attempts")
+    if "ai_attempts" in record and type(attempts) is not int:
+        raise ValueError
+    if repaired:
+        expected = 2
+    elif outcome or status == "selected":
+        expected = 1
+    elif status == "fallback":
+        # Older fallback reports cannot always distinguish local admission
+        # failures from an HTTP failure without usage (e.g. auth).
+        if attempts is None and "usage" not in record:
+            cost["unknown_attempt_records"] += 1
+            return
+        expected = 1 if "usage" in record else attempts
+        if expected not in (0, 1):
+            raise ValueError
+    else:
+        expected = 0
+    if attempts is not None and attempts != expected:
+        raise ValueError
+    if not expected and "usage" in record:
+        raise ValueError
+
+    cost["requests"] += expected
+    cost["corrections"] += int(repaired)
+    if repaired:
+        add_usage(cost, first, "first_usage")
+    if expected:
+        add_usage(cost, record, "usage")
+
+
+def add_usage(cost, report, key):
+    if key not in report:
+        cost["unknown_usage_requests"] += 1
+        return
+    for field, value in zip(TOKEN_FIELDS, token_counts(report[key])):
+        cost[field] += value
+
+
+def cost_summary(path):
+    cost = dict.fromkeys(("requests", "corrections", "unknown_attempt_records",
+                          "unknown_usage_requests", *TOKEN_FIELDS), 0)
+    with open(path, "rb") as stream:
+        quality = summarize(stream, cost)
+    cost["records"] = quality["records"]
+    cost["selected"] = quality["ai_status"]["selected"]
+    cost["recovered"] = quality.get("repair", {}).get("recovered", 0)
+    return cost
+
+
+def compare_cost(before_path, after_path):
+    before, after = cost_summary(before_path), cost_summary(after_path)
+    result = {"before": before, "after": after, "delta": None}
+    if not before["records"] or before["records"] != after["records"]:
+        result["reason"] = "unpaired_counts"
+    elif any(group["unknown_attempt_records"] or group["unknown_usage_requests"]
+             for group in (before, after)):
+        result["reason"] = "incomplete_usage"
+    else:
+        result["delta"] = {k: after[k] - before[k] for k in
+                           ("requests", "corrections", "selected", "recovered", *TOKEN_FIELDS)}
+    return result
+
+
 def main():
-    if len(sys.argv) != 1:
-        print("usage: python3 scripts/review-quality.py < discovery.jsonl", file=sys.stderr)
+    compare = len(sys.argv) == 4 and sys.argv[1] == "--compare-cost"
+    if len(sys.argv) != 1 and not compare:
+        print("usage: python3 scripts/review-quality.py < discovery.jsonl\n"
+              "       python3 scripts/review-quality.py --compare-cost BEFORE.jsonl AFTER.jsonl",
+              file=sys.stderr)
         return 2
     try:
-        result = summarize(sys.stdin.buffer)
+        result = compare_cost(*sys.argv[2:]) if compare else summarize(sys.stdin.buffer)
     except (ValueError, KeyError, TypeError, RecursionError, OSError):
         # Exception text may include private values. Never emit a partial summary.
         print("invalid discovery monitor JSONL", file=sys.stderr)

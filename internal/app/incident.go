@@ -49,6 +49,7 @@ type incident struct {
 	AIProvider   string              `json:"ai_provider,omitempty"`
 	AIModel      string              `json:"ai_model,omitempty"`
 	AIReason     string              `json:"ai_reason,omitempty"`
+	AIAttempts   *int                `json:"ai_attempts,omitempty"` // Current discovery report only, including correction.
 	AIRepair     *reviewRepair       `json:"ai_repair,omitempty"`
 	AIValidation string              `json:"ai_validation,omitempty"`
 	AIBudget     *monitorBudgetStats `json:"ai_budget,omitempty"`

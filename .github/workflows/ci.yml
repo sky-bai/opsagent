@@ -123,6 +123,7 @@ jobs:
         run: |
           (cd .ci-v090 && go build -mod=readonly -o "$RUNNER_TEMP/v090" ./cmd/opsagent)
           python3 scripts/test_casebook.py
+          python3 scripts/test_review_quality.py
           python3 scripts/check-casebook.py "$RUNNER_TEMP/opsagent" --previous "$RUNNER_TEMP/v090" | tee "$RUNNER_TEMP/casebook.jsonl"
           go test -mod=readonly -count=1 -v -run '^TestCasebookCRIIsolation$' ./internal/app | tee "$RUNNER_TEMP/casebook-mocks.log"
           {

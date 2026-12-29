@@ -133,7 +133,7 @@ func TestCasebookCitation(t *testing.T) {
 			if tc == "unknown" || tc == "repair" {
 				wantCalls = 2
 			}
-			if err != nil || calls != wantCalls || e.AIBudget.Attempts != calls || notices != 1 || e.Status != "alert" || r.RootCause != "unknown" || d.CasebookStatus != "enabled" || r.Recall == nil || len(r.Recall.References) != 1 {
+			if err != nil || calls != wantCalls || e.AIAttempts == nil || *e.AIAttempts != calls || e.AIBudget.Attempts != calls || notices != 1 || e.Status != "alert" || r.RootCause != "unknown" || d.CasebookStatus != "enabled" || r.Recall == nil || len(r.Recall.References) != 1 {
 				t.Fatal(tc, err, calls, e.AIStatus, e.AIReason)
 			}
 			ref := r.Recall.References[0]
@@ -181,7 +181,7 @@ func TestCasebookCitationScope(t *testing.T) {
 				row.Requests = 1
 			}
 			e, err := m.discoveryTransition(context.Background(), d.End, d, incident{})
-			if err != nil || e.AIBudget.Attempts != 0 || e.AIStatus != "skipped" || row.RCA.Review != nil || len(row.RCA.Recall.References) != 0 || e.Status != "alert" {
+			if err != nil || e.AIAttempts == nil || *e.AIAttempts != 0 || e.AIBudget.Attempts != 0 || e.AIStatus != "skipped" || row.RCA.Review != nil || len(row.RCA.Recall.References) != 0 || e.Status != "alert" {
 				t.Fatal("reused previous hit")
 			}
 		})
@@ -203,7 +203,7 @@ func TestCasebookCitationScope(t *testing.T) {
 		d.End = d.End.Add(time.Minute)
 		e, err := m.discoveryTransition(context.Background(), d.End, d, incident{})
 		r := d.Routes[0].RCA
-		if err != nil || (r.Review != nil) != (i == 0) || r.Recall.References[0].Cited != (i == 0) || i == 1 && e.AIValidation != "history" || i == 2 && (e.AIStatus != "budget" || e.AIBudget.Attempts != 2) {
+		if err != nil || e.AIAttempts == nil || *e.AIAttempts != []int{1, 1, 0}[i] || (r.Review != nil) != (i == 0) || r.Recall.References[0].Cited != (i == 0) || i == 1 && e.AIValidation != "history" || i == 2 && (e.AIStatus != "budget" || e.AIBudget.Attempts != 2) {
 			t.Fatal(i, err, e.AIStatus, e.AIValidation)
 		}
 	}
