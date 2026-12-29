@@ -84,6 +84,8 @@ func rankBody(p cloudProvider, in rcaInput, limit int, thinking, repair string) 
 	switch in.Entry {
 	case "probe":
 		req.prompt = probePrompt
+	case "followup":
+		req.prompt = followupPrompt
 	case "reassess":
 		req.prompt = reassessPrompt
 	case "discovery":

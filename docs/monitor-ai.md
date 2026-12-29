@@ -94,6 +94,8 @@
 
 ## 模型选择核查工具 · Model-led investigation
 
+本节先介绍默认单项模式。要连续核查多种信号，请看[多轮核查](#bounded-rounds)。
+
 **v0.10.0 之后的源码预览，默认关闭。** 在已有授权的实时 CRI 或 VictoriaLogs 发现命令上，换用新的私有 `--history` 文件，再添加以下参数。不要同时指定 `--ai-case-references`、历史结束时间或回填。示例的两个名额由整个进程共享。
 
 ```sh
@@ -142,6 +144,43 @@ OPSAGENT_LIVE_PROBE=ollama-cloud-max-competing go test -count=1 -v -run '^TestMo
 
 两组各请求两次，选中的工具均返回 10/10 匹配。四组共 8 次，输入 2,858、输出 8,651，合计 11,509 个 Token。第二组实验中，较多的异常也恰好是与慢请求重合的异常。仅按出现次数选工具也能得到相同结果。
 
+<a id="bounded-rounds"></a>
+
+## 多轮核查 · Bounded rounds
+
+源码预览。在实时发现命令上使用独立历史库并添加以下参数，须事先确认外发权限和费用。
+
+```sh
+--discovery-rca --ai --ai-investigate --ai-max-checks 3 --ai-budget 4 \
+  --ai-provider ollama-cloud --ai-thinking max
+```
+
+`--ai-max-checks` 限制单个事件，允许 1 至 3，默认 1。`--ai-budget` 是整个进程共享的请求预算，默认 3。最多三项核查加一次最终复核，共四次请求。模型可以提前停止，没有额外纠错。每次 Max 请求最多等待 60 秒，连续请求可能推迟下一轮采集。告警处理先于模型请求。要在不调用模型的情况下生成[本地报告](incident-report.md)，只加 `--discovery-rca --incident-report`。
+
+- 第一轮只能看到可用的核查方向与汇总。后续请求同时带上此前各项的 `checked_<tool>_matched`、慢请求数、未知数、阈值和样本范围标记。模型看不到未执行工具的交集。
+- `check_business` 等候选表示再查一个未用过的工具。已完成的方向不能重复执行。达到上限后，候选只保留有正匹配的已核查方向、拆解耗时和停止。选择已查方向必须引用对应的匹配数，冲突时还须引用反证。`alternative` 只作记录，不触发操作。
+- 首项见 `ai_probe.tool` 和 `check`，其余按顺序记录在 `ai_probe.additional`。核查结果缺失或全部未知时停止。预算不足、超时或非法选择时保留已知证据，不生成未经复核的方向。整个流程不追加日志查询，也不运行模型返回的命令。
+- 选择两项或三项上限时默认生成 `incident_report`，`--incident-report=false` 可关闭。报告无需额外的模型请求。`ai_attempts` 是该条记录实际发起的请求数。三次以上还要计入 `ai_probe.intermediate_usage`，数组中的 `null` 表示用量未知。参见[成本统计](review-quality.md)。
+
+### 跨工具对照
+
+```sh
+# 离线，不需要凭据
+go test -count=1 -run '^Test(ModelRounds|RoundReport|IncidentReport)' ./internal/app
+
+# 单独付费实验，仅在已配置 OLLAMA_API_KEY 且接受最多六次调用时运行
+OPSAGENT_LIVE_PROBE=ollama-cloud-max-rounds go test -count=1 -v -run '^TestModelProbeLive$' ./internal/app
+```
+
+两个虚构窗口各 100 次请求，10 条慢请求。更常见的异常出现 20 次，全部发生在快请求上。另一种异常出现 8 次，全部发生在慢请求上。一次 Max 实测如下。
+
+| 频次更高的信号 | 模型核查顺序 | 最后方向 | 请求 | 输入 / 输出 Token |
+| --- | --- | --- | ---: | ---: |
+| HTTP 503 | HTTP 0/10 | 拆解耗时，漏查业务 | 2 | 788 / 1,235 |
+| 业务失败 | 业务 0/10 → HTTP 8/10 | HTTP | 3 | 1,267 / 7,320 |
+
+两组共 10,610 个 Token。允许换工具不保证模型一定继续。第一组通过了输出校验，但没找到有匹配的另一项信号。结果不能代表根因准确率。
+
 ## 预算和用量怎么读
 
 - `--ai-budget` 默认 3，允许 1–100。每个 `monitor` 进程独立计数，退出即结束。重启会获得新预算，即使用了 `--history`。定时反复启动 `--once` 也会重置预算。多实例及其他命令不共享这份额度。
@@ -178,3 +217,11 @@ The paid test above requires `OLLAMA_API_KEY` and explicit opt-in. Two synthetic
 
 
 For a separate paid experiment, set `OPSAGENT_LIVE_PROBE=ollama-cloud-max-competing` instead (at most four more calls). With one 503 and ten business failures the model checked business outcomes. With ten 503s and one business failure it checked HTTP. Both checks matched all ten slow requests and the model kept the selected direction. This used 7,585 tokens, bringing the two runs to 11,509 tokens. Simply choosing the more frequent signal would also pass these two examples.
+
+### Additional checks and automatic reports
+
+The [multi-check mode](#bounded-rounds) accepts `--ai-max-checks 1` (default), `2` or `3` with live discovery, `--discovery-rca --ai --ai-investigate` and a separate history. Each previously unused check costs one model decision. Reserve another call for the final decision. All events share `--ai-budget`. Max thinking can take up to 60 seconds per call, delaying the next collection. No retries or new log reads are added.
+
+Subsequent decisions see scoped matches from completed checks only. The model may request an unused `check_*` action, retain a supported hypothesis with its own evidence, investigate latency, or stop. Follow `ai_probe.additional` and include `ai_probe.intermediate_usage` in accounting. Missing counts remain unknown. Two or three configured checks enable the [local report](incident-report.md) unless explicitly disabled. Use `--discovery-rca --incident-report` alone for local reporting without a model.
+
+The optional synthetic `ollama-cloud-max-rounds` trial above permits up to six requests. In one run the model missed the second lead in one window and switched tools in the other. Five requests used 10,610 tokens. Output validation alone cannot establish completeness or cause.

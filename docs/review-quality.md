@@ -55,13 +55,13 @@ python3 scripts/test_review_quality.py
 
 本机已有发现模式的逐行 JSON 报告时，运行 `python3 scripts/review-quality.py < discovery.jsonl`。脚本每行最多接受 1 MiB，按输入记录计数，不去重。只输出汇总。`agreement = aligned / (aligned + disagrees)`，没有可评估项时为 `null`。旧版有效复核缺少评分时归入证据不足。拒绝、跳过、禁用和预算不足单列。存在纠正记录时，`repair` 按纠正结果分类计数。请同时检查分母和覆盖范围。
 
-### 两阶段核查（v0.10.0 之后的源码功能）
+### 多轮核查（v0.10.0 之后的源码功能）
 
-[开启模型核查](monitor-ai.md#model-led-investigation)后，首轮不发送交集。第二轮通过 `checked_*` 汇总字段提供核查范围、阈值、慢请求数、匹配数和未知数。两轮均不发起格式纠正。脚本按 `ai_probe.stop_reason` 汇总到 `probe`。
+[开启模型核查](monitor-ai.md#model-led-investigation)后，首轮不发送交集。后续请求只提供已核查的范围、阈值、慢请求数、匹配数和未知数等汇总。`--ai-max-checks` 默认 1，最多 3。首查见 `ai_probe.tool` 和 `ai_probe.check`，后续核查按顺序保存在 `ai_probe.additional`。各轮均不发起格式纠正。脚本按 `ai_probe.stop_reason` 汇总到 `probe`。
 
 - `plan_unavailable`、`reassessment_unavailable` 表示规划或复核未完成。结合 `ai_reason` 和 `ai_attempts` 区分预算不足与请求失败。
 - `model_stop` 表示模型在规划时停止，`insufficient_overlap` 表示缺少可用交集数据，已知匹配数为零仍可复核。
-- `model_abstained` 表示复核后停止，`hypothesis_selected` 表示选出了排查方向。出现 `probe` 或 `repair` 时，`first_pass_selected` 只计常规复核首次通过的记录，扣除两阶段选中和纠正成功的记录。
+- `model_abstained` 表示复核后停止，`hypothesis_selected` 表示选出了排查方向。出现 `probe` 或 `repair` 时，`first_pass_selected` 只计常规复核首次通过的记录，扣除模型核查选中和纠正成功的记录。
 
 <a id="cost"></a>
 
@@ -73,8 +73,8 @@ python3 scripts/test_review_quality.py
 python3 scripts/review-quality.py --compare-cost before.jsonl after.jsonl
 ```
 
-- `requests` 统计当次模型请求尝试，含纠正和两阶段核查。新报告启用 AI 复核时，`ai_attempts` 分别记录 0、1 或 2。`corrections` 为实际纠正次数，`recovered` 为纠正通过次数，`selected` 为通过复核校验的记录数。纠正受预算或取消阻止时，只统计第一次请求。
-- 只加总有效 `usage` 和实际发起第二次请求时的 `ai_repair.first_usage` 或 `ai_probe.first_usage`。核查后的复核不计入 `corrections`。例如首次 10 个词元、纠正 9 个词元，合计 2 次请求、1 次纠正、19 个词元。忽略进程累计的 `ai_budget`。统计结果不含价格，也不代表账单金额。
+- `requests` 统计当次模型请求尝试，含纠正和多轮核查。`ai_attempts` 反映实际请求数，三项核查加最终复核最多四次请求。若三项核查后预算耗尽，只计三次。`corrections` 为实际纠正次数，`recovered` 为纠正通过次数，`selected` 为通过复核校验的记录数。纠正受预算或取消阻止时，只统计第一次请求。
+- `usage` 记录最后一次请求，至少两次时另加 `ai_repair.first_usage` 或 `ai_probe.first_usage`。三次或四次时还要加上 `ai_probe.intermediate_usage` 中的一项或两项用量。中间请求用量未知时对应位置为 `null`，仍计一次请求。核查后的复核不计入 `corrections`。例如首次 10 个词元、纠正 9 个词元，合计 2 次请求、1 次纠正、19 个词元。忽略进程累计的 `ai_budget`。统计结果不含价格，也不代表账单金额。
 - `unknown_usage_requests` 为已尝试但无用量的请求数。旧报告的回退记录若同时缺少请求数和用量，单列到 `unknown_attempt_records`。这时已知请求数和词元仅为下限。任一组不完整时 `delta` 为 `null`，原因是 `incomplete_usage`。空组或行数不等时原因为 `unpaired_counts`。
 - `delta` 为后组减前组。相同行数不能证明样本配对，需自行核对窗口和复核覆盖率。总量变化可能来自跳过、纠正或回答长短，不能直接推断引用提高了准确率。
 
@@ -90,10 +90,10 @@ Accepted reviews include a local `assessment`. It compares only latency versus b
 
 Run `python3 scripts/review-quality.py < discovery.jsonl` offline on one discovery report per line. The script counts all records without deduplication. Only aligned and disagreeing assessments enter the agreement denominator. Empty denominators yield `null`. Older accepted reviews count as inconclusive. Rejections, skips, disabled runs and budget exhaustion are tracked separately. If any record has `ai_repair`, the summary adds `first_pass_selected` and counts by `repair` status. First usage is separated only when a second attempt actually ran.
 
-### Two-stage checks (source builds after v0.10.0)
+### Multiple checks (source builds after v0.10.0)
 
-[Model-led investigation](monitor-ai.md#model-led-investigation) withholds joint counts until reassessment, which receives `checked_*` aggregates. Neither phase requests corrections. The `probe` summary groups records by `ai_probe.stop_reason`. A missing check differs from a measured zero. Read `ai_reason` and `ai_attempts` for incomplete phases. When probes or corrections occur, `first_pass_selected` excludes both two-stage selections and recovered corrections.
+[Model-led investigation](monitor-ai.md#model-led-investigation) withholds joint counts until the first check. Later requests use aggregate evidence from completed checks. `--ai-max-checks` allows one to three checks and defaults to one. The first check appears in `ai_probe.tool` and `ai_probe.check`, followed by any `ai_probe.additional` steps in order. No phase requests format corrections. The `probe` summary groups records by `ai_probe.stop_reason`. A missing check differs from a measured zero. Read `ai_reason` and `ai_attempts` for incomplete phases. When probes or corrections occur, `first_pass_selected` excludes model-led selections and recovered corrections.
 
 ### Offline cost comparison (source builds after v0.10.0)
 
-Run `python3 scripts/review-quality.py --compare-cost before.jsonl after.jsonl` on discovery reports for the same windows, model and limits with case references off and on. Keep all rows including skips. Files define the groups. The script does not match identities or call a model. `ai_attempts` counts per-event requests including both probe phases and corrections. Sum `usage` and, for two requests, either `ai_probe.first_usage` or `ai_repair.first_usage`. Reassessment never counts as a correction. Process budget snapshots are ignored. `corrections` counts attempted corrections and `recovered` counts accepted ones. Missing usage or ambiguous older fallback rows make totals lower bounds. The after-minus-before delta is suppressed for incomplete data, empty files or unequal row counts. Equal counts cannot establish pairing. Check selection coverage before interpreting token totals. No currency or accuracy is inferred.
+Run `python3 scripts/review-quality.py --compare-cost before.jsonl after.jsonl` on discovery reports for the same windows, model and limits with case references off and on. Keep all rows including skips. Files define the groups. The script does not match identities or call a model. `ai_attempts` counts per-event requests including model checks and corrections. Three checks plus final reassessment can consume four calls, or three if the budget blocks the last call. Sum `usage` for the last call and, for two or more calls, either `ai_probe.first_usage` or `ai_repair.first_usage`. For three or four calls, also sum the one or two entries in `ai_probe.intermediate_usage`. A `null` slot counts as one call with unknown usage. Reassessment never counts as a correction. Process budget snapshots are ignored. `corrections` counts attempted corrections and `recovered` counts accepted ones. Missing usage or ambiguous older fallback rows make totals lower bounds. The after-minus-before delta is suppressed for incomplete data, empty files or unequal row counts. Equal counts cannot establish pairing. Check selection coverage before interpreting token totals. No currency or accuracy is inferred.

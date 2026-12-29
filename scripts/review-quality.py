@@ -50,8 +50,8 @@ def classify(record):
     return status, assessment
 
 
-# The second request is a reassessment, never a format correction. The
-# admission check can stop either phase before sending a request.
+# Each additional local check requires one more model decision. Subtract
+# those decisions before validating the original single-check outcomes.
 PROBE_OUTCOMES = {
     "plan_unavailable": {("skipped", 0), ("budget", 0), ("fallback", 0), ("fallback", 1)},
     "model_stop": {("skipped", 1)},
@@ -68,17 +68,44 @@ def count_probe(record, status, probes, cost):
     if not isinstance(probe, dict) or type(attempts) is not int or "ai_repair" in record:
         raise ValueError
     reason = probe["stop_reason"]
-    if (status, attempts) not in PROBE_OUTCOMES[reason]:
+    steps = probe.get("additional", [])
+    if "additional" in probe:
+        if not isinstance(steps, list) or not 1 <= len(steps) <= 2:
+            raise ValueError
+        if reason in ("model_stop", "plan_unavailable"):
+            raise ValueError
+        for index, step in enumerate(steps):
+            if not isinstance(step, dict) or not all(
+                    isinstance(step.get(k), str) and step[k] for k in ("tool", "evidence")):
+                raise ValueError
+            if reason == "insufficient_overlap" and index == len(steps) - 1:
+                if "check" in step:
+                    raise ValueError
+            elif not isinstance(step.get("check"), dict):
+                raise ValueError
+    if (status, attempts - len(steps)) not in PROBE_OUTCOMES[reason]:
         raise ValueError
-    if (not attempts and "usage" in record) or (attempts != 2 and "first_usage" in probe):
+    if (not attempts and "usage" in record) or (attempts < 2 and "first_usage" in probe):
+        raise ValueError
+    middle = probe.get("intermediate_usage", [])
+    if attempts <= 2:
+        if "intermediate_usage" in probe:
+            raise ValueError
+    elif not isinstance(middle, list) or len(middle) != attempts - 2:
         raise ValueError
     probes[reason] += 1
     if cost is not None:
         cost["requests"] += attempts
-        if attempts == 2:
+        if attempts >= 2:
             add_usage(cost, probe, "first_usage")
         if attempts:
             add_usage(cost, record, "usage")
+    for entry in middle:
+        # A null slot preserves the position of a call with unknown usage.
+        if entry is not None:
+            add_tokens(cost, entry)
+        elif cost is not None:
+            cost["unknown_usage_requests"] += 1
 
 
 def summarize(stream, cost=None):
@@ -182,8 +209,14 @@ def add_usage(cost, report, key):
     if key not in report:
         cost["unknown_usage_requests"] += 1
         return
-    for field, value in zip(TOKEN_FIELDS, token_counts(report[key])):
-        cost[field] += value
+    add_tokens(cost, report[key])
+
+
+def add_tokens(cost, usage):
+    counts = token_counts(usage)
+    if cost is not None:
+        for field, value in zip(TOKEN_FIELDS, counts):
+            cost[field] += value
 
 
 def cost_summary(path):

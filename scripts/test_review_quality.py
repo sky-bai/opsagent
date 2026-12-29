@@ -29,6 +29,20 @@ def probe(reason, status, attempts):
                 ai_probe={"stop_reason": reason}, ai_attempts=attempts)
 
 
+def multi_probe(reason, status, attempts, checks):
+    event = probe(reason, status, attempts)
+    steps = [dict(tool=name, evidence="signal", check={})
+             for name in ("business", "mysql")[:checks-1]]
+    if reason == "insufficient_overlap":
+        del steps[-1]["check"]
+    event["ai_probe"].update(tool="http", evidence="errors_5xx", check={},
+                             additional=steps, first_usage=usage(2, 1))
+    if attempts >= 3:
+        event["ai_probe"]["intermediate_usage"] = [usage(i, 1) for i in range(3, attempts+1)]
+    event["usage"] = usage(5, 2)
+    return event
+
+
 def encode(*records):
     return b"".join(json.dumps(item).encode() + b"\n" for item in records)
 
@@ -108,6 +122,41 @@ class ReviewQualityTest(unittest.TestCase):
                     dict(probe("plan_unavailable", "budget", 0), usage=usage(1, 2)),
                     dict(stopped, ai_probe=dict(stopped["ai_probe"], first_usage=usage(2, 1)))):
             self.reject(encode(bad))
+
+    def test_multiple_checks_can_stop_before_another_request(self):
+        result = self.summary(encode(
+            multi_probe("hypothesis_selected", "selected", 4, 3),
+            multi_probe("model_abstained", "skipped", 3, 2),
+            multi_probe("insufficient_overlap", "skipped", 3, 3),
+            multi_probe("reassessment_unavailable", "fallback", 3, 3),
+            multi_probe("reassessment_unavailable", "fallback", 4, 3),
+            multi_probe("reassessment_unavailable", "budget", 2, 2),
+        ))
+        self.assertEqual(result["first_pass_selected"], 0)
+        self.assertEqual(result["probe"]["reassessment_unavailable"], 3)
+        self.assertEqual(result["ai_status"]["skipped"], 2)
+        self.assertNotIn("repair", result)
+
+    def test_reject_inconsistent_check_sequences(self):
+        selected = multi_probe("hypothesis_selected", "selected", 4, 3)
+        plan = selected["ai_probe"]
+        steps = plan["additional"]
+        for extra in (dict(additional=None), dict(additional=[]), dict(additional=steps * 2),
+                      dict(additional=[None, None]), dict(additional=[steps[0], {}]),
+                      dict(additional=steps[:1]), dict(intermediate_usage=None),
+                      dict(intermediate_usage=[None]), dict(intermediate_usage=[None] * 3),
+                      dict(intermediate_usage=[None, SECRET])):
+            self.reject(encode(dict(selected, ai_probe=dict(plan, **extra))))
+        for event in (multi_probe("plan_unavailable", "fallback", 2, 2),
+                      multi_probe("model_stop", "skipped", 2, 2),
+                      multi_probe("reassessment_unavailable", "budget", 4, 3),
+                      multi_probe("hypothesis_selected", "selected", 2, 2)):
+            self.reject(encode(event))
+        del plan["intermediate_usage"]
+        self.reject(encode(selected))
+        event = probe("hypothesis_selected", "selected", 2)
+        event["ai_probe"]["intermediate_usage"] = []
+        self.reject(encode(event))
 
     def test_no_denominator(self):
         for data in [b"", encode(record("fallback")),
@@ -224,6 +273,25 @@ class ReviewCostTest(unittest.TestCase):
         self.assertIsNone(missing["delta"])
         selected["ai_probe"]["first_usage"] = usage(1, -1)
         self.compare(encode(stopped), encode(selected), invalid=True)
+
+    def test_four_attempts_include_middle_usage_once(self):
+        blocked = multi_probe("reassessment_unavailable", "budget", 3, 3)
+        selected = multi_probe("hypothesis_selected", "selected", 4, 3)
+        result = self.compare(encode(blocked), encode(selected))
+        self.assertEqual(result["before"]["total_tokens"], 14)
+        self.assertEqual(result["after"]["total_tokens"], 19)
+        self.assertEqual(result["after"]["requests"], 4)
+        self.assertEqual(result["delta"], dict(requests=1, corrections=0, selected=1,
+                                              recovered=0, prompt_tokens=4,
+                                              completion_tokens=1, total_tokens=5))
+        selected["ai_probe"]["intermediate_usage"][0] = None
+        result = self.compare(encode(blocked), encode(selected))
+        self.assertEqual(result["after"]["unknown_usage_requests"], 1)
+        self.assertEqual(result["after"]["total_tokens"], 15)
+        self.assertIsNone(result["delta"])
+        for bad in (False, SECRET, {}, usage(True, 1), usage(1, -1)):
+            selected["ai_probe"]["intermediate_usage"][0] = bad
+            self.compare(encode(blocked), encode(selected), invalid=True)
 
     def test_partial_and_unpaired(self):
         old = encode(record("fallback"))

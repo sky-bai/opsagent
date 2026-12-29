@@ -181,9 +181,15 @@ node --test internal/dashboard/stream.test.js
 
 ### 模型选择核查工具（v0.10.0 之后的源码功能）
 
-实时监控时，为发现模式指定新的私有历史库，配置 `--discovery-rca --ai --ai-investigate --ai-budget 2`，不能同时使用 `--ai-case-references`。除常规条件外，还需要 P95 告警和至少一项可核查信号。模型先选择一项核查或停止。Go 只使用已采集的数据，不追加日志查询。证据和预算允许时，第二次请求根据核查结果调整排查方向。每次请求占用一个进程名额，两阶段均不纠错重试。
+实时监控时，为发现模式指定新的私有历史库，配置 `--discovery-rca --ai --ai-investigate --ai-budget 2`，不能同时使用 `--ai-case-references`。除常规条件外，还需要 P95 告警和至少一项可核查信号。默认最多核查一项，再由模型复核或停止。Go 只使用已采集的数据，不追加日志查询。
 
-查看 `ai_probe.check.scope`。HTTP 5xx 和业务失败按整个接口窗口统计，应用错误和依赖耗时只看保留的关联样本。缺失证据计入未知。没有匹配时，复核只能选择继续拆解耗时或停止。有匹配也无法证明因果。详见[模型核查流程](monitor-ai.md#model-led-investigation)。
+查看 `ai_probe.check.scope`。HTTP 5xx 和业务失败按整个接口窗口统计，应用错误和依赖耗时只看保留的关联样本。缺失证据计入未知。零匹配的方向不能成为最终建议，有匹配也无法证明因果。详见[模型核查流程](monitor-ai.md#model-led-investigation)。
+
+要启用[多轮核查](monitor-ai.md#bounded-rounds)，将上例的 `--ai-budget 2` 换成 `--ai-max-checks 3 --ai-budget 4`。`--ai-max-checks` 允许 1–3，默认 1。模型可提前停止或改查未用过的工具，后续核查见 `ai_probe.additional`。三项核查加最终复核最多请求四次，每次都占用进程预算，不纠错重试。
+
+### 自动故障分析报告（v0.10.0 之后的源码功能）
+
+发现模式加 `--discovery-rca --incident-report` 即可[本地生成报告](incident-report.md)，无需模型。`--ai-max-checks` 大于 1 时自动开启，可用 `--incident-report=false` 关闭。`ready` 窗口有告警时，顶层 `incident_report` 汇总影响、证据、局限和下一步。`route_index` 从 0 开始，对应同一记录的 `discovery.routes`。
 
 ## 如何读结果
 
@@ -256,9 +262,15 @@ With `--casebook` and `--casebook-env`, the desktop evidence panel separates his
 
 ### Model-led checks (source builds after v0.10.0)
 
-For live discovery, use a fresh private history and add `--discovery-rca --ai --ai-investigate --ai-budget 2`. Omit `--ai-case-references`. A P95 alert and at least one checkable signal are required. The model can stop or choose one check. Go uses existing observations without further source queries. A second call can reassess the result if evidence and budget permit. Each call uses one process slot. Neither phase retries.
+For live discovery, use a fresh private history and add `--discovery-rca --ai --ai-investigate --ai-budget 2`. Omit `--ai-case-references`. A P95 alert and at least one checkable signal are required. By default the model can run up to one check and reassess or stop. Go uses existing observations without further source queries.
 
-Inspect `ai_probe.check.scope`. HTTP 5xx and business failures cover the route window. Application errors and dependency timings cover only retained samples. Missing evidence stays unknown. With zero matches, only further latency analysis or stopping is available. A match cannot establish cause. See [model-led investigation](monitor-ai.md#model-led-investigation).
+Inspect `ai_probe.check.scope`. HTTP 5xx and business failures cover the route window. Application errors and dependency timings cover only retained samples. Missing evidence stays unknown. A check with zero matches cannot support a final lead. A match cannot establish cause. See [model-led investigation](monitor-ai.md#model-led-investigation).
+
+For [multiple checks](monitor-ai.md#bounded-rounds), replace `--ai-budget 2` above with `--ai-max-checks 3 --ai-budget 4`. The check limit accepts 1–3 and defaults to 1. The model may stop early or choose a previously unused tool. See `ai_probe.additional` for subsequent checks. Three checks plus final review use up to four calls, each consuming one process slot. No correction retries apply.
+
+### Automatic incident reports (source builds after v0.10.0)
+
+Add `--discovery-rca --incident-report` to discovery for a [local report](incident-report.md) without requiring a model. A check limit above one enables reports automatically. Use `--incident-report=false` to opt out. For a `ready` window with alerts, the top-level `incident_report` summarizes impact, evidence, limits and the next check. Its zero-based `route_index` points into `discovery.routes` in the same record.
 
 ### Sparse traffic and nested logs
 

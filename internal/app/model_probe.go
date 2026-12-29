@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"strconv"
 )
 
@@ -22,13 +21,21 @@ func (h *discoveryHistogram) mergeHTTP(delta *discoveryHistogram) {
 	a.Failed += b.Failed
 }
 
+type probeStep struct {
+	Tool     string       `json:"tool"`
+	Evidence string       `json:"evidence"`
+	Check    *probeResult `json:"check,omitempty"`
+}
+
 type modelProbe struct {
-	Route      string       `json:"route_id"`
-	Tool       string       `json:"tool,omitempty"`
-	Evidence   string       `json:"evidence,omitempty"`
-	Check      *probeResult `json:"check,omitempty"`
-	Stop       string       `json:"stop_reason"`
-	FirstUsage *cloudUsage  `json:"first_usage,omitempty"`
+	Additional        []probeStep   `json:"additional,omitempty"`
+	IntermediateUsage []*cloudUsage `json:"intermediate_usage,omitempty"`
+	Route             string        `json:"route_id"`
+	Tool              string        `json:"tool,omitempty"`
+	Evidence          string        `json:"evidence,omitempty"`
+	Check             *probeResult  `json:"check,omitempty"`
+	Stop              string        `json:"stop_reason"`
+	FirstUsage        *cloudUsage   `json:"first_usage,omitempty"`
 }
 
 type probeResult struct {
@@ -182,42 +189,4 @@ func reassessInput(in rcaInput, kind string, r *probeResult) rcaInput {
 	}
 	next.Candidates = append(next.Candidates, stopCandidate())
 	return next
-}
-
-func (m *monitor) investigateCause(ctx context.Context, e *incident, row discoveryRow, in, plan rcaInput) (rcaChoice, bool) {
-	p := &modelProbe{Route: row.ID, Stop: "plan_unavailable"}
-	e.AIProbe = p
-	choice, ok := m.rankPhase(ctx, e, plan, e.ID, false)
-	if !ok {
-		return rcaChoice{}, false
-	}
-	p.Tool, p.Evidence = choice.Primary, choice.Evidence
-	abstain := func(reason string) (rcaChoice, bool) {
-		p.Stop = reason
-		e.AIStatus, e.AIReason = "skipped", reason
-		return rcaChoice{}, false
-	}
-	if p.Tool == "stop" {
-		return abstain("model_stop")
-	}
-	p.Check = checkProbe(row, p.Tool)
-	if p.Check == nil {
-		return abstain("insufficient_overlap")
-	}
-	p.Stop = "reassessment_unavailable"
-	follow := reassessInput(in, p.Tool, p.Check)
-	e.AIStatus = "fallback"
-	first := e.Usage
-	choice, ok = m.rankPhase(ctx, e, follow, "reassess:"+e.ID, false)
-	if e.AIAttempts != nil && *e.AIAttempts == 2 {
-		p.FirstUsage = first
-	}
-	if !ok {
-		return rcaChoice{}, false
-	}
-	if choice.Primary == "stop" {
-		return abstain("model_abstained")
-	}
-	p.Stop = "hypothesis_selected"
-	return choice, true
 }

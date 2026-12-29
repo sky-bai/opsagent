@@ -60,13 +60,28 @@ func modelProbeWindow(t *testing.T, httpStart, httpN, businessStart, businessN i
 	return &discoveryReport{State: "ready", AlertCount: 1, Routes: []discoveryRow{row}, Open: map[string]int{id: 0}}
 }
 
-// Explicit opt-in only. Two fixtures, at most four paid calls in one run.
+// Make the more frequent anomaly occur entirely outside the slow set.
+// A count-only planner needs another check to find the overlap.
+func competingRounds(t *testing.T, httpOverlap bool) *discoveryReport {
+	t.Helper()
+	if httpOverlap {
+		return modelProbeWindow(t, 0, 8, 10, 20)
+	}
+	return modelProbeWindow(t, 10, 20, 0, 8)
+}
+
+// Explicit opt-in only. Two fixtures, up to four calls in standard mode
+// or six in the separate multi-check experiment.
 func TestModelProbeLive(t *testing.T) {
 	fixture := probeFixture
+	checks := 1
 	switch os.Getenv("OPSAGENT_LIVE_PROBE") {
 	case "ollama-cloud-max":
 	case "ollama-cloud-max-competing":
 		fixture = competingWindow
+	case "ollama-cloud-max-rounds":
+		fixture = competingRounds
+		checks = 2
 	default:
 		t.Skip("paid synthetic probe disabled")
 	}
@@ -74,7 +89,7 @@ func TestModelProbeLive(t *testing.T) {
 		t.Fatal("missing cloud credential")
 	}
 	for _, httpOverlap := range []bool{false, true} {
-		m := &monitor{cfg: monitorConfig{ai: true, aiInvestigate: true, aiProvider: ollamaCloud.command, thinking: "max", maxOutput: 8192, budget: 2, service: "fixture", stream: streamConfig{discover: true, rca: true}}}
+		m := &monitor{cfg: monitorConfig{ai: true, aiInvestigate: true, aiProvider: ollamaCloud.command, thinking: "max", maxOutput: 8192, budget: checks + 1, aiMaxChecks: checks, incidentReport: checks > 1, service: "fixture", stream: streamConfig{discover: true, rca: true}}}
 		d := fixture(t, httpOverlap)
 		e, err := m.discoveryTransition(context.Background(), time.Now(), d, incident{})
 		if err != nil || e.AIProbe == nil || e.AIBudget == nil {
@@ -86,7 +101,15 @@ func TestModelProbeLive(t *testing.T) {
 			direction = review.Primary
 		}
 		t.Logf("PROBE together=%t model=%s tool=%s check=%+v next=%s status=%s stop=%s reason=%s validation=%s requests=%d unknown=%d input=%d output=%d total=%d", httpOverlap, e.AIModel, p.Tool, p.Check, direction, e.AIStatus, p.Stop, e.AIReason, e.AIValidation, b.Attempts, b.UnknownRequests, b.PromptTokens, b.CompletionTokens, b.TotalTokens)
-		if b.Attempts < 1 || b.Attempts > 2 || e.AIStatus != "selected" && p.Stop != "model_stop" && p.Stop != "model_abstained" {
+		if checks > 1 {
+			if e.Report == nil || e.Report.RootCause != "unknown" {
+				t.Fatal("missing bounded report")
+			}
+			for _, s := range p.Additional {
+				t.Logf("PROBE together=%t additional=%s result=%+v", httpOverlap, s.Tool, s.Check)
+			}
+		}
+		if b.Attempts < 1 || b.Attempts > checks+1 || e.AIStatus != "selected" && p.Stop != "model_stop" && p.Stop != "model_abstained" {
 			t.Error("no valid cloud decision")
 		}
 	}

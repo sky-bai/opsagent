@@ -330,7 +330,10 @@ func (m *monitor) discoveryTransition(ctx context.Context, at time.Time, d *disc
 		}
 		e.AIBudget = m.budget.snapshot(m.cfg.budget, m.cfg.outputLimit())
 	}
-	if m.cfg.ai && d.CasebookStatus != "" {
+	if m.cfg.incidentReport {
+		e.Report = buildIncidentReport(&e)
+	}
+	if (m.cfg.ai || e.Report != nil) && d.CasebookStatus != "" {
 		trimCasebook(&e) // Review metadata and budget usage also occupy journal space.
 	}
 	return e, ctx.Err()
