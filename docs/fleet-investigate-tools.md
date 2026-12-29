@@ -1,8 +1,10 @@
 # 自主调查的工具选择 / Bounded tool selection
 
+[按需只读补查 / On-demand evidence](fleet-investigate-probe.md) · [错误分类 / Clustering](fleet-investigate-clusters.md)
+
 [English](#english) · [跨服务补查](fleet-follow.md) · [业务结果复核](fleet-incident-review.md)
 
-`fleet investigate` 在本机读取已导出的证据。工具只能读取本次调查的内存汇总。模型可以选下一步或停止，不能指定命令、查询语句、路径或工具参数。
+`fleet investigate` 在本机读取已导出的证据。默认工具只读取本次调查的内存汇总。显式使用 `--probe-config` 时可以按需查询单个短窗口。模型可以选下一步或停止，不能指定命令、查询语句、路径或工具参数。
 
 | 模式 | 行为 |
 | --- | --- |
@@ -42,7 +44,7 @@ go test -count=1 ./internal/app -run '^TestFleetAutoTools|^TestFleetNoticeAudit'
 
 ## English
 
-The investigation reads bounded local summaries. Rules try requests, dependencies, baseline and history in order, up to three tools. Preview shows the first prompt without tool execution or billing. Explicit Ollama Cloud mode can spend up to the supplied `--budget` of 1–3 requests (default 3), with no retries. Supply one `--case` and a private `--review-dir`. Keep its claim files to prevent paid replays, even on error. A run shares a 90-second deadline. Each cloud call is capped at 60 seconds.
+The investigation reads bounded local summaries by default. Explicit probing permits scoped reads. Rules try requests, dependencies, baseline and history in order, up to three tools. Preview shows the first prompt without tool execution or billing. Explicit Ollama Cloud mode can spend up to the supplied `--budget` of 1–3 requests (default 3), with no retries. Supply one `--case` and a private `--review-dir`. Keep its claim files to prevent paid replays, even on error. A run shares a 90-second deadline. Each cloud call is capped at 60 seconds.
 
 Preview and cloud selection omit request and dependency tools when their inputs are absent. With only a baseline left, preview produces no prompt and cloud mode performs the local check without credentials, a claim or a paid call (`only_baseline`). Rules still report missing checks for diagnostics.
 

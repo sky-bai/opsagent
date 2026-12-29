@@ -48,6 +48,8 @@ func (f caseFeedback) valid() bool {
 }
 
 type investigationResult struct {
+	probe         *caseProbe
+	Probe         *probeSummary   `json:"probe,omitempty"`
 	ElapsedMS     *int64          `json:"investigation_ms"`
 	ID            string          `json:"id"`
 	Episode       caseEpisode     `json:"episode"`
@@ -205,6 +207,7 @@ func (c investigationResult) tools(prior int) map[string]func() toolObservation 
 }
 
 type investigationOptions struct {
+	probeConfig, collector                                       string
 	file, format, review, focus, reviewDir, notice, state, audit string
 	budget                                                       int
 }
@@ -226,12 +229,15 @@ func (r *investigationReport) investigate(ctx context.Context, o investigationOp
 		// Preserve the exhaustive rules replay for coverage diagnostics.
 		selectTools := o.review == "ollama-cloud" || o.review == "preview"
 		if selectTools {
-			if c.Impact.Requests == 0 {
+			if c.Impact.Requests == 0 && c.probe == nil {
 				delete(tools, "requests")
 			}
 			if c.Impact.Calls == 0 {
 				delete(tools, "dependencies")
 			}
+		}
+		if c.probe != nil {
+			delete(tools, "dependencies")
 		}
 		if e.Recovered {
 			history[key]++
@@ -257,12 +263,13 @@ func (r *investigationReport) investigate(ctx context.Context, o investigationOp
 				break
 			}
 			started := time.Now()
-			c.Investigation = investigateTools(ctx, o.review, o.budget, tools, query)
+			c.Investigation = investigateWithProbe(ctx, o.review, o.budget, tools, query, c.probe)
 			elapsed := time.Since(started).Milliseconds()
 			c.ElapsedMS = &elapsed
 		default:
-			c.Investigation = investigateTools(ctx, o.review, o.budget, tools, query)
+			c.Investigation = investigateWithProbe(ctx, o.review, o.budget, tools, query, c.probe)
 		}
+		c.probe = nil
 		c.Postmortem = c.postmortem(r.Minutes)
 	}
 	r.Quality = evaluateInvestigations(r.Cases)
@@ -273,6 +280,8 @@ func investigateCLI(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("fleet investigate", flag.ContinueOnError)
 	o := investigationOptions{format: "json", review: "rules"}
 	budget := "3"
+	singleString(fs, &o.probeConfig, "probe-config", "允许单事件按需读取短窗口，使用启用 clusters 的采集配置")
+	singleString(fs, &o.collector, "probe-collector", "可选的可信只读网关程序绝对路径")
 	singleString(fs, &o.file, "file", "固定匿名事件导出，schema 1")
 	singleString(fs, &o.format, "format", "json 或 markdown")
 	singleString(fs, &o.review, "review", "rules（离线）、preview（预览模型输入）或 ollama-cloud（单事件付费）")
@@ -304,6 +313,9 @@ func investigateCLI(ctx context.Context, args []string, out io.Writer) error {
 	}
 	r, err := d.prepare()
 	if err != nil {
+		return err
+	}
+	if err := r.bindProbe(o, d); err != nil {
 		return err
 	}
 	var query fleetQuery
