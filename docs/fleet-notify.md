@@ -12,6 +12,8 @@ go run ./cmd/opsagent fleet --file examples/fleet/notify.json --auto-review --no
 
 预览使用本地窗口，不读机器人凭据、不写投递状态、不联系钉钉。保留默认的 `--review off`，省略外部采集器和 `--notify-state`。预览没有已发告警的历史，实际发送时可能会去重。
 
+[可选的通知前证据核查 / Optional cancellation checks](fleet-notice-evidence.md)
+
 ## 何时提醒
 
 | 观察结果 | 群通知 |

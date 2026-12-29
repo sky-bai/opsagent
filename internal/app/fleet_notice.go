@@ -15,10 +15,12 @@ import (
 )
 
 type fleetNotice struct {
-	Status    string `json:"status"`
-	Opened    int    `json:"opened"`
-	Recovered int    `json:"recovered"`
-	Preview   string `json:"preview,omitempty"`
+	Suppressed int             `json:"suppressed,omitempty"`
+	Check      *noticeDecision `json:"check,omitempty"`
+	Status     string          `json:"status"`
+	Opened     int             `json:"opened"`
+	Recovered  int             `json:"recovered"`
+	Preview    string          `json:"preview,omitempty"`
 }
 
 type fleetNoticeActive struct {
@@ -137,10 +139,16 @@ func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetN
 			if t.Latest < 20 && t.Kind != "spike" && t.Kind != "sustained" {
 				continue
 			}
+			if d := r.noticeCheck; d != nil && d.Service == name && d.Reason == "isolated_cancellations" {
+				result.Suppressed++
+				continue
+			}
 			next.Active[name] = fleetNoticeActive{Source: source}
 			result.Opened++
 			lines = append(lines, fmt.Sprintf("告警 %s · %d 行错误 / %d 行日志", name, t.Latest, t.Current.Lines))
-			if p := r.Proposal; p != nil && p.Service == name {
+			if d := r.noticeCheck; d != nil && d.Service == name {
+				lines[len(lines)-1] += "\n" + d.Summary
+			} else if p := r.Proposal; p != nil && p.Service == name {
 				for _, o := range proposalOptions(p.Signal) {
 					if p.Hypothesis == o.Hypothesis && p.Check == o.Check {
 						hint = name + " 待验证 · " + o.note
