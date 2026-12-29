@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:10:00Z",
+  "end": "2026-01-01T00:15:00Z",
+  "rows": [
+    {"service": "orders", "errors": 2, "mysql": 0, "redis": 2, "mq": 0},
+    {"service": "payments", "errors": 8, "mysql": 3, "redis": 0, "mq": 0}
+  ]
+}

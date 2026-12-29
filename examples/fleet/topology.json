@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "edges": [
+    {"service": "orders", "kind": "redis", "target": "shared-cache"},
+    {"service": "payments", "kind": "redis", "target": "shared-cache"},
+    {"service": "orders", "kind": "mysql", "target": "orders-db"},
+    {"service": "payments", "kind": "mysql", "target": "payments-db"}
+  ]
+}

@@ -10,7 +10,7 @@ This is a development preview. Plans describe intended work and may change with 
 
 - [Automatic local incident reports](docs/incident-report.md) · 汇总告警影响、证据和下一步。可独立开启，无需模型。选用多项核查时默认生成报告。
 
-- [Fleet triage and optional cloud review](docs/fleet.md#english) · 离线关联同窗错误、排列服务核查顺序并生成报告。可选用 Ollama Cloud 调整前两项核查建议。
+- [Fleet triage and optional cloud review](docs/fleet.md#english) · 离线关联同窗错误、排列服务核查顺序并生成报告。可选用 Ollama Cloud 调整核查建议或[选择待补证的依赖方向](docs/fleet-investigation.md)。
 
 ## Available now · 当前可用
 

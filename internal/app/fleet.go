@@ -64,16 +64,18 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
-	Correlations []fleetCorrelation `json:"correlations"`
-	Priorities   []fleetPriority    `json:"priorities"`
-	Diagnosis    fleetDiagnosis     `json:"diagnosis"`
-	Coverage     []fleetCoverage    `json:"coverage"`
-	Start        time.Time          `json:"start"`
-	End          time.Time          `json:"end"`
-	Minutes      int                `json:"minutes"`
-	RootCause    string             `json:"root_cause"`
-	Counts       map[string]int     `json:"counts"`
-	Services     []fleetFinding     `json:"services"`
+	Topology      []fleetDependency   `json:"topology,omitempty"`
+	Investigation *fleetInvestigation `json:"investigation,omitempty"`
+	Correlations  []fleetCorrelation  `json:"correlations"`
+	Priorities    []fleetPriority     `json:"priorities"`
+	Diagnosis     fleetDiagnosis      `json:"diagnosis"`
+	Coverage      []fleetCoverage     `json:"coverage"`
+	Start         time.Time           `json:"start"`
+	End           time.Time           `json:"end"`
+	Minutes       int                 `json:"minutes"`
+	RootCause     string              `json:"root_cause"`
+	Counts        map[string]int      `json:"counts"`
+	Services      []fleetFinding      `json:"services"`
 }
 
 func readFleet(r io.Reader) (fleetExport, error) {
@@ -188,6 +190,7 @@ func (r fleetReport) text(out io.Writer) error {
 	latest := r.Coverage[len(r.Coverage)-1]
 	fmt.Fprintf(&b, "末窗有观测 %d 个，有日志 %d 个，级别完整 %d 个，有错误 %d 个。\n", latest.Reported, latest.Nonempty, latest.Full, latest.WithErrors)
 	r.writeDiagnosis(&b)
+	r.writeInvestigation(&b)
 	b.WriteString("由早到晚显示错误行/带级别行/总行数，— 表示缺少观测。\n")
 	for _, s := range r.Services {
 		fmt.Fprintf(&b, "%s [%s] %s  ", s.Service, s.Source, s.State)
@@ -212,6 +215,10 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	var path string
 	format := "json"
 	review := "off"
+	var inputs fleetInputs
+	singleString(fs, &inputs.topology, "topology", "可选服务依赖映射文件")
+	singleString(fs, &inputs.file, "evidence", "末窗补证 JSON，与 --collector 互斥")
+	singleString(fs, &inputs.collector, "collector", "执行已审核的本机只读采集器（绝对路径，preview 不执行）")
 	singleString(fs, &review, "review", "off（默认离线）、preview（离线预览）或 ollama-cloud（发送脱敏统计，最多一次付费 Max 请求）")
 	singleString(fs, &path, "file", "本地多服务日志分窗统计 JSON，如 examples/fleet/windows.json")
 	singleString(fs, &format, "format", "输出 json（默认）或 text")
@@ -220,6 +227,9 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	}
 	if review != "off" && review != "preview" && review != "ollama-cloud" {
 		return errors.New("请指定 --review off、preview 或 ollama-cloud")
+	}
+	if inputs.file != "" && inputs.collector != "" || inputs.collector != "" && !validFleetCollector(inputs.collector) {
+		return errFleetEvidence
 	}
 	if path == "" || format != "json" && format != "text" {
 		return errors.New("请指定 fleet --file 文件路径，可选 --format json 或 text")
@@ -232,7 +242,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	report := data.analyze()
-	if err := report.diagnose(ctx, review, queryFleetCloud); err != nil {
+	if err := report.investigate(ctx, inputs, review, queryFleetCloud); err != nil {
 		return err
 	}
 	if format == "text" {
