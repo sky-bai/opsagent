@@ -55,9 +55,10 @@ func (e noticeCounts) matches(r fleetReport, s fleetFinding, t fleetTrend) bool 
 }
 
 type noticeDecision struct {
-	Service string `json:"service"`
-	Reason  string `json:"reason"`
-	Summary string `json:"summary"`
+	Results *noticeResults `json:"results,omitempty"`
+	Service string         `json:"service"`
+	Reason  string         `json:"reason"`
+	Summary string         `json:"summary"`
 }
 
 type noticeBatch struct {
@@ -159,11 +160,24 @@ func (r fleetReport) assessEvidence(raw []byte, s fleetFinding, t fleetTrend, ba
 	if json.Unmarshal(raw, &kind) != nil {
 		return nil
 	}
-	if batch && kind.Schema == 2 {
+	if batch && (kind.Schema == 2 || kind.Schema == 3) {
 		p := noticePartial{noticeCounts: counts, Timeouts: -1, Traced: -1}
-		if decodePolicy(raw, &p) != nil || !p.matches(r, s, t) || p.Timeouts < 0 || p.Timeouts > p.Errors-p.Canceled-p.Critical ||
+		var result noticeResultEvidence
+		if kind.Schema == 3 {
+			result.noticePartial = p
+			if decodePolicy(raw, &result) != nil {
+				return nil
+			}
+			p = result.noticePartial
+		} else if decodePolicy(raw, &p) != nil {
+			return nil
+		}
+		if !p.matches(r, s, t) || p.Timeouts < 0 || p.Timeouts > p.Errors-p.Canceled-p.Critical ||
 			p.Traced < p.Traces || p.Traced > p.Errors || (p.Traces == 0) != (p.Traced == 0) {
 			return nil
+		}
+		if kind.Schema == 3 {
+			return r.assessResults(result)
 		}
 		return &noticeDecision{Service: s.Service, Reason: "partial", Summary: fmt.Sprintf(
 			"取消 %d 行，超时 %d 行，严重错误 %d 行，其他 %d 行。%d 行有跟踪编号，去重后 %d 个。业务结果未核实。",
