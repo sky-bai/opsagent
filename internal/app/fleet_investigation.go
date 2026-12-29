@@ -81,7 +81,7 @@ type fleetInputs struct {
 	depth                                     int
 	traces                                    string
 	inventory                                 string
-	deployments, requests                     string
+	changes, deployments, requests            string
 	repair                                    bool
 	evidenceFirst                             bool
 	topology, file, collector                 string
@@ -169,6 +169,12 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 	}
 	if in.sites {
 		r.Sites, err = locateFleetSites(ctx, *r, in.repo)
+		if err != nil {
+			return err
+		}
+	}
+	if in.changes != "" {
+		r.Changes, err = correlateFleetChanges(ctx, *r, in.changes, in.repo)
 		if err != nil {
 			return err
 		}
@@ -323,6 +329,7 @@ func (r *fleetReport) runFleetChecks(ctx context.Context, in fleetInputs, mode s
 }
 
 func (r fleetReport) writeInvestigation(b *strings.Builder) {
+	r.writeChanges(b, false)
 	for _, e := range r.Discovered {
 		fmt.Fprintf(b, "发现 %s  %s/%s\n", e.Service, e.Kind, e.Target)
 	}

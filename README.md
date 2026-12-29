@@ -58,6 +58,8 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 
 `--auto-review` 默认离线。自动付费复核须显式设置 `--review ollama-cloud`、`--review-state` 并提供密钥。`fleet daily` 从本地窗口导出目录生成日报，需要定时运行时请配置外部调度器。
 
+**v0.15.0 开发中，尚未发布**　订单入口没有变化，为什么上线后多了 22 行错误？从[离线 Git 示例](examples/fleet-changes)追到刚改过的校验函数。查看[部署与代码关联](docs/fleet-changes.md)了解证据、反例及排查顺序。
+
 **v0.14.0 开发中，尚未发布**　从当前源码根目录离线运行。虚构案例预测错误会消失，下一窗却仍有 22 行错误。查看[预测验证与质量报告](docs/fleet-verify.md)、[反思与只读补查](docs/fleet-reflect.md)、[异常时间线与历史经验](docs/fleet-incidents.md)。另可为付费复核设置[自适应间隔](docs/fleet-adaptive.md)。
 
 ```sh

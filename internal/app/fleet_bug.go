@@ -47,7 +47,8 @@ func renderFleetBug(r fleetReport) string {
 			fmt.Fprintf(&b, "- %s / %s，模式 %d，第 %d 至 %d 窗，%d 条。\n", c.Service, c.Kind, c.Pattern, c.FirstWindow, c.LastWindow, c.Count)
 		}
 	}
-	if len(r.Confidence) == 0 {
+	r.writeChanges(&b, true)
+	if len(r.Confidence) == 0 && len(r.Changes) == 0 {
 		fmt.Fprintln(&b, "\n当前证据不足以提出故障假设。检查采集范围和缺失样本。")
 	}
 	for _, p := range r.Priorities {
@@ -79,7 +80,7 @@ func renderFleetBug(r fleetReport) string {
 						found = true
 					}
 				}
-				if !found {
+				if !found && !r.hasChangeCandidates(service) {
 					fmt.Fprintln(&b, "\n代码位置未定位。先补充构建记录、业务码和请求入口。")
 				}
 				first = false

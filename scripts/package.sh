@@ -37,6 +37,8 @@ mkdir -p "$stage/examples/fleet-verify/"{windows,reviews}
 cp examples/fleet-verify/{memory,checks}.json "$stage/examples/fleet-verify/"
 cp examples/fleet-verify/windows/orders.json "$stage/examples/fleet-verify/windows/"
 cp examples/fleet-verify/reviews/first.json "$stage/examples/fleet-verify/reviews/"
+mkdir -p "$stage/examples/fleet-changes"
+cp examples/fleet-changes/{README.md,replay.sh} "$stage/examples/fleet-changes/"
 cp docs/fleet*.md "$stage/docs/"
 mkdir -p "$stage/examples/casebook/eval"
 cp examples/casebook/{orders.json,README.md} "$stage/examples/casebook/"
@@ -81,6 +83,16 @@ done
   ./opsagent fleet --file examples/fleet/windows.json --requests examples/fleet/review.json \
     --traces examples/fleet/traces.json --inventory examples/fleet/inventory.json --repair |
     jq -e '.root_cause == "unknown" and .ranking[0].service == "orders" and .ranking[0].score == 36 and .traces[0].status == "linked" and (.gaps | length > 0)'
+  for doc in docs/fleet-{changes,rollout,diff,callees}.md; do
+    test -s "$doc"
+  done
+  bash examples/fleet-changes/replay.sh ./opsagent json |
+    jq -e '.root_cause == "unknown" and .changes[0].status == "compared" and
+      .changes[0].rollout.timing == "aligned" and
+      .changes[0].candidates[0].diff.function == "Validate" and
+      .changes[0].candidates[0].diff.status == "function_changed" and
+      (.changes[0].candidates[0].history.commits | length == 1) and
+      .changes[0].candidates[1].diff.status == "unchanged"'
   test -s docs/fleet-bug.md
   ./opsagent fleet --file examples/fleet/windows.json --requests examples/fleet/requests.json \
     --traces examples/fleet/traces.json --follow-depth 3 --follow-file examples/fleet/follow.json \
