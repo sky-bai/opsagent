@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "id": "KB-7101",
+      "revision": 1,
+      "environment": "lab",
+      "service": "orders",
+      "status": "confirmed",
+      "reviewed_at": "2025-12-01T00:00:00Z",
+      "valid_until": "2026-12-01T00:00:00Z",
+      "signals": ["application", "redis"],
+      "past_cause": "Fictional incident. Cache timeouts on order reads increased retries.",
+      "verified_by": "A lab replay correlated cache spans with retries on the same requests.",
+      "check": "check_cache"
+    }
+  ]
+}

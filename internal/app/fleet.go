@@ -64,6 +64,9 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
+	Discovered    []fleetEdge         `json:"discovered,omitempty"`
+	Locations     []fleetLocation     `json:"locations,omitempty"`
+	History       []fleetRecall       `json:"history,omitempty"`
 	Topology      []fleetDependency   `json:"topology,omitempty"`
 	Investigation *fleetInvestigation `json:"investigation,omitempty"`
 	Correlations  []fleetCorrelation  `json:"correlations"`
@@ -216,15 +219,35 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	format := "json"
 	review := "off"
 	var inputs fleetInputs
+	rounds := "1"
+	plan := "model-first"
+	singleString(fs, &plan, "plan", "model-first（默认）或 evidence-first（先补证，再按命中服务数选择）")
+	singleString(fs, &rounds, "rounds", "核查轮数 1–3，默认 1，需补证源，云端每轮至多一次付费请求")
+	singleString(fs, &inputs.metadata, "discover", "本地环境键名和链路对端别名 JSON")
+	singleString(fs, &inputs.frames, "frames", "末窗 Go 帧 JSON")
+	singleString(fs, &inputs.repo, "repo", "与帧对应的可信本地 Git 仓库根目录")
+	singleString(fs, &inputs.book, "casebook", "已人工复核的历史案例库")
+	singleString(fs, &inputs.environment, "environment", "案例检索范围，与 --casebook 一起使用")
 	singleString(fs, &inputs.topology, "topology", "可选服务依赖映射文件")
 	singleString(fs, &inputs.file, "evidence", "末窗补证 JSON，与 --collector 互斥")
 	singleString(fs, &inputs.collector, "collector", "执行已审核的本机只读采集器（绝对路径，preview 不执行）")
-	singleString(fs, &review, "review", "off（默认离线）、preview（离线预览）或 ollama-cloud（发送脱敏统计，最多一次付费 Max 请求）")
+	singleString(fs, &review, "review", "off（默认离线）、preview（离线预览）或 ollama-cloud（发送脱敏统计，默认最多一次付费 Max 请求）")
 	singleString(fs, &path, "file", "本地多服务日志分窗统计 JSON，如 examples/fleet/windows.json")
 	singleString(fs, &format, "format", "输出 json（默认）或 text")
 	if err := parseLocal(ctx, fs, args, out); err != nil {
 		return err
 	}
+	if !slices.Contains([]string{"1", "2", "3"}, rounds) || plan != "model-first" && plan != "evidence-first" {
+		return errors.New("请指定 --rounds 1、2 或 3，--plan model-first 或 evidence-first")
+	}
+	inputs.evidenceFirst = plan == "evidence-first"
+	if (rounds != "1" || inputs.evidenceFirst) && inputs.file == "" && inputs.collector == "" {
+		return errors.New("多轮核查或优先补证需要 --collector 或 --evidence")
+	}
+	if inputs.repo != "" && inputs.frames == "" || (inputs.book == "") != (inputs.environment == "") {
+		return errors.New("请检查 --repo 与 --frames、--casebook 与 --environment 的组合")
+	}
+	inputs.rounds = int(rounds[0] - '0')
 	if review != "off" && review != "preview" && review != "ollama-cloud" {
 		return errors.New("请指定 --review off、preview 或 ollama-cloud")
 	}
