@@ -58,6 +58,10 @@ func (r fleetReport) writeRepairReview(b *strings.Builder) {
 // Only fixed, anonymous counts may cross the optional cloud boundary.
 // Pointer fields distinguish absent observations from measured zeroes.
 type fleetObservationCounts struct {
+	Groups           int  `json:"event_groups,omitempty"`
+	Events           int  `json:"unique_events,omitempty"`
+	Hops             int  `json:"checked_services,omitempty"`
+	Hints            int  `json:"hint_services,omitempty"`
 	Rejected         int  `json:"rejected,omitempty"`
 	Suspected        int  `json:"suspected_faults,omitempty"`
 	Unclassified     int  `json:"unclassified,omitempty"`
@@ -75,6 +79,20 @@ type fleetObservationCounts struct {
 func (r fleetReport) observationCounts() *fleetObservationCounts {
 	var out fleetObservationCounts
 	out.Gaps = len(r.Gaps)
+	out.Groups = len(r.Clusters)
+	for _, c := range r.Clusters {
+		out.Events += c.Count
+	}
+	if r.Follow != nil {
+		for _, v := range r.Follow.Steps {
+			if v.Status == "observed" {
+				out.Hops++
+				if v.HintOnly {
+					out.Hints++
+				}
+			}
+		}
+	}
 	for _, v := range r.Business {
 		out.Rejected += v.Rejected
 		out.Suspected += v.Faults
@@ -99,7 +117,7 @@ func (r fleetReport) observationCounts() *fleetObservationCounts {
 	for _, c := range r.RequestChecks {
 		out.PrecisionLimited += c.PrecisionLimited
 	}
-	if out.Ready == nil && out.Sampled == 0 && out.PrecisionLimited == 0 {
+	if out.Groups == 0 && out.Hops == 0 && out.Ready == nil && out.Sampled == 0 && out.PrecisionLimited == 0 {
 		return nil
 	}
 	return &out

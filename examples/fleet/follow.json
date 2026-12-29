@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:10:00Z",
+  "end": "2026-01-01T00:15:00Z",
+  "rows": [
+    {"service":"orders","errors":2,"related_services":["payments"]},
+    {"service":"payments","errors":8,"related_services":["catalog"]},
+    {"service":"catalog","errors":0}
+  ]
+}

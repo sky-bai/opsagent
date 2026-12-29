@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:00:00Z",
+  "end": "2026-01-01T00:15:00Z",
+  "events": [
+    {"service":"orders","id":"e1","fingerprint":"f1","kind":"timeout","at_ms":290000},
+    {"service":"orders","id":"e1","fingerprint":"f1","kind":"timeout","at_ms":290000},
+    {"service":"orders","id":"e2","fingerprint":"f1","kind":"timeout","at_ms":310000},
+    {"service":"orders","id":"e3","fingerprint":"f1","kind":"timeout","at_ms":700000}
+  ]
+}

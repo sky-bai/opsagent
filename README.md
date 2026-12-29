@@ -49,6 +49,8 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 - [判断 HTTP 2xx 业务结果](docs/fleet-outcomes.md)，按[已审核的业务码表](docs/fleet-business.md)区分正常拒绝和异常，再[跨服务追踪失败请求](docs/fleet-trace.md)，核对[时间精度](docs/fleet-precision.md)。
 - [按证据补查](docs/fleet-investigation.md)，结合[依赖、代码位置与历史案例](docs/fleet-loop.md)逐轮核实。云端复核需另行开启。
 
+**v0.12.0 源码预览**　使用当前源码试用[业务码返回位置定位](docs/fleet-sites.md)、[跨服务逐层补查](docs/fleet-follow.md)和[匿名事件归并](docs/fleet-clusters.md)。逐项[核对假设的证据与缺口](docs/fleet-confidence.md)，再[生成本地 Markdown 缺陷报告](docs/fleet-bug.md)。
+
 **故障知识库**　[检索历史案例、解释未命中并检查有效期](examples/casebook) · [离线验收与指标](docs/casebook-acceptance.md) · [生成本地故障报告](docs/incident-report.md)
 
 **接口初诊**　[接口诊断与证据面板](docs/rca-acceptance.md) · 在[接口发现](docs/discovery.md)中加 `--discovery-rca` 并使用新历史库。默认本地分析，云端复核需另行开启。

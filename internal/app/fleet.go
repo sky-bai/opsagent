@@ -64,6 +64,11 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
+	Sites         []fleetSite           `json:"sites,omitempty"`
+	Follow        *fleetFollow          `json:"follow,omitempty"`
+	Clusters      []fleetCluster        `json:"clusters,omitempty"`
+	Confidence    []fleetAssessment     `json:"confidence,omitempty"`
+	BugReport     string                `json:"bug_report,omitempty"`
 	Business      []fleetBusinessReview `json:"business,omitempty"`
 	Traces        []fleetTraceReview    `json:"traces,omitempty"`
 	Gaps          []fleetGap            `json:"gaps,omitempty"`
@@ -207,6 +212,21 @@ func (r fleetReport) text(out io.Writer) error {
 	r.writeDiagnosis(&b)
 	r.writeInvestigation(&b)
 	r.writeRepairReview(&b)
+	for _, v := range r.Sites {
+		v.writeText(&b)
+	}
+	if r.Follow != nil {
+		r.Follow.writeText(&b)
+	}
+	for _, v := range r.Clusters {
+		v.writeText(&b)
+	}
+	for _, v := range r.Confidence {
+		v.writeText(&b)
+	}
+	if r.BugReport != "" {
+		b.WriteString(r.BugReport)
+	}
 	for _, v := range r.Business {
 		v.writeText(&b)
 	}
@@ -241,6 +261,14 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	format := "json"
 	review := "off"
 	var inputs fleetInputs
+	followDepth := ""
+	singleString(fs, &followDepth, "follow-depth", "递归补查深度 1–4，入口为第一层")
+	singleString(fs, &inputs.followFile, "follow-file", "本地递归补查文件")
+	singleString(fs, &inputs.followCollector, "follow-collector", "受信任的只读递归采集器绝对路径")
+	singleString(fs, &inputs.events, "events", "全窗口匿名事件归并 JSON")
+	fs.BoolVar(&inputs.sites, "sites", false, "从业务码常量定位候选返回位置")
+	fs.BoolVar(&inputs.confidence, "confidence", false, "逐个假设评估证据强度和缺口")
+	fs.BoolVar(&inputs.bug, "bug-report", false, "附加本地 Markdown 缺陷报告，包含证据和回归建议")
 	singleString(fs, &inputs.deployments, "deployments", "末窗镜像和可选构建映射 JSON，与 --repo 一起使用")
 	singleString(fs, &inputs.inventory, "inventory", "本地就绪身份与日志来源映射 JSON")
 	singleString(fs, &inputs.traces, "traces", "末窗跨服务调用记录，需配合 --requests")
@@ -260,7 +288,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	singleString(fs, &inputs.collector, "collector", "执行已审核的本机只读采集器（绝对路径，preview 不执行）")
 	singleString(fs, &review, "review", "off（默认离线）、preview（离线预览）或 ollama-cloud（发送脱敏统计，默认最多一次付费 Max 请求）")
 	singleString(fs, &path, "file", "本地多服务日志分窗统计 JSON，如 examples/fleet/windows.json")
-	singleString(fs, &format, "format", "输出 json（默认）或 text")
+	singleString(fs, &format, "format", "输出 json（默认）、text 或 markdown")
 	if err := parseLocal(ctx, fs, args, out); err != nil {
 		return err
 	}
@@ -270,6 +298,21 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	inputs.evidenceFirst = plan == "evidence-first"
 	if (rounds != "1" || inputs.evidenceFirst) && inputs.file == "" && inputs.collector == "" {
 		return errors.New("多轮核查或优先补证需要 --collector 或 --evidence")
+	}
+	if inputs.sites && (inputs.requests == "" || inputs.repo == "") {
+		return errors.New("--sites 需要 --requests 和 --repo")
+	}
+	if followDepth != "" || inputs.followCollector != "" || inputs.followFile != "" {
+		if !slices.Contains([]string{"1", "2", "3", "4"}, followDepth) || (inputs.followFile == "") == (inputs.followCollector == "") || inputs.requests == "" || inputs.traces == "" {
+			return errors.New("请提供 --requests、--traces、--follow-depth 1–4 和一种递归补查来源")
+		}
+		inputs.depth = int(followDepth[0] - '0')
+	}
+	if format == "markdown" {
+		if review == "preview" {
+			return errors.New("请使用 JSON 或 text 查看 --review preview")
+		}
+		inputs.bug = true
 	}
 	if inputs.traces != "" && inputs.requests == "" {
 		return errors.New("请配合 --requests 使用 --traces")
@@ -287,8 +330,8 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if inputs.file != "" && inputs.collector != "" || inputs.collector != "" && !validFleetCollector(inputs.collector) {
 		return errFleetEvidence
 	}
-	if path == "" || format != "json" && format != "text" {
-		return errors.New("请指定 fleet --file 文件路径，可选 --format json 或 text")
+	if path == "" || format != "json" && format != "text" && format != "markdown" {
+		return errors.New("请指定 fleet --file 文件路径，可选 --format json、text 或 markdown")
 	}
 	data, err := readExport(path, readFleet)
 	if err != nil {
@@ -299,6 +342,10 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	}
 	report := data.analyze()
 	if err := report.investigate(ctx, inputs, review, queryFleetCloud); err != nil {
+		return err
+	}
+	if format == "markdown" {
+		_, err := io.WriteString(out, report.BugReport)
 		return err
 	}
 	if format == "text" {

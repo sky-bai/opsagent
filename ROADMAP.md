@@ -2,6 +2,16 @@
 
 This is a development preview. Plans describe intended work and may change with feedback. Dates and release numbers are not commitments.
 
+## v0.12.0 · Source preview / 源码预览
+
+以下功能需从当前源码构建。For release downloads, use [v0.11.0](RELEASING.md).
+
+- [Go response sites](docs/fleet-sites.md) · `--sites` 从已核对的业务码常量定位候选返回分支。
+- [Cross-service follow-up](docs/fleet-follow.md) · `--follow-depth` 限定补查深度，入口计为第一层，最多四层。
+- [Event clustering](docs/fleet-clusters.md) · `--events` 按服务去重，按类别、匿名指纹和时间间隔归并。
+- [Evidence assessment](docs/fleet-confidence.md) · `--confidence` 分别列出每个假设的支持证据、反证和缺口。
+- [Local bug report](docs/fleet-bug.md) · `--bug-report` 生成供人工复现与核查的 Markdown 草稿。
+
 ## v0.11.0 · Evidence-led investigation / 按证据排查
 
 - [Casebook checks](examples/casebook#english) and [review costs](docs/review-quality.md#cost) · 解释缺失信号，检查过期与重叠覆盖，对比实际调用次数和词元用量。
