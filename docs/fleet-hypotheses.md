@@ -50,8 +50,11 @@ opsagent fleet --file windows.json --signals signals.json \
 | `reserved` | 已在模型请求前记录本次预占 |
 | `busy`、`replayed_window` | 同一状态有并发写入，或结束时间未向前推进 |
 | `cooldown`、`daily_limit` | 距上次预占不足 15 分钟，或当前 UTC 日已预占 8 次 |
+| `unchanged_evidence` | 开发版启用 `--adaptive` 后，候选组合未变，仍在延长等待期内 |
 
-每条调度流固定一个专用状态路径，按本机 UTC 时钟限额，以输入窗口结束时间去重。多个不同路径互不共享额度。状态中仅保存版本、两个时间和计数。并发进程通过同目录独占锁和原子替换防重。预占后失败也占一次，避免超时重发。状态文件损坏、权限不符或无法写入时停止请求。进程异常退出可能遗留 `.lock` 目录，确认没有并发调用后再由维护者清理空锁。不要删除状态文件来处理重复窗口。该限制无法替代供应商账户总预算。
+每条调度流固定一个专用状态路径，按本机 UTC 时钟限额，以输入窗口结束时间去重。多个不同路径互不共享额度。默认预占保存版本、两个时间和计数。并发进程通过同目录独占锁和原子替换防重。预占后失败也占一次，避免超时重发。状态文件损坏、权限不符或无法写入时停止请求。进程异常退出可能遗留 `.lock` 目录，确认没有并发调用后再由维护者清理空锁。不要删除状态文件来处理重复窗口。该限制无法替代供应商账户总预算。
+
+**v0.14.0 开发中**　[自适应调度](fleet-adaptive.md)兼容读取旧账本。`--adaptive` 预占时额外保存本地候选摘要 `evidence_digest`，不发送给模型。v0.13.0 会拒绝含该字段的文件。关闭开关后，下一次成功预占恢复旧字段集。不要混用版本或删除账本。已保存的完整报告可以[离线验证预测](fleet-verify.md)。
 
 云端只收到临时序号、固定分类与趋势、计数、候选词汇和固定提示词。不发送服务名、日志原文、请求编号、代码、日报或本地状态路径。默认不安装任何定时任务。
 
@@ -62,3 +65,5 @@ Run the first two commands offline. `--hypotheses` builds a local investigation 
 A job anomaly, retry storm, burst or at least five errors in one specific class qualifies. Otherwise the fallback is at least twenty errors or a spike or sustained high share. Only the top eight eligible facts are projected. The model selects an evidence-bound explanation, a check and a counterexample. It can predict persistence or link two observations from the same service and predict overlap or independence. Local validation rejects inconsistent combinations. No action runs and the root cause remains unknown.
 
 Scheduled cloud review requires `--review ollama-cloud --auto-review --review-state PATH` and a dedicated private path per stream. The command reserves before sending. A replay, concurrent lock, 15-minute cooldown or eight reservations per UTC day suppresses a new request. Failed attempts consume a reservation. If a process crashes, check for live writers before removing a stale empty lock directory. Manual review bypasses the scheduled budget. There is at most one provider call per invocation in these modes. No raw logs, identifiers, timestamps or local reports are sent. Use a separate scheduler to invoke the CLI.
+
+**In development for v0.14.0** · [Adaptive review](fleet-adaptive.md#english) reads older ledgers. An `--adaptive` reservation adds a local `evidence_digest` that v0.13.0 rejects. The digest never goes to the model. Unchanged candidates may trigger an additional wait marked `unchanged_evidence`. The next successful fixed reservation restores the original fields. Avoid mixing versions or deleting the ledger. [Verify forecasts offline](fleet-verify.md) using archived full reports.

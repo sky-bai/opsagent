@@ -2,6 +2,15 @@
 
 Released features are grouped by version. Future plans may change as we learn from users.
 
+## v0.14.0 · 开发中，尚未发布 / In development, unreleased
+
+[GitHub 里程碑 / Milestone](https://github.com/sky-bai/opsagent/milestone/6) · 当前正式版 / Latest release [v0.13.0](https://github.com/sky-bai/opsagent/releases/tag/v0.13.0)
+
+- [验证预测与质量报告 / Forecast verification and quality reporting](docs/fleet-verify.md) · #171, #177
+- [反证后反思与只读补查 / Reflection and read-only investigation](docs/fleet-reflect.md) · #172, #176
+- [异常生命周期与历史经验 / Incident lifecycle and memory](docs/fleet-incidents.md) · #173, #174
+- [自适应复核间隔 / Adaptive review cadence](docs/fleet-adaptive.md) · #175
+
 ## v0.13.0 · 业务故障核查 / Business investigation
 
 [下载与离线验收 / Download and verify v0.13.0](RELEASING.md)

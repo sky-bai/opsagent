@@ -75,7 +75,7 @@ func (v fleetEvidence) matches(kind string) int {
 
 type fleetInputs struct {
 	signals, state                            string
-	trends, propose, auto                     bool
+	trends, propose, auto, adaptive           bool
 	sites, confidence, bug                    bool
 	events, followFile, followCollector       string
 	depth                                     int

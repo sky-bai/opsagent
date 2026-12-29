@@ -32,6 +32,11 @@ sed -i "s|(monitor-ai.md|(https://github.com/sky-bai/opsagent/blob/$version/docs
 sed -i "s|(monitor.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/monitor.md)|g; s|(resources/rotation-recovery.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/resources/rotation-recovery.md)|g" "$stage/docs/cri-follow.md"
 mkdir -p "$stage/examples/fleet"
 cp examples/fleet/*.json "$stage/examples/fleet/"
+# Only the synthetic replay belongs in a public archive.
+mkdir -p "$stage/examples/fleet-verify/"{windows,reviews}
+cp examples/fleet-verify/{memory,checks}.json "$stage/examples/fleet-verify/"
+cp examples/fleet-verify/windows/orders.json "$stage/examples/fleet-verify/windows/"
+cp examples/fleet-verify/reviews/first.json "$stage/examples/fleet-verify/reviews/"
 cp docs/fleet*.md "$stage/docs/"
 mkdir -p "$stage/examples/casebook/eval"
 cp examples/casebook/{orders.json,README.md} "$stage/examples/casebook/"
@@ -99,6 +104,14 @@ done
   ./opsagent fleet daily --dir "$work/daily" --date 2026-01-01 --format json |
     jq -e '.status == "partial" and .errors == 23 and .duplicate_windows == 19 and
       (.sources | length == 7) and .sources[0].service == "payments"'
+  for doc in docs/fleet-{verify,incidents,reflect,adaptive}.md; do
+    test -s "$doc"
+  done
+  ./opsagent fleet verify --dir examples/fleet-verify/windows --reviews examples/fleet-verify/reviews \
+    --memory examples/fleet-verify/memory.json --environment lab --checks examples/fleet-verify/checks.json |
+    jq -e '.root_cause == "unknown" and .quality.contradicted == 1 and .quality.reflections == 1 and
+      (.results[0].investigation.steps | length == 3) and .results[0].memory[0].id == "KB-1401" and
+      .incidents[0].recurrences == 1'
   test -s examples/casebook/README.md
   ./opsagent casebook search --file examples/casebook/orders.json \
     --env lab --service orders-api --as-of 2026-01-01T00:00:00Z --signals latency,http |

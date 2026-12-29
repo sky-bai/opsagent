@@ -199,7 +199,13 @@ func proposeFleet(ctx context.Context, r fleetReport, in fleetInputs, mode strin
 	}
 	p.Gate = "manual"
 	if in.auto {
-		gate, err := reserveFleetReview(in.state, r.End, now)
+		var gate string
+		var err error
+		if in.adaptive {
+			gate, err = reserveFleetReviewSlot(in.state, r.End, now, adaptiveFleetCadence(r, facts))
+		} else {
+			gate, err = reserveFleetReview(in.state, r.End, now)
+		}
 		if err != nil {
 			return nil, err
 		}

@@ -122,6 +122,21 @@ type dailyObservation struct {
 type dailyTimeline map[dailyPair]map[int]dailyObservation
 
 func (r *fleetDailyReport) collect(ctx context.Context, dir string) error {
+	timeline := dailyTimeline{}
+	err := walkFleetExports(ctx, dir, fleetMaxBytes, func(path string) error {
+		data, err := readExport(path, readFleet)
+		if err != nil {
+			return err
+		}
+		return r.add(data, timeline)
+	})
+	if err != nil {
+		return err
+	}
+	return r.summarize(timeline)
+}
+
+func walkFleetExports(ctx context.Context, dir string, maxFile int64, visit func(string) error) error {
 	dir = filepath.Clean(dir)
 	info, err := os.Lstat(dir)
 	if err != nil || !info.IsDir() {
@@ -140,7 +155,6 @@ func (r *fleetDailyReport) collect(ctx context.Context, dir string) error {
 	if (err != nil && !errors.Is(err, io.EOF)) || len(entries) > fleetDailyEntries {
 		return errDailyDir
 	}
-	timeline := dailyTimeline{}
 	var bytes int64
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
@@ -153,18 +167,14 @@ func (r *fleetDailyReport) collect(ctx context.Context, dir string) error {
 			continue
 		}
 		file, err := entry.Info()
-		if err != nil || !file.Mode().IsRegular() || file.Size() > fleetMaxBytes {
+		if err != nil || !file.Mode().IsRegular() || file.Size() > maxFile {
 			return errDailyDir
 		}
 		bytes += file.Size()
 		if bytes > fleetDailyBytes {
 			return errDailyDir
 		}
-		data, err := readExport(filepath.Join(dir, entry.Name()), readFleet)
-		if err != nil {
-			return err
-		}
-		if err := r.add(data, timeline); err != nil {
+		if err := visit(filepath.Join(dir, entry.Name())); err != nil {
 			return err
 		}
 	}
@@ -172,7 +182,7 @@ func (r *fleetDailyReport) collect(ctx context.Context, dir string) error {
 	if err != nil || !after.ModTime().Equal(opened.ModTime()) {
 		return errDailyDir
 	}
-	return r.summarize(timeline)
+	return nil
 }
 
 func (r *fleetDailyReport) add(f fleetExport, timeline dailyTimeline) error {
