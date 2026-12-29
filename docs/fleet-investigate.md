@@ -2,6 +2,8 @@
 
 [English](#english) · [指纹与恶化判定](fleet-investigate-episodes.md) · [传播与影响](fleet-investigate-impact.md) · [工具、预算与审计](fleet-investigate-tools.md) · [虚构样例](../examples/fleet/investigate.json)
 
+[VictoriaLogs 指纹采集](fleet-investigate-victorialogs.md) · [钉钉事件摘要](fleet-investigate-notify.md) · [同窗离线对照](fleet-investigate-compare.md)
+
 ## 从源码离线试用
 
 在仓库根目录运行。使用已导出的匿名统计，无需模型、日志平台或群机器人。已安装的 v0.16.0 不含此子命令。
@@ -23,7 +25,7 @@ go run ./cmd/opsagent fleet investigate --file examples/fleet/investigate.json -
 
 ## 接入自己的匿名导出
 
-- 输入为单份 `schema: 1` JSON，最多 8 MiB、2,048 个事件。先由可信采集方生成稳定别名和完整的连续窗口。`minutes` 表示采样间隔，`series` 按来源、服务、匿名指纹分组。缺窗直接留空，不能伪造零值。该命令不连接线上日志平台。
+- 输入为单份 `schema: 1` JSON，最多 8 MiB、2,048 个事件。先由可信采集方生成稳定别名和完整的连续窗口。`minutes` 表示采样间隔，`series` 按来源、服务、匿名指纹分组。缺窗直接留空，不能伪造零值。`fleet investigate` 不连接线上日志平台。如需先采集可使用独立命令 `fleet collect`。
 - 可先只传 `series` 生成时间线。追加 `cases` 时，同步传入 `service`、`source`、`fingerprint`、`start`、`end`，严格匹配输出中的 `episode`。起止均为窗口结束时刻，分别取首次见错和最新一步（含确认恢复的窗口）。每次事件只接收一份 `evidence` 和可选 `feedback`。过期、重复或无对应事件的附件会拒绝整份输入。
 - `id` 由上述三种别名、首次见错时刻和采样间隔决定。每次重放应保留在途事件的首窗和必要历史。截掉首窗、改变采样间隔或更换别名可能重置身份，产生重复提醒或再次付费。文件、输出和审计目录都应按内部数据保护。
 - 观察 `cases[].impact` 的请求、失败、未知、`affected` 和证据缺口。`investigation.steps` 是实际读取的本地统计。传播图和影响统计来自全部输入，模型只选择调查顺序，无权执行任意查询、发送消息或修改业务。

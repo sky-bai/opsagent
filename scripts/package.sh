@@ -26,6 +26,7 @@ cp examples/incidents/device-command-polling/spans.jsonl "$stage/examples/incide
 mkdir -p "$stage/docs/assets" "$stage/scripts"
 cp docs/{cri-follow,discovery,rca-acceptance,review-quality,casebook-acceptance}.md "$stage/docs/"
 cp docs/assets/{discovery,discovery-mobile}.png "$stage/docs/assets/"
+cp scripts/{compare-investigations.py,test_compare_investigations.py} "$stage/scripts/"
 cp scripts/{check-discovery,review-quality,check-casebook,test_casebook,test_review_quality}.py "$stage/scripts/"
 sed -i "s|(monitor-ai.md|(https://github.com/sky-bai/opsagent/blob/$version/docs/monitor-ai.md|g" "$stage/docs/"{discovery,review-quality}.md
 # Keep the walkthrough usable offline, with links back to the tagged reference.
@@ -80,6 +81,9 @@ done
   test -s docs/review-quality.md
   test -s docs/casebook-acceptance.md
   test -s docs/fleet-rank.md
+  ./opsagent fleet collect --mode plan --config examples/fleet/collect.json |
+    jq -e 'length == 3 and .[0].source == "edge" and (.[0].query | contains("as p3"))'
+  OPSAGENT_COMPARE_BINARY="$PWD/opsagent" python3 scripts/test_compare_investigations.py
   ./opsagent fleet --file examples/fleet/windows.json --requests examples/fleet/review.json \
     --traces examples/fleet/traces.json --inventory examples/fleet/inventory.json --repair |
     jq -e '.root_cause == "unknown" and .ranking[0].service == "orders" and .ranking[0].score == 36 and .traces[0].status == "linked" and (.gaps | length > 0)'

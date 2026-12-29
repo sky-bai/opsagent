@@ -249,3 +249,98 @@ func TestFleetCaseNotificationOnlyCommitsVisibleLines(t *testing.T) {
 		}
 	}
 }
+
+func TestFleetCaseNotificationEvidenceTiming(t *testing.T) {
+	d, err := readExport(investigationExample, readInvestigation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview := func() investigationReport {
+		t.Helper()
+		r, err := d.prepare()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.replay(true)
+		for _, dec := range r.Decisions {
+			for _, private := range []string{"pattern-01", "pattern-02", "edge", "worker", "store", "billing", "dependency", "submit", r.Cases[0].ID} {
+				if strings.Contains(dec.Preview, private) {
+					t.Fatalf("private output %q", private)
+				}
+			}
+		}
+		return r
+	}
+	r := preview()
+	first, worse, final := r.Decisions[1].Preview, r.Decisions[7].Preview, r.Decisions[13].Preview
+	if !strings.Contains(first, "本窗已确认 1 个失败请求") || !strings.Contains(worse, "本窗已确认 2 个失败请求") || strings.Contains(first+worse, "事件样本") || strings.Contains(first+worse, "人工确认") {
+		t.Fatal("future evidence leaked or window impact lost", first, worse)
+	}
+	for _, want := range []string{"明确失败 3", "失败率75.0%", "观测跨度 65 分钟", "根因已人工确认", "结果未知 1，失败率未知", "请先核对缺失或冲突"} {
+		if !strings.Contains(final, want) {
+			t.Fatalf("missing %s in %s", want, final)
+		}
+	}
+	// An annotation with no recorded time cannot establish when it became known.
+	d.Series[0].Windows = append(d.Series[0].Windows, episode17Point(15, 1000, 0))
+	past := preview().Decisions[13].Preview
+	if strings.Contains(past, "根因已人工确认") || !strings.Contains(past, "当时的根因确认状态未知") {
+		t.Fatal(past)
+	}
+}
+
+func TestFleetCaseNotificationLiveAggregateMatchesPreview(t *testing.T) {
+	d, err := readExport(investigationExample, readInvestigation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Series = d.Series[:1]
+	d.Cases = d.Cases[:1]
+	d.Cases[0].Feedback = caseFeedback{}
+	o := caseNotifyOptions(t)
+	for _, n := range []int{2, 8} {
+		current := d
+		current.Series = []episodeSeries{d.Series[0]}
+		current.Series[0].Windows = current.Series[0].Windows[:n]
+		current.Cases[0].End = current.Series[0].Windows[n-1].End
+		// No per-window business attribution is available in these exports.
+		for i := range current.Series[0].Windows {
+			current.Series[0].Windows[i].Failed = nil
+		}
+		r, err := current.prepare()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.replay(true)
+		body := r.Decisions[n-1].Preview
+		for _, want := range []string{"事件样本去重后 4 个请求", "明确失败 3", "失败率75.0%", "疑似下游异常传播"} {
+			if !strings.Contains(body, want) {
+				t.Fatal(body)
+			}
+		}
+		var got string
+		if err := r.deliver(context.Background(), o, func(_ context.Context, text string) error { got = text; return nil }, r.End); err != nil || got != body {
+			t.Fatal(err, got, body)
+		}
+		if n == 8 && (!strings.Contains(body, "恶化 api") || strings.Contains(r.Decisions[1].Preview, "事件样本")) {
+			t.Fatal(r.Decisions)
+		}
+		if audit := caseNotifyAudit(t, o, r.End); audit.Preview != "" || audit.Status != "sent" {
+			t.Fatal(audit)
+		}
+	}
+}
+
+func TestFleetCaseNotificationRecoverySummary(t *testing.T) {
+	p := episode17Point
+	r := caseNotifyReport(t, p(1, 100, 20), p(2, 100, 0), p(3, 100, 0), p(4, 100, 0), p(5, 100, 0), p(6, 100, 0), p(7, 100, 0))
+	r.replay(true)
+	if !strings.Contains(r.Decisions[0].Preview, "请求影响未知") || !strings.Contains(r.Decisions[6].Preview, "观测跨度 20 分钟") || !strings.Contains(r.Decisions[6].Preview, "根因未确认") {
+		t.Fatal(r.Decisions)
+	}
+	gap := caseNotifyReport(t, p(1, 100, 20), p(5, 100, 0), p(6, 100, 0), p(7, 100, 0))
+	gap.replay(true)
+	if !strings.Contains(gap.Decisions[3].Preview, "采集有缺口") {
+		t.Fatal(gap.Decisions)
+	}
+}
