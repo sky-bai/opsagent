@@ -2,19 +2,16 @@
 
 This is a development preview. Plans describe intended work and may change with feedback. Dates and release numbers are not commitments.
 
-## Source preview · 源码预览
+## v0.11.0 · Evidence-led investigation / 按证据排查
 
-- [Adaptive VictoriaLogs investigation](docs/discovery.md#adaptive-read-only-investigation-source-builds-after-v0100) · 按请求证据选择应用事件和依赖耗时补查，记录停止原因。默认关闭，未包含在 v0.10.0 中。
-
-- [Model-led investigation](docs/monitor-ai.md#model-led-investigation) and [bounded follow-up checks](docs/monitor-ai.md#bounded-rounds) · 模型核查默认关闭。启用后默认查一项，可设为最多三项，每项使用不同工具。
-
-- [Automatic local incident reports](docs/incident-report.md) · 汇总告警影响、证据和下一步。可独立开启，无需模型。选用多项核查时默认生成报告。
-
-- [Fleet investigation loop](docs/fleet-loop.md#english) · 从脱敏元数据发现依赖，复用一次补证，按需核查最多三个方向。支持 Go 行级定位与人工确认后的案例检索。
-- [Fleet repair review](docs/fleet-repair.md#english) · 通过构建清单匹配部署版本，核对失败与成功请求内的依赖事件，生成附带复现前提的人工审核清单。
-- [Fleet observations](docs/fleet-inventory.md) · 就绪身份覆盖、[业务结果](docs/fleet-outcomes.md)与[时间精度](docs/fleet-precision.md)核查。
-
-- [Fleet triage and optional cloud review](docs/fleet.md#english) · 离线关联同窗错误、排列服务核查顺序并生成报告。可选用 Ollama Cloud 调整核查建议或[选择待补证的依赖方向](docs/fleet-investigation.md)。
+- [Casebook checks](examples/casebook#english) and [review costs](docs/review-quality.md#cost) · 解释缺失信号，检查过期与重叠覆盖，对比实际调用次数和词元用量。
+- [VictoriaLogs investigation](docs/discovery.md), [bounded model checks](docs/monitor-ai.md) and [local reports](docs/incident-report.md) · 可选择按规则只读补查，或让模型在已有证据上选择最多三项核查。故障报告可独立开启。
+- [Fleet triage](docs/fleet.md#english) and [evidence collection](docs/fleet-investigation.md#english) · 对齐多服务日志窗口，核实同窗报错，按需选择补证方向。
+- [Dependency discovery and history](docs/fleet-loop.md#english) · 从脱敏元数据发现依赖，结合 Go 行号、人工确认的案例和[部署记录](docs/fleet-repair.md)提出供审核的修复建议。
+- [Coverage gaps](docs/fleet-gaps.md#english) · 对照[就绪清单](docs/fleet-inventory.md)检查缺观测、零行和同身份的不同采集路径。
+- [Business failures](docs/fleet-business.md#english) · 识别 [2xx 业务失败](docs/fleet-outcomes.md)，根据服务码表区分拒绝与异常，按需核对本地 Go 常量。
+- [Cross-service traces](docs/fleet-trace.md#english) · 按明确的父子关系核对失败请求的下游调用，检查[时间精度](docs/fleet-precision.md)。
+- [Investigation ranking](docs/fleet-rank.md) · 综合样本、涉及范围、证据和持续时间排列核查顺序，公开各项分数。
 
 ## Available now · 当前可用
 

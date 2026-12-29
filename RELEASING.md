@@ -7,7 +7,7 @@ Choose a [release](https://github.com/sky-bai/opsagent/releases) and an empty di
 以下示例在 Linux x86-64 上运行。Apple 芯片的 Mac 将 `linux_amd64` 换成 `darwin_arm64`。务必逐步确认命令成功。校验值可以发现文件损坏。独立验证发布者身份还需要可信的外部凭据。
 
 ```sh
-version=v0.10.0
+version=v0.11.0
 base="https://github.com/sky-bai/opsagent/releases/download/$version"
 file="opsagent_$version"_linux_amd64.tar.gz
 curl -fLO "$base/SHA256SUMS" && curl -fLO "$base/$file" &&
@@ -15,7 +15,7 @@ curl -fLO "$base/SHA256SUMS" && curl -fLO "$base/$file" &&
   tar -xzf "$file" && ./opsagent -case slow
 ```
 
-Expect `orders-api`, a P95 increase from 120 to 3,200 ms and a database lead to investigate. Samples are synthetic. The program works without a model key. The SDK can be pinned in an external Go module with `go get github.com/sky-bai/opsagent/pkg/sdk@v0.10.0`.
+Expect `orders-api`, a P95 increase from 120 to 3,200 ms and a database lead to investigate. Samples are synthetic. The program works without a model key. The SDK can be pinned in an external Go module with `go get github.com/sky-bai/opsagent/pkg/sdk@v0.11.0`.
 
 The native archives include [mixed CRI logs](examples/cri#english), [business outcomes](examples/outcomes#english) and the [offline incident walkthrough](examples/incident) and its fictional files. From the unpacked directory, try `./opsagent diagnose --file examples/nginx/timed.jsonl --service orders-api --route /orders/:id --app-log examples/incident/app.jsonl --host-file examples/incident/host.json --db-snapshot examples/incident/db.json`. Linux live CPU and memory sampling requires procfs. Offline replay works on macOS too.
 
@@ -30,14 +30,38 @@ curl -fLO "$base/$image_file" &&
 ```
 
 ```sh
-docker load -i opsagent_v0.10.0_docker_linux_amd64.tar.gz
+docker load -i opsagent_v0.11.0_docker_linux_amd64.tar.gz
 docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
-  --security-opt=no-new-privileges=true ghcr.io/sky-bai/opsagent:v0.10.0 -case slow
+  --security-opt=no-new-privileges=true ghcr.io/sky-bai/opsagent:v0.11.0 -case slow
 ```
 
 镜像仅用于离线回放，无 Shell、系统 CA 证书包和默认可写数据目录。外部配置需单独只读挂载。`-serve` 仅监听容器内的回环地址，端口映射无法把它变成外部服务。镜像不包含模型或真实监控数据。Apple 芯片的 Mac 优先选原生程序包。
 
 ## Upgrade · 升级与回退
+
+原生压缩包包含 [Fleet 离线演示](docs/fleet-rank.md)。解压后执行下列命令。The native archives include all inputs for this offline example.
+
+```sh
+./opsagent fleet --file examples/fleet/windows.json --requests examples/fleet/review.json \
+  --traces examples/fleet/traces.json --inventory examples/fleet/inventory.json --repair --format text
+```
+
+**v0.11.0 · 多服务排查 / Fleet investigation**　先备份现有程序、配置和历史库。`fleet` 可以单独回放本地导出，不使用监控历史库。启用 `monitor --vl-investigate` 或 `--ai-investigate` 时使用新的私有 `--history`。前者需要应用事件和依赖字段的只读权限，后者从已采集的证据中选择核查方向。云端调用默认关闭，启用前请核对外发范围与预算。
+
+Back up your binary, configuration and history. The standalone `fleet` command reads exports without opening a monitor database. Use a fresh private journal when enabling adaptive VictoriaLogs queries or model-led discovery checks. Authorize the additional read scope for the former and check payloads and budgets before enabling paid cloud calls. Keep the prior binary, flags and matching history together.
+
+在[对应版本源码](https://github.com/sky-bai/opsagent/tree/v0.11.0)根目录运行离线示例。先读取虚构的末窗补证，最多核查三个方向，证据足够时提前停止。Run from the tagged source tree with Go 1.22+. Reuse one evidence export for up to three checks. The loop can stop early.
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
+  --topology examples/fleet/topology.json --evidence examples/fleet/evidence.json \
+  --requests examples/fleet/requests.json --repair \
+  --plan evidence-first --rounds 3 --review off --format text
+```
+
+核对 `orders` 的失败样本和 `payments` 的成功对照。去掉 `--format text` 检查 JSON 的 `ranking` 和 `repairs`。Look for Redis evidence on the failed `orders` sample and a slow MySQL call only on the successful `payments` sample. Omit `--format text` to inspect the JSON. The sample leaves `root_cause` at `unknown`.
+
+[业务码核对 / Business codes](docs/fleet-business.md) · [跨服务追踪 / Cross-service tracing](docs/fleet-trace.md) · [日志缺口 / Coverage gaps](docs/fleet-gaps.md) · [核查排序 / Ranking](docs/fleet-rank.md)
 
 **v0.10.0 · 本地故障知识库**　升级前备份配置和历史库。维持 v0.9.0 原有接口初诊参数、不开启案例库时，可以沿用同范围历史。首次启用或停用案例库、更换环境时，使用独立的 `--history` 文件。案例文件只在启动时读取，调整修订或撤销案例后重启。模型引用默认关闭，需在已启用的云端复核上另加 `--ai-case-references`。请先确认允许外发固定信号与临时引用。
 

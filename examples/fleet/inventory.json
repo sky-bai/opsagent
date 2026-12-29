@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:00:00Z",
+  "end": "2026-01-01T00:15:00Z",
+  "ready": ["shop", "billing", "index", "notifications", "exports"],
+  "mappings": [
+    {"identity": "shop", "service": "orders", "kind": "container"},
+    {"identity": "shop", "service": "catalog", "kind": "direct"},
+    {"identity": "billing", "service": "payments", "kind": "otel"},
+    {"identity": "index", "service": "search", "kind": "direct"},
+    {"identity": "notifications", "service": "mailer", "kind": "container"}
+  ]
+}

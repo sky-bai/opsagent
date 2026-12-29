@@ -58,6 +58,12 @@ func (r fleetReport) writeRepairReview(b *strings.Builder) {
 // Only fixed, anonymous counts may cross the optional cloud boundary.
 // Pointer fields distinguish absent observations from measured zeroes.
 type fleetObservationCounts struct {
+	Rejected         int  `json:"rejected,omitempty"`
+	Suspected        int  `json:"suspected_faults,omitempty"`
+	Unclassified     int  `json:"unclassified,omitempty"`
+	Linked           int  `json:"linked_requests,omitempty"`
+	Leads            int  `json:"same_id_only,omitempty"`
+	Gaps             int  `json:"gap_items,omitempty"`
 	Ready            *int `json:"ready,omitempty"`
 	CoveredAny       *int `json:"covered_any,omitempty"`
 	Sampled          int  `json:"sampled"`
@@ -68,6 +74,19 @@ type fleetObservationCounts struct {
 
 func (r fleetReport) observationCounts() *fleetObservationCounts {
 	var out fleetObservationCounts
+	out.Gaps = len(r.Gaps)
+	for _, v := range r.Business {
+		out.Rejected += v.Rejected
+		out.Suspected += v.Faults
+		out.Unclassified += v.Unclassified
+	}
+	for _, v := range r.Traces {
+		if v.Status == "linked" {
+			out.Linked++
+		} else if len(v.ObservedPeers) > 0 {
+			out.Leads++
+		}
+	}
 	if r.Inventory != nil {
 		out.Ready = &r.Inventory.Ready
 		out.CoveredAny = &r.Inventory.CoveredAny

@@ -2,7 +2,7 @@
 
 [English](#english) · [接口发现](discovery.md) · [模型与预算](monitor-ai.md#model-led-investigation)
 
-源码预览，v0.10.0 未包含此功能。给 CRI 或 VictoriaLogs 发现命令添加 `--discovery-rca --incident-report`。当窗口为 `ready` 且存在本窗告警时，OpsAgent 在事件 JSON 中生成一份 `incident_report`。报告在本地生成，无需密钥，不额外查日志、请求模型或通知第三方。只有观察项、未恢复旧告警或数据不完整时不生成。历史记录接近大小上限时，优先保留原始观测，报告可能省略。
+v0.11.0 起可用。给 CRI 或 VictoriaLogs 发现命令添加 `--discovery-rca --incident-report`。当窗口为 `ready` 且存在本窗告警时，OpsAgent 在事件 JSON 中生成一份 `incident_report`。报告在本地生成，无需密钥，不额外查日志、请求模型或通知第三方。只有观察项、未恢复旧告警或数据不完整时不生成。历史记录接近大小上限时，优先保留原始观测，报告可能省略。
 
 ## 离线试读
 
@@ -43,7 +43,7 @@ PY
 
 ## English
 
-This source preview is not in v0.10.0. Add `--discovery-rca --incident-report` to CRI or VictoriaLogs discovery. A ready window with a current alert gets one local `incident_report` inside the event JSON. Generating it adds no log reads, model calls or notifications. Watches alone, unresolved prior alerts alone and incomplete windows produce no report. The journal may omit a summary to preserve observations near its size limit.
+Available since v0.11.0. Add `--discovery-rca --incident-report` to CRI or VictoriaLogs discovery. A ready window with a current alert gets one local `incident_report` inside the event JSON. Generating it adds no log reads, model calls or notifications. Watches alone, unresolved prior alerts alone and incomplete windows produce no report. The journal may omit a summary to preserve observations near its size limit.
 
 Run the [offline example](#离线试读) from the repository root with Go, cached dependencies and Python 3. It reads temporary fictional CRI data with no business policy and prints a Chinese report. Expect two alerting routes. The focused route has 19 requests, all HTTP 5xx, with a P95 of 2500 ms and a low-volume warning. Retry if the clock crossed a five-minute boundary.
 

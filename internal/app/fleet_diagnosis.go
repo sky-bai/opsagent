@@ -66,7 +66,11 @@ func (r fleetReport) localDiagnosis() fleetDiagnosis {
 		}
 		add("compare_traces", g.Services, "抽取同窗失败请求，对照调用链、共享依赖和成功样本。若链路无交集，分开排查。")
 	}
-	if latest.WithErrors > 0 {
+	if len(r.Ranking) > 0 && r.Ranking[0].Actionable > 0 {
+		q := r.Ranking[0]
+		d.Summary += fmt.Sprintf("优先核查 %s，样本 %d 条中 %d 条失败待核实。", q.Service, q.Sampled, q.Actionable)
+		add("inspect_service", []string{q.Service}, "对照业务码含义和追踪完整性，先区分业务拒绝与异常。")
+	} else if latest.WithErrors > 0 {
 		p := r.Priorities[0]
 		d.Summary += fmt.Sprintf("优先核查 %s，末窗 %d 行错误，连续 %d 窗观测到错误。", p.Service, p.LatestErrors, p.Streak)
 		add("inspect_service", []string{p.Service}, "按请求去重，对照失败与成功请求的业务结果和耗时，核实影响范围。")
@@ -122,6 +126,8 @@ type fleetQuery func(context.Context, []chatMessage) (string, *cloudUsage, strin
 func (r *fleetReport) diagnose(ctx context.Context, mode string, query fleetQuery) error {
 	r.Correlations = correlateFleet(*r)
 	r.Priorities = prioritizeFleet(*r)
+	r.Ranking = nil
+	r.rankInvestigations()
 	r.Diagnosis = r.localDiagnosis()
 	d := &r.Diagnosis
 	if mode != "preview" && mode != "ollama-cloud" {
@@ -195,6 +201,10 @@ func (r fleetReport) writeDiagnosis(b *strings.Builder) {
 	}
 	b.WriteString("服务核查队列（不代表业务影响等级）\n")
 	for i, p := range r.Priorities {
+		if i < len(r.Ranking) {
+			q := r.Ranking[i]
+			fmt.Fprintf(b, "核查分 %d（失败率 %d，范围 %d，持续 %d，证据 %d）  ", q.Score, q.RatePoints, q.ReachPoints, q.DurationPoints, q.EvidencePoints)
+		}
 		fmt.Fprintf(b, "%d. %s [%s] 连续 %d 窗有错，依据 %s\n", i+1, p.Service, p.Level, p.Streak, strings.Join(p.Reasons, ", "))
 	}
 	if len(d.Preview) > 0 {

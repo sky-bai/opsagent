@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml"><img src="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.10.0"><img src="https://img.shields.io/badge/release-v0.10.0-17615b" alt="Release v0.10.0"></a>
+  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.11.0"><img src="https://img.shields.io/badge/release-v0.11.0-17615b" alt="Release v0.11.0"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.22%2B-116785" alt="Go 1.22 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-475569" alt="Apache 2.0"></a>
 </p>
@@ -31,16 +31,25 @@ Order API P95 jumps **from 120 ms to 3,200 ms** while CPU sits at 32%. Where wou
 With Go 1.22 or later, run this from any directory. Go downloads the release and its dependencies from the module source. Diagnosis runs locally with a built-in snapshot and offline rules.
 
 ```sh
-go run github.com/sky-bai/opsagent/cmd/opsagent@v0.10.0 -case slow
+go run github.com/sky-bai/opsagent/cmd/opsagent@v0.11.0 -case slow
 ```
 
-Alternatively, [download v0.10.0](https://github.com/sky-bai/opsagent/releases/tag/v0.10.0), [verify and unpack the archive](RELEASING.md), then run `./opsagent -case slow`. See the [guide for that release](https://github.com/sky-bai/opsagent/blob/v0.10.0/docs/guide.en.md).
+Alternatively, [download v0.11.0](https://github.com/sky-bai/opsagent/releases/tag/v0.11.0), [verify and unpack the archive](RELEASING.md), then run `./opsagent -case slow`. See the [guide for that release](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/guide.en.md).
 
-**New in v0.10.0** · [Retrieve reviewed incidents locally](examples/casebook#english) by service, environment and current evidence. [Offline evaluation and metrics](docs/casebook-acceptance.md#english).
+**New in v0.11.0 · [Investigate multiple services](docs/fleet.md#english)** Run this offline example from the source repository root. Compare errors across [seven fictional services](examples/fleet/windows.json) and check failed requests against successful ones. No API key is required.
 
-**Source preview** · [Fleet triage](docs/fleet.md#english) groups errors by window, ranks services and suggests checks for [seven fictional services](examples/fleet/windows.json). Run offline by default. Optionally [collect evidence](docs/fleet-investigation.md#english) and [investigate in rounds](docs/fleet-loop.md#english) with dependency discovery, Go frame lookup and reviewed history. [Check deployed revisions and request spans](docs/fleet-repair.md#english) before reviewing conditional fixes and regression tests.
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
+  --requests examples/fleet/requests.json --repair --format text
+```
 
-[Measure log coverage by ready identity](docs/fleet-inventory.md#english) · [Detect business failures in 2xx responses](docs/fleet-outcomes.md#english) · [Check timestamp precision](docs/fleet-precision.md)
+Two services log errors in the final window. Start with `orders`, where Redis evidence overlaps the failed sample. The slow call in `payments` appears only in the successful sample. [Inspect the ranking](docs/fleet-rank.md) and [review the proposed checks](docs/fleet-repair.md#english). No application code is changed.
+
+- [Compare ready identities](docs/fleet-inventory.md#english) and [find logging gaps](docs/fleet-gaps.md#english), including missing observations, zero rows and gaps hidden by a second collection path.
+- [Check HTTP 2xx outcomes](docs/fleet-outcomes.md#english), [distinguish expected rejections from faults](docs/fleet-business.md#english) with reviewed codes and [trace failed requests across services](docs/fleet-trace.md#english). Account for [timestamp precision](docs/fleet-precision.md).
+- [Collect scoped evidence](docs/fleet-investigation.md#english) and [check dependencies, Go locations and reviewed history](docs/fleet-loop.md#english) over multiple rounds. Cloud review is opt-in.
+
+**Incident knowledge base** · [Search cases, explain misses and check expiration](examples/casebook#english) · [Offline evaluation](docs/casebook-acceptance.md#english) · [Local incident reports](docs/incident-report.md#english)
 
 **Route diagnosis** · [Inspect route evidence and next checks](docs/rca-acceptance.md#english). Add `--discovery-rca` to [discovery](docs/discovery.md#english) with a fresh history file. Cloud review is opt-in.
 
@@ -50,7 +59,7 @@ Alternatively, [download v0.10.0](https://github.com/sky-bai/opsagent/releases/t
 
 **Nginx monitoring** · [Rank slow routes and plot latency over time](docs/monitor.md#english). Use `--api-p95-ms` for persistent latency. [Start a fresh Nginx history file when upgrading](RELEASING.md).
 
-**Combine local evidence.** Use the [v0.10.0 incident walkthrough](examples/incident#english) to compare Nginx windows, project logs to a small field set and correlate application events with Linux and database snapshots. The native archives include the fixtures.
+**Combine local evidence.** Use the [v0.11.0 incident walkthrough](examples/incident#english) to compare Nginx windows, project logs to a small field set and correlate application events with Linux and database snapshots. The native archives include the fixtures.
 
 **Case 001.** [Why did the API wait another 650 ms after the print result became readable?](examples/incidents/device-command-polling#english) Replay a fictional request from a source checkout and compare its spans with the job timeline.
 
@@ -80,7 +89,7 @@ Change the `-case` value above. Append `-json` to inspect the ordered `evidence`
 
 ### From source
 
-[v0.10.0](CHANGELOG.md#v0100) includes `drill`, `replan` and `team` in the CLI. Build the [standalone MCP example](examples/mcp-stdio) separately with Go 1.25+. Compare two plans on the same fictional incident.
+[v0.11.0](CHANGELOG.md#v0110) includes `drill`, `replan` and `team` in the CLI. Build the [standalone MCP example](examples/mcp-stdio) separately with Go 1.25+. Compare two plans on the same fictional incident.
 
 ```sh
 git clone https://github.com/sky-bai/opsagent.git
@@ -129,7 +138,7 @@ In `missing`, OpsAgent tried to read `logs`, `db` and `sql` but found no data. A
 
 ## Go SDK preview
 
-In an external module, run `go get github.com/sky-bai/opsagent/pkg/sdk@v0.10.0`. Pass the original JSON bytes to `sdk.New().DiagnoseJSON(ctx, raw)`. Check the error before reading `report.Missing` and `report.Findings`. [Complete example](examples/sdk-client/main.go) · [Custom sources](docs/guide.en.md#custom-metric-sources)
+In an external module, run `go get github.com/sky-bai/opsagent/pkg/sdk@v0.11.0`. Pass the original JSON bytes to `sdk.New().DiagnoseJSON(ctx, raw)`. Check the error before reading `report.Missing` and `report.Findings`. [Complete example](examples/sdk-client/main.go) · [Custom sources](docs/guide.en.md#custom-metric-sources)
 
 | Question | Runnable examples |
 | --- | --- |

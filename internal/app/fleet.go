@@ -64,6 +64,10 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
+	Business      []fleetBusinessReview `json:"business,omitempty"`
+	Traces        []fleetTraceReview    `json:"traces,omitempty"`
+	Gaps          []fleetGap            `json:"gaps,omitempty"`
+	Ranking       []fleetRank           `json:"ranking,omitempty"`
 	Inventory     *fleetInventoryReport `json:"inventory,omitempty"`
 	Outcomes      []fleetOutcomeSummary `json:"outcomes,omitempty"`
 	Versions      []fleetVersion        `json:"versions,omitempty"`
@@ -203,6 +207,15 @@ func (r fleetReport) text(out io.Writer) error {
 	r.writeDiagnosis(&b)
 	r.writeInvestigation(&b)
 	r.writeRepairReview(&b)
+	for _, v := range r.Business {
+		v.writeText(&b)
+	}
+	for _, v := range r.Traces {
+		v.writeText(&b)
+	}
+	for _, v := range r.Gaps {
+		v.writeText(&b)
+	}
 	b.WriteString("由早到晚显示错误行/带级别行/总行数，— 表示缺少观测。\n")
 	for _, s := range r.Services {
 		fmt.Fprintf(&b, "%s [%s] %s  ", s.Service, s.Source, s.State)
@@ -230,6 +243,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	var inputs fleetInputs
 	singleString(fs, &inputs.deployments, "deployments", "末窗镜像和可选构建映射 JSON，与 --repo 一起使用")
 	singleString(fs, &inputs.inventory, "inventory", "本地就绪身份与日志来源映射 JSON")
+	singleString(fs, &inputs.traces, "traces", "末窗跨服务调用记录，需配合 --requests")
 	singleString(fs, &inputs.requests, "requests", "末窗匿名请求与依赖事件 JSON")
 	fs.BoolVar(&inputs.repair, "repair", false, "生成仅供人工审核的修改建议和回归测试，不写代码")
 	rounds := "1"
@@ -257,8 +271,11 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if (rounds != "1" || inputs.evidenceFirst) && inputs.file == "" && inputs.collector == "" {
 		return errors.New("多轮核查或优先补证需要 --collector 或 --evidence")
 	}
-	if inputs.repo != "" && inputs.frames == "" && inputs.deployments == "" || inputs.deployments != "" && inputs.repo == "" {
-		return errors.New("请配合 --frames 或 --deployments 使用 --repo，部署匹配需要指定仓库")
+	if inputs.traces != "" && inputs.requests == "" {
+		return errors.New("请配合 --requests 使用 --traces")
+	}
+	if inputs.repo != "" && inputs.frames == "" && inputs.deployments == "" && inputs.requests == "" || inputs.deployments != "" && inputs.repo == "" {
+		return errors.New("请配合 --frames、--requests 或 --deployments 使用 --repo，部署匹配需要指定仓库")
 	}
 	if (inputs.book == "") != (inputs.environment == "") {
 		return errors.New("请同时指定 --casebook 与 --environment")

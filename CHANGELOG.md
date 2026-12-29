@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.11.0
+
+**多服务故障排查与证据核查 · Fleet investigation and evidence review**
+
+[用七个虚构服务离线复现](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/fleet.md) · [English walkthrough](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/fleet.md#english)
+
+从同窗报错开始，核对请求、部署版本和日志覆盖，再决定先查什么。Run from the tagged source tree with Go 1.22+ and no model key.
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
+  --requests examples/fleet/requests.json --repair --format text
+```
+
+- [多服务排查](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/fleet-investigation.md) · `fleet` 对齐时间窗、关联同窗错误并生成核查队列。可选[多轮补证与历史案例](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/fleet-loop.md)。Compare aligned exports, check competing explanations and use dependency metadata or reviewed history to guide follow-ups.
+- [部署与修复核查](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/fleet-repair.md) · 核对本地版本、Go 调用位置和成功对照，再生成有条件的修复建议。Compare build records, call sites and per-request evidence. Review the suggested reproduction and regression checks before changing code.
+- [日志缺口](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/fleet-gaps.md) · `--inventory` 按就绪身份去重，区分未映射、缺观测、零行和单条采集路径缺口。Inspect gaps even when another source covers the same identity.
+- [业务码核对](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/fleet-business.md) · 对 HTTP 2xx 内的业务失败按已审核规则分类，保留未分类结果。Use reviewed codes to separate rejections from faults and optionally check Go constants in a local repository.
+- [跨服务追踪](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/fleet-trace.md) · `--traces` 配合 `--requests` 沿明确的父子关系核对下游调用。Follow explicit span links from failed requests and retain incomplete evidence separately.
+- [核查排序](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/fleet-rank.md) · 列出样本失败率、涉及范围、证据与持续时间的分项依据。Inspect the inputs behind the investigation order. Scores do not estimate root-cause probability.
+- [接口发现](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/discovery.md) · 可选 VictoriaLogs 只读补查、[模型选择核查工具](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/monitor-ai.md)和[本地故障报告](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/incident-report.md)。Opt into evidence-driven source queries or bounded model checks on existing data. Local reports work without a model.
+- [案例库巡检](https://github.com/sky-bai/opsagent/tree/v0.11.0/examples/casebook) · `casebook search --explain` 解释未命中，`casebook audit` 检查有效期和覆盖重叠。Explain missing signals, audit reviewed cases and [compare actual review costs](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/review-quality.md#cost).
+
+**升级与限制 · Upgrade and limits**　备份程序、配置和历史库。启用 `--vl-investigate` 或 `--ai-investigate` 时使用新的私有历史库。云端调用默认关闭，开启后可能计费。Back up the binary, configuration and history. Use fresh private history when enabling adaptive VictoriaLogs or model-led checks. Review permissions and costs before enabling external calls. [Upgrade guide](https://github.com/sky-bai/opsagent/blob/v0.11.0/RELEASING.md)
+
 ## v0.10.0
 
 **故障知识库与受控引用 · Reviewed incident retrieval**
