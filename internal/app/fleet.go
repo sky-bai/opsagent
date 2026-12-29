@@ -64,6 +64,9 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
+	Versions      []fleetVersion      `json:"versions,omitempty"`
+	RequestChecks []fleetRequestCheck `json:"request_checks,omitempty"`
+	Repairs       []fleetRepair       `json:"repairs,omitempty"`
 	Discovered    []fleetEdge         `json:"discovered,omitempty"`
 	Locations     []fleetLocation     `json:"locations,omitempty"`
 	History       []fleetRecall       `json:"history,omitempty"`
@@ -194,6 +197,7 @@ func (r fleetReport) text(out io.Writer) error {
 	fmt.Fprintf(&b, "末窗有观测 %d 个，有日志 %d 个，级别完整 %d 个，有错误 %d 个。\n", latest.Reported, latest.Nonempty, latest.Full, latest.WithErrors)
 	r.writeDiagnosis(&b)
 	r.writeInvestigation(&b)
+	r.writeRepairReview(&b)
 	b.WriteString("由早到晚显示错误行/带级别行/总行数，— 表示缺少观测。\n")
 	for _, s := range r.Services {
 		fmt.Fprintf(&b, "%s [%s] %s  ", s.Service, s.Source, s.State)
@@ -219,13 +223,16 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	format := "json"
 	review := "off"
 	var inputs fleetInputs
+	singleString(fs, &inputs.deployments, "deployments", "末窗镜像和可选构建映射 JSON，与 --repo 一起使用")
+	singleString(fs, &inputs.requests, "requests", "末窗匿名请求与依赖事件 JSON")
+	fs.BoolVar(&inputs.repair, "repair", false, "生成仅供人工审核的修改建议和回归测试，不写代码")
 	rounds := "1"
 	plan := "model-first"
 	singleString(fs, &plan, "plan", "model-first（默认）或 evidence-first（先补证，再按命中服务数选择）")
 	singleString(fs, &rounds, "rounds", "核查轮数 1–3，默认 1，需补证源，云端每轮至多一次付费请求")
 	singleString(fs, &inputs.metadata, "discover", "本地环境键名和链路对端别名 JSON")
 	singleString(fs, &inputs.frames, "frames", "末窗 Go 帧 JSON")
-	singleString(fs, &inputs.repo, "repo", "与帧对应的可信本地 Git 仓库根目录")
+	singleString(fs, &inputs.repo, "repo", "与部署或栈帧对应的可信本地 Git 仓库根目录")
 	singleString(fs, &inputs.book, "casebook", "已人工复核的历史案例库")
 	singleString(fs, &inputs.environment, "environment", "案例检索范围，与 --casebook 一起使用")
 	singleString(fs, &inputs.topology, "topology", "可选服务依赖映射文件")
@@ -244,8 +251,11 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if (rounds != "1" || inputs.evidenceFirst) && inputs.file == "" && inputs.collector == "" {
 		return errors.New("多轮核查或优先补证需要 --collector 或 --evidence")
 	}
-	if inputs.repo != "" && inputs.frames == "" || (inputs.book == "") != (inputs.environment == "") {
-		return errors.New("请检查 --repo 与 --frames、--casebook 与 --environment 的组合")
+	if inputs.repo != "" && inputs.frames == "" && inputs.deployments == "" || inputs.deployments != "" && inputs.repo == "" {
+		return errors.New("请配合 --frames 或 --deployments 使用 --repo，部署匹配需要指定仓库")
+	}
+	if (inputs.book == "") != (inputs.environment == "") {
+		return errors.New("请同时指定 --casebook 与 --environment")
 	}
 	inputs.rounds = int(rounds[0] - '0')
 	if review != "off" && review != "preview" && review != "ollama-cloud" {

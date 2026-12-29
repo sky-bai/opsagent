@@ -11,7 +11,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -40,6 +39,10 @@ var (
 // Read only the pinned, committed tree. Never build the repository or open
 // stack paths from the working directory, including symlinks and dirty files.
 func locateFleetCode(ctx context.Context, r fleetReport, path, repo string) ([]fleetLocation, error) {
+	return locateVersionedFleetCode(ctx, r, path, repo, nil)
+}
+
+func locateVersionedFleetCode(ctx context.Context, r fleetReport, path, repo string, versions []fleetVersion) ([]fleetLocation, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -72,24 +75,44 @@ func locateFleetCode(ctx context.Context, r fleetReport, path, repo string) ([]f
 	defer cancel()
 	var head string
 	var full bool
-	if repo != "" {
-		// Reject nested directories that would otherwise resolve to a parent repo.
-		if info, err := os.Lstat(filepath.Join(repo, ".git")); err == nil && (info.IsDir() || info.Mode().IsRegular()) {
-			parts := strings.Split(string(fleetGit(budget, repo, 256, "rev-parse", "--is-shallow-repository", "HEAD")), "\n")
-			if len(parts) == 3 && fleetRevision.MatchString(parts[1]) {
-				head = parts[1]
-				full = parts[0] == "false"
-			}
+	if fleetRepoRoot(repo) {
+		parts := strings.Split(string(fleetGit(budget, repo, 256, "rev-parse", "--is-shallow-repository", "HEAD")), "\n")
+		if len(parts) == 3 && fleetRevision.MatchString(parts[1]) {
+			head = parts[1]
+			full = parts[0] == "false"
 		}
+	}
+	index := map[string]fleetVersion{}
+	for _, v := range versions {
+		index[v.Service] = v
 	}
 	out := make([]fleetLocation, 0, len(frames))
 	for _, f := range frames {
 		l := fleetLocation{fleetFrame: f}
+		v, found := index[f.Service]
 		switch {
+		case versions != nil && (!found || v.Status == "unknown"):
+			l.Status = "version_unknown"
+		case v.Status == "ambiguous" || v.Status == "conflict":
+			l.Status = v.Status
+		case versions != nil && f.Revision != "" && v.Revision != f.Revision:
+			l.Status = "revision_mismatch"
 		case repo == "":
 			l.Status = "frame_only"
 		case head == "":
 			l.Status = "source_unavailable"
+		case versions != nil:
+			// A build mapping can point to an object other than HEAD. Never
+			// fall back to the working copy if that exact commit is absent.
+			if !fleetRevision.MatchString(v.Revision) || string(fleetGit(budget, repo, 32, "cat-file", "-t", v.Revision)) != "commit\n" {
+				l.Status = "source_unavailable"
+				break
+			}
+			l.Revision = v.Revision
+			l.resolve(budget, repo, v.Revision, full)
+			if l.Status == "revision_matched" && v.Status == "tag_candidate" {
+				l.Status = "tag_candidate"
+			}
 		case f.Revision != "" && f.Revision != head:
 			l.Status = "revision_mismatch"
 		default:
