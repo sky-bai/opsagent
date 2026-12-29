@@ -22,7 +22,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/notice-batch-windows.json \
 
 导出文件为 `schema: 1`。`start` 和 `end` 必须精确匹配窗口文件的**最后一窗**，左闭右开。`streams` 包含 1–256 项，每项填写服务 `service`、来源 `source` 和类型 `scope`。服务和来源必须出现在末窗且有数据。每个服务的每种类型只允许出现一次。文件上限 256 KiB，每个列表最多 2,048 条。重复键、未知字段、空值、不完整时间或错窗会使该文件校验失败。
 
-适配器在可信环境内将跟踪编号、方法、指令和任务编号分别替换为本窗临时整数 1–65,535。务必隔离租户、来源和协议，避免冲突。时间为相对窗口起点的整数微秒。禁止输入真实编号、请求、原文或凭据。样本必须说明范围，截断的查询无法证明唯一性。仅在同一编号空间内绑定回执。跨窗的任务需要适配器提供另一个能完整覆盖的窗口，不能伪造起点。
+适配器在可信环境内将跟踪编号、方法、指令和任务编号分别替换为本窗临时整数 1–65,535。务必隔离租户、来源和协议，避免冲突。时间为相对窗口起点的整数微秒。禁止输入真实编号、请求、原文或凭据。样本必须说明范围，截断的查询无法证明唯一性。仅在同一编号空间内绑定回执。跨窗时使用下文的连续窗口和共享别名映射，不能伪造起点。
 
 ### RPC 与业务码
 
@@ -43,6 +43,27 @@ go run ./cmd/opsagent fleet --file examples/fleet/notice-batch-windows.json \
 
 两类都接受明确的 `timeout` 事件。按事件时间处理乱序，重复事件去重。互斥结果或时序矛盾计入 `conflict`，缺起点计入 `orphan`。无终态时区分待确认、逾期未确认和明确超时。超时后收到真实结果按最终结果计数，另记 `late`。`late`、`retries`、`duplicates` 是补充计数，不与互斥结果相加。步骤成功只证明该步骤完成。
 
+## 跨窗追踪
+
+[前窗](../examples/fleet/terminal-history.json)里，`api` 在 UTC 00:09:58 和 00:09:59 分别下发一条指令。[末窗](../examples/fleet/terminal-current.json)里，`worker` 在 00:10:02 收到第一条的成功回执。第二条仍待确认。以下命令默认只用本地规则。
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/notice-batch-windows.json \
+  --terminal-evidence examples/fleet/terminal-current.json \
+  --terminal-history examples/fleet/terminal-history.json
+```
+
+| JSON 路径 | 样例结果 |
+| --- | --- |
+| `terminals[0].lifecycle` | 末窗单独看，回执缺少同窗起点，`orphan = 1`。 |
+| `terminal_carry[0].lifecycle` | 补上前窗起点后，`attempts = 2`、`success = 1`、`pending = 1`。 |
+
+**两组计数不能相加。** 同一条回执会出现在两种视角中。跨窗只跟踪末窗开始前尚未确定结果的尝试，包括已逾期或明确超时的尝试。历史上已经完成的尝试不再计入。进入下一窗本身不会触发 `late`。
+
+- 历史文件上限 256 KiB，使用 `schema: 1` 和 `windows` 数组。按时间顺序提供紧邻末窗的 1–2 个等长完整窗口。每窗格式与末窗相同，时间偏移从各自窗口起点计算。
+- 只有 `device` 和 `job` 支持跨窗。在可信适配器内为同一批窗口建立一致的 `id` 与 `attempt` 映射。对应流使用相同的临时 `link`，长度 16–64 个字符，只允许 ASCII 字母、数字、下划线和连字符。`link` 只标识这份映射，不能用它关联各窗独立编号的记录。
+- 每个历史窗口必须包含末窗中带 `link` 的全部流，且只能包含这些流。服务、来源、类型和回执来源必须一致，在窗口汇总里均有数据。即使没有新事件也要保留流并传 `"events":[]`。缺窗、错序、来源变更、映射不符或漏传流都会使校验失败。
+
 ## English
 
 Run the command above from source. The optional local `terminals` output supports JSON, text and Markdown. It never changes notifications, suppression, recovery or model inputs. The fixture produces four RPC groups with three matches and one timing-only observation, two device attempts with one successful and one overdue, and a job that times out before a successful retry.
@@ -52,3 +73,13 @@ Bind `schema: 1` and `start`/`end` to the final half-open window. Use 1–256 un
 For `rpc`, a unique reply must cover all sampled errors for that trace and method. An absent method permits fallback only for one group and one reply on that trace. `unique_trace` is part of `matched`. Timing alone cannot resolve several candidates. Only matches enter code classification. Configure exact method/code mappings per service. Missing rules, missing codes and transport failures remain distinct.
 
 For `device` and `job`, group events by ID and attempt. Use one start state from the table above. Mark acceptance or running as progress only. Optional receipt services must be present in the same window. An elapsed deadline does not establish failure. A real result arriving after timeout supersedes it and contributes to `late`. Count attempts separately from underlying tasks. A completed step cannot prove an entire workflow succeeded.
+
+### Tracking attempts across windows
+
+Run the `--terminal-history` example above with the [previous window](../examples/fleet/terminal-history.json) and [current window](../examples/fleet/terminal-current.json). It defaults to local rules. Two commands were sent just before the boundary. Only the first received a success receipt in the final window.
+
+`terminals[0].lifecycle` shows one orphan when viewed in isolation. `terminal_carry[0].lifecycle` resolves both starts and reports two attempts, one successful and one pending. **Do not add these counts.** Both views include the same receipt. Carry includes pending, overdue and explicitly timed-out attempts, excluding those already completed before the final window. Crossing a boundary alone does not mean the result is late.
+
+Use a `schema: 1` history file up to 256 KiB. Supply one or two full `windows`, oldest first, of equal length immediately before the final window. Each uses its own start for offsets. For `device` and `job`, keep the same alias mapping and attempt numbers across windows. Bind the corresponding streams with the same temporary `link` of 16–64 ASCII letters, digits, underscores or hyphens. Never reuse a link for independently numbered exports.
+
+Every previous window must contain exactly the linked streams from the final window. Keep the service, source, scope and receipt producer consistent. Each source must have observations in the fleet data. Supply `"events":[]` for a linked stream without events. Gaps, reordering, missing streams or mismatched bindings invalidate the history.

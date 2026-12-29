@@ -11,13 +11,15 @@ import (
 var errTerminalEvidence = errors.New("请检查末窗业务结果证据的时间、服务、来源、匿名编号、方法规则和事件类型，文件上限 256 KiB")
 
 type terminalDocument struct {
-	Schema  int              `json:"schema"`
-	Start   time.Time        `json:"start"`
-	End     time.Time        `json:"end"`
-	Streams []terminalStream `json:"streams"`
+	summaries []terminalReport
+	Schema    int              `json:"schema"`
+	Start     time.Time        `json:"start"`
+	End       time.Time        `json:"end"`
+	Streams   []terminalStream `json:"streams"`
 }
 
 type terminalStream struct {
+	Link           string             `json:"link,omitempty"`
 	Service        string             `json:"service"`
 	Source         string             `json:"source"`
 	Scope          string             `json:"scope"`
@@ -46,77 +48,93 @@ type terminalReport struct {
 	Lifecycle      *terminalLifecycle   `json:"lifecycle,omitempty"`
 }
 
-func (r fleetReport) inspectTerminals(path string) ([]terminalReport, error) {
-	return readExport(path, func(src io.Reader) ([]terminalReport, error) {
-		var doc terminalDocument
+func (r fleetReport) readTerminals(path string) (terminalDocument, error) {
+	return readExport(path, func(src io.Reader) (terminalDocument, error) {
 		raw, err := io.ReadAll(io.LimitReader(src, fleetMaxBytes+1))
-		if err != nil || len(raw) > fleetMaxBytes || decodeLocalDocument(raw, &doc, 7, false) != nil || doc.Schema != 1 || len(doc.Streams) < 1 || len(doc.Streams) > 256 ||
-			!doc.End.Equal(r.End) || !doc.Start.Equal(r.End.Add(-time.Duration(r.Minutes)*time.Minute)) {
+		if err != nil {
+			return terminalDocument{}, errTerminalEvidence
+		}
+		return r.parseTerminalDocument(raw)
+	})
+}
+
+func (r fleetReport) parseTerminalDocument(raw []byte) (terminalDocument, error) {
+	var doc terminalDocument
+	if len(raw) > fleetMaxBytes || decodeLocalDocument(raw, &doc, 7, false) != nil || doc.Schema != 1 || len(doc.Streams) < 1 || len(doc.Streams) > 256 ||
+		!doc.End.Equal(r.End) || !doc.Start.Equal(r.End.Add(-time.Duration(r.Minutes)*time.Minute)) {
+		return terminalDocument{}, errTerminalEvidence
+	}
+	summaries, err := r.summarizeTerminals(doc)
+	if err != nil {
+		return terminalDocument{}, err
+	}
+	doc.summaries = summaries
+	return doc, nil
+}
+
+func (r fleetReport) summarizeTerminals(doc terminalDocument) ([]terminalReport, error) {
+	type identity struct{ service, source string }
+	active := map[identity]*fleetWindow{}
+	for _, s := range r.Services {
+		last := s.Windows[len(s.Windows)-1]
+		if last != nil && last.Lines > 0 {
+			active[identity{s.Service, s.Source}] = last
+		}
+	}
+	window := doc.End.Sub(doc.Start).Microseconds()
+	seen := map[[2]string]bool{}
+	result := make([]terminalReport, 0, len(doc.Streams))
+	for _, s := range doc.Streams {
+		w := active[identity{s.Service, s.Source}]
+		key := [2]string{s.Service, s.Scope}
+		if w == nil || seen[key] || (s.Link != "" && (s.Scope == "rpc" || !terminalLinkPattern.MatchString(s.Link))) {
 			return nil, errTerminalEvidence
 		}
-		type identity struct{ service, source string }
-		active := map[identity]*fleetWindow{}
-		for _, s := range r.Services {
-			last := s.Windows[len(s.Windows)-1]
-			if last != nil && last.Lines > 0 {
-				active[identity{s.Service, s.Source}] = last
-			}
-		}
-		window := doc.End.Sub(doc.Start).Microseconds()
-		seen := map[[2]string]bool{}
-		result := make([]terminalReport, 0, len(doc.Streams))
-		for _, s := range doc.Streams {
-			w := active[identity{s.Service, s.Source}]
-			key := [2]string{s.Service, s.Scope}
-			if w == nil || seen[key] {
+		seen[key] = true
+		item := terminalReport{Service: s.Service, Scope: s.Scope}
+		peer := s.ReceiptService != "" || s.ReceiptSource != ""
+		switch s.Scope {
+		case "rpc":
+			if len(s.Errors) == 0 || len(s.Errors) > w.Errors || s.Replies == nil || s.Events != nil || peer {
 				return nil, errTerminalEvidence
 			}
-			seen[key] = true
-			item := terminalReport{Service: s.Service, Scope: s.Scope}
-			peer := s.ReceiptService != "" || s.ReceiptSource != ""
-			switch s.Scope {
-			case "rpc":
-				if len(s.Errors) == 0 || len(s.Errors) > w.Errors || s.Replies == nil || s.Events != nil || peer {
-					return nil, errTerminalEvidence
+			rpc, matched, err := matchTerminalRPC(s.Errors, s.Replies, window)
+			if err != nil {
+				return nil, err
+			}
+			codes, err := classifyTerminalCodes(s.Rules, matched)
+			if err != nil {
+				return nil, err
+			}
+			item.RPC, item.Codes = &rpc, &codes
+			sample := terminalSample{WindowErrors: w.Errors, ErrorRows: len(s.Errors), ReplyRows: len(s.Replies)}
+			for _, e := range s.Errors {
+				if e.Method != 0 {
+					sample.WithMethod++
 				}
-				rpc, matched, err := matchTerminalRPC(s.Errors, s.Replies, window)
-				if err != nil {
-					return nil, err
-				}
-				codes, err := classifyTerminalCodes(s.Rules, matched)
-				if err != nil {
-					return nil, err
-				}
-				item.RPC, item.Codes = &rpc, &codes
-				sample := terminalSample{WindowErrors: w.Errors, ErrorRows: len(s.Errors), ReplyRows: len(s.Replies)}
-				for _, e := range s.Errors {
-					if e.Method != 0 {
-						sample.WithMethod++
-					}
-				}
-				item.Sample = &sample
-			case "device", "job":
-				if len(s.Events) == 0 || s.Errors != nil || s.Replies != nil || s.Rules != nil {
-					return nil, errTerminalEvidence
-				}
-				if peer {
-					if s.Scope != "device" || active[identity{s.ReceiptService, s.ReceiptSource}] == nil {
-						return nil, errTerminalEvidence
-					}
-					item.ReceiptService = s.ReceiptService
-				}
-				life, err := analyzeTerminalEvents(s.Scope, s.Events, window)
-				if err != nil {
-					return nil, err
-				}
-				item.Lifecycle = &life
-			default:
+			}
+			item.Sample = &sample
+		case "device", "job":
+			if s.Events == nil || len(s.Events) == 0 && s.Link == "" || s.Errors != nil || s.Replies != nil || s.Rules != nil {
 				return nil, errTerminalEvidence
 			}
-			result = append(result, item)
+			if peer {
+				if s.Scope != "device" || active[identity{s.ReceiptService, s.ReceiptSource}] == nil {
+					return nil, errTerminalEvidence
+				}
+				item.ReceiptService = s.ReceiptService
+			}
+			life, err := analyzeTerminalEvents(s.Scope, s.Events, window)
+			if err != nil {
+				return nil, err
+			}
+			item.Lifecycle = &life
+		default:
+			return nil, errTerminalEvidence
 		}
-		return result, nil
-	})
+		result = append(result, item)
+	}
+	return result, nil
 }
 
 func writeTerminalReports(b *strings.Builder, items []terminalReport) {

@@ -44,6 +44,12 @@ func analyzeTerminalEvents(scope string, events []terminalEvent, windowUS int64)
 	if windowUS <= 0 || windowUS > 3_600_000_000 || len(events) > 2048 || (scope != "device" && scope != "job") {
 		return terminalLifecycle{}, errTerminalEvidence
 	}
+	return summarizeTerminalEvents(scope, events, windowUS)
+}
+
+// Input has already been bounded per upload. For a joined cohort the caller
+// translates each valid single-window offset onto a common time axis.
+func summarizeTerminalEvents(scope string, events []terminalEvent, windowUS int64) (terminalLifecycle, error) {
 	start, progress, success, failure, cancel := "sent", "accepted", "receipt_success", "receipt_failure", "receipt_cancelled"
 	if scope == "job" {
 		start, progress, success, failure, cancel = "queued", "running", "succeeded", "failed", "cancelled"

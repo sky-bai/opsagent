@@ -64,7 +64,10 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
-	Terminals     []terminalReport `json:"terminals,omitempty"`
+	Collection    *terminalCollection  `json:"terminal_collection,omitempty"`
+	Carry         []terminalCarry      `json:"terminal_carry,omitempty"`
+	Incident      *fleetIncidentReview `json:"incident_review,omitempty"`
+	Terminals     []terminalReport     `json:"terminals,omitempty"`
 	noticeCheck   *noticeDecision
 	noticeChecks  []*noticeDecision
 	Notification  *fleetNotice          `json:"notification,omitempty"`
@@ -218,6 +221,7 @@ func (r fleetReport) text(out io.Writer) error {
 		r.Inventory.writeText(&b)
 	}
 	writeTerminalReports(&b, r.Terminals)
+	r.writeIncident(&b)
 	r.writeDiagnosis(&b)
 	r.writeInvestigation(&b)
 	r.writeRepairReview(&b)
@@ -274,6 +278,10 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	}
 	fs := flag.NewFlagSet("fleet", flag.ContinueOnError)
 	var noticeMode, noticePath, noticeEvidencePath, terminalPath string
+	var collectorPath, historyPath, incidentMode string
+	singleString(fs, &collectorPath, "terminal-collector", "按末窗错误自动补查，指定可信本机程序绝对路径")
+	singleString(fs, &historyPath, "terminal-history", "连续前 1–2 窗未完成尝试，与 --terminal-evidence 配合")
+	singleString(fs, &incidentMode, "incident-review", "业务结果分级和根因候选：rules、preview、ollama-cloud")
 	singleString(fs, &terminalPath, "terminal-evidence", "末窗匿名 RPC、业务码、设备回执与异步任务证据，仅供本地分析")
 	singleString(fs, &noticeEvidencePath, "notice-evidence", "单服务或多服务末窗错误与业务结果汇总，仅用于通知前核查")
 	singleString(fs, &noticeMode, "notify", "preview 离线预览，dingtalk 加签群机器人（默认关闭）")
@@ -377,6 +385,21 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if noticeEvidencePath != "" && noticeMode == "" {
 		return errors.New("--notice-evidence 需配合 --notify 使用")
 	}
+	if collectorPath != "" && (terminalPath != "" || historyPath != "" || !validFleetCollector(collectorPath) || review == "preview" || noticeMode == "preview") {
+		return errors.New("--terminal-collector 需可信可执行绝对路径，不能与末窗文件、历史文件或其他预览模式混用")
+	}
+	if historyPath != "" && terminalPath == "" {
+		return errors.New("--terminal-history 需要 --terminal-evidence")
+	}
+	if incidentMode == "" && (collectorPath != "" || historyPath != "") {
+		incidentMode = "rules"
+	}
+	if incidentMode == "preview" && (review == "ollama-cloud" || noticeMode == "dingtalk" || inputs.collector != "" || inputs.followCollector != "") {
+		return errors.New("业务预览不可组合云端复核、真实通知或通用采集器")
+	}
+	if !slices.Contains([]string{"", "rules", "preview", "ollama-cloud"}, incidentMode) || incidentMode == "ollama-cloud" && (review != "off" || noticeMode != "" || inputs.collector != "" || inputs.followCollector != "") {
+		return errors.New("业务复核可选 rules、preview 或 ollama-cloud，云端模式需关闭其他复核、通知和通用采集器")
+	}
 	send, err := fleetNoticeSender(noticeMode, noticePath, review, inputs)
 	if err != nil {
 		return err
@@ -389,22 +412,46 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	report := data.analyze()
-	var terminals []terminalReport
+	var doc terminalDocument
+	var carry []terminalCarry
+	var collection *terminalCollection
 	if terminalPath != "" {
-		terminals, err = report.inspectTerminals(terminalPath)
+		doc, err = report.readTerminals(terminalPath)
 		if err != nil {
+			return err
+		}
+		if historyPath != "" {
+			carry, err = report.terminalHistory(historyPath, doc)
+			if err != nil {
+				return err
+			}
+		}
+	} else if collectorPath != "" {
+		var status terminalCollection
+		doc, status = report.collectTerminals(ctx, collectorPath)
+		collection = &status
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 	}
 	if err := report.investigate(ctx, inputs, review, queryFleetCloud); err != nil {
 		return err
 	}
-	// Keep observations out of cloud prompts and notification decisions.
+	// Raw terminal records never enter generic investigation or notifications.
+	terminals := doc.summaries
+	report.Collection, report.Carry = collection, carry
+	if incidentMode != "" {
+		report.Incident = report.reviewIncident(ctx, incidentMode, terminals, carry, queryFleetCloud)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
 	report.Terminals = terminals
-	if format == "markdown" && len(terminals) > 0 {
+	if format == "markdown" && (len(terminals) > 0 || report.Incident != nil) {
 		var b strings.Builder
 		b.WriteString("\n\n## 业务结果与执行状态\n\n")
 		writeTerminalReports(&b, terminals)
+		report.writeIncident(&b)
 		report.BugReport += b.String()
 	}
 	var deliveryErr error

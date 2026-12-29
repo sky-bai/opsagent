@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "windows": [
+    {
+      "schema": 1,
+      "start": "2026-01-01T00:05:00Z",
+      "end": "2026-01-01T00:10:00Z",
+      "streams": [
+        {
+          "service": "api",
+          "source": "app",
+          "scope": "device",
+          "receipt_service": "worker",
+          "receipt_source": "jobs",
+          "link": "demo-device-pair-01",
+          "events": [
+            {"id": 1, "attempt": 1, "at_us": 298000000, "state": "sent"},
+            {"id": 2, "attempt": 1, "at_us": 299000000, "state": "sent"}
+          ]
+        }
+      ]
+    }
+  ]
+}
