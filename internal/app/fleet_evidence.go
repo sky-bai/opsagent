@@ -125,7 +125,7 @@ func validFleetCollector(path string) bool {
 	return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0111 != 0
 }
 
-func runFleetCollector(ctx context.Context, path string, req fleetEvidenceRequest) ([]byte, error) {
+func runFleetCollector[T fleetEvidenceRequest | terminalRequest](ctx context.Context, path string, req T) ([]byte, error) {
 	if !validFleetCollector(path) {
 		return nil, errFleetEvidence
 	}
