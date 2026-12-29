@@ -30,6 +30,9 @@ cp scripts/{check-discovery,review-quality,check-casebook,test_casebook,test_rev
 sed -i "s|(monitor-ai.md|(https://github.com/sky-bai/opsagent/blob/$version/docs/monitor-ai.md|g" "$stage/docs/"{discovery,review-quality}.md
 # Keep the walkthrough usable offline, with links back to the tagged reference.
 sed -i "s|(monitor.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/monitor.md)|g; s|(resources/rotation-recovery.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/resources/rotation-recovery.md)|g" "$stage/docs/cri-follow.md"
+mkdir -p "$stage/examples/fleet"
+cp examples/fleet/*.json "$stage/examples/fleet/"
+cp docs/fleet*.md "$stage/docs/"
 mkdir -p "$stage/examples/casebook/eval"
 cp examples/casebook/{orders.json,README.md} "$stage/examples/casebook/"
 sed -i "s|(../../docs/monitor-ai.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/monitor-ai.md)|g" "$stage/examples/casebook/README.md"
@@ -69,6 +72,10 @@ done
   test -s docs/rca-acceptance.md
   test -s docs/review-quality.md
   test -s docs/casebook-acceptance.md
+  test -s docs/fleet-rank.md
+  ./opsagent fleet --file examples/fleet/windows.json --requests examples/fleet/review.json \
+    --traces examples/fleet/traces.json --inventory examples/fleet/inventory.json --repair |
+    jq -e '.root_cause == "unknown" and .ranking[0].service == "orders" and .ranking[0].score == 36 and .traces[0].status == "linked" and (.gaps | length > 0)'
   test -s examples/casebook/README.md
   ./opsagent casebook search --file examples/casebook/orders.json \
     --env lab --service orders-api --as-of 2026-01-01T00:00:00Z --signals latency,http |

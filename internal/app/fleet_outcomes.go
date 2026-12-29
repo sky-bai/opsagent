@@ -15,6 +15,7 @@ type fleetOutcomeFields struct {
 }
 
 type fleetOutcomePolicy struct {
+	fleetBusinessPolicy
 	Service      string `json:"service"`
 	SuccessCodes []int  `json:"success_codes"`
 }

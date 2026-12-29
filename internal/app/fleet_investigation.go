@@ -73,6 +73,7 @@ func (v fleetEvidence) matches(kind string) int {
 }
 
 type fleetInputs struct {
+	traces                                    string
 	inventory                                 string
 	deployments, requests                     string
 	repair                                    bool
@@ -108,8 +109,22 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 			return err
 		}
 	}
+	if r.Inventory != nil {
+		r.Gaps = discoverFleetGaps(*r)
+	}
 	if in.requests != "" {
-		r.RequestChecks, err = readFleetSamples(*r, in.requests, &r.Outcomes)
+		var sample fleetRequestExport
+		r.RequestChecks, err = loadFleetSamples(*r, in.requests, &r.Outcomes, &sample)
+		if err != nil {
+			return err
+		}
+		r.Business, err = inspectFleetBusiness(ctx, sample, in.repo)
+		if err != nil {
+			return err
+		}
+		if in.traces != "" {
+			r.Traces, err = inspectFleetTraces(*r, sample, in.traces)
+		}
 		if err != nil {
 			return err
 		}

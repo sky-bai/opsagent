@@ -63,10 +63,14 @@ func verifyFleetRequests(r fleetReport, path string) ([]fleetRequestCheck, error
 }
 
 func readFleetSamples(r fleetReport, path string, summary *[]fleetOutcomeSummary) ([]fleetRequestCheck, error) {
+	return loadFleetSamples(r, path, summary, nil)
+}
+
+func loadFleetSamples(r fleetReport, path string, summary *[]fleetOutcomeSummary, export *fleetRequestExport) ([]fleetRequestCheck, error) {
 	return readExport(path, func(src io.Reader) ([]fleetRequestCheck, error) {
 		var d fleetRequestExport
 		raw, err := io.ReadAll(io.LimitReader(src, fleetMaxBytes+1))
-		if err != nil || len(raw) > fleetMaxBytes || decodePolicy(raw, &d) != nil || d.Schema != 1 ||
+		if err != nil || len(raw) > fleetMaxBytes || decodeLocalDocument(raw, &d, 5, false) != nil || d.Schema != 1 ||
 			!d.End.Equal(r.End) || !d.Start.Equal(r.End.Add(-time.Duration(r.Minutes)*time.Minute)) ||
 			d.Requests == nil || d.Events == nil || len(d.Requests) > 1024 || len(d.Events) > 2048 {
 			return nil, errFleetRequests
@@ -78,6 +82,9 @@ func readFleetSamples(r fleetReport, path string, summary *[]fleetOutcomeSummary
 		checks, err := d.check(r)
 		if err == nil && summary != nil {
 			*summary = outcomes
+		}
+		if err == nil && export != nil {
+			*export = d
 		}
 		return checks, err
 	})

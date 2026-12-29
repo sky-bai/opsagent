@@ -62,7 +62,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 
 预览不调用模型。查看 `investigation.hypothesis.preview` 中的 `request_sample`。只有提供请求样本和补证源（`--evidence` 或 `--collector`）并显式开启 `--review ollama-cloud` 的假设选择，才可能发送这组统计。按依赖类别汇总失败、成功、未知请求数及失败和成功中的关联数。仅开启 `--repair` 不会发起模型调用。代码、标签、摘要、提交号、服务别名、请求编号及逐条时间区间均留在本地。完整本地报告可能含定位信息，分享前另行检查。云端请求可能计费，参见[轮次预算](fleet-loop.md#核查轮次)。
 
-启用云端核查前，请先在同一份静态输入上预览。`observations` 只包括可选的就绪和覆盖身份数、总样本数、未知数、2xx 业务失败数和精度受限事件数。它涵盖无错误日志的 HTTP 样本，`request_sample` 仅汇总有错误日志且可核对区间的请求。两者有重叠，不能相加。原始业务码、服务映射、时间戳和请求明细都不发送。即使模型停止核查，`--repair` 仍会为观察到的 2xx 业务失败生成核查项。
+启用云端核查前，请先在同一份静态输入上预览。`observations` 可含预期拒绝、疑似故障、未分类、完整关联请求、仅同编号线索和缺口条数，另含可选的就绪和覆盖身份数、总样本数、未知数、2xx 业务失败数和精度受限事件数。它涵盖无错误日志的 HTTP 样本，`request_sample` 仅汇总有错误日志且可核对区间的请求。两者有重叠，不能相加。原始业务码、服务映射、时间戳和请求明细都不发送。即使模型停止核查，`--repair` 仍会为观察到的 2xx 业务失败生成核查项。
 
 ## English
 
@@ -86,4 +86,4 @@ Read `request_checks` within each family. Deduplicated errors and slow calls lin
 
 The second command previews locally. When request samples and an evidence source are both present, only explicit cloud hypothesis selection can transmit `request_sample`. It contains per-family counts of failed, successful and unknown requests plus linked failures and successes. Service and request IDs, exact intervals, source and build metadata stay local. Check local output before sharing. Review [model costs and limits](fleet-loop.md#english) before opting in.
 
-Preview the same static inputs before opting in. The optional `observations` object contains only counts of ready and covered identities, samples, unknown outcomes, 2xx business failures and precision-limited events. It includes HTTP samples from quiet sources. Do not add it to the overlapping `request_sample` counts. Raw outcome codes, source mappings and intervals remain local. A model stop cannot suppress a local business check.
+Preview the same static inputs before opting in. The optional `observations` object may also count rejections, suspected failures, unclassified results, linked requests, same-ID leads and gap items. It includes counts of ready and covered identities, samples, unknown outcomes, 2xx business failures and precision-limited events. It includes HTTP samples from quiet sources. Do not add it to the overlapping `request_sample` counts. Raw outcome codes, source mappings and intervals remain local. A model stop cannot suppress a local business check.

@@ -2,7 +2,9 @@
 
 [English](#english) · [虚构窗口数据](../examples/fleet/windows.json)
 
-这是 v0.10.0 之后的源码功能。`fleet` 读取一份预先整理好的服务日志统计，默认离线生成核查报告。基础命令不访问日志平台。可选用 Ollama Cloud 调整核查顺序，或配置[依赖拓扑与自动补证](fleet-investigation.md)来核查假设。只有显式指定 `--collector` 才会启动外部采集器。输入是日志行数，同一个请求可能产生多条日志。
+从 v0.11.0 开始提供。`fleet` 读取一份预先整理好的服务日志统计，默认离线生成核查报告。基础命令不访问日志平台。可选用 Ollama Cloud 调整核查顺序，或配置[依赖拓扑与自动补证](fleet-investigation.md)来核查假设。只有显式指定 `--collector` 才会启动外部采集器。输入是日志行数，同一个请求可能产生多条日志。
+
+使用原生包可直接运行[联合示例](fleet-rank.md)，同时启用[业务码核查](fleet-business.md)、[跨服务追踪](fleet-trace.md)和[日志缺口发现](fleet-gaps.md)。
 
 ## 先运行示例
 
@@ -64,7 +66,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json --review ollama-c
 
 ## English
 
-This source feature comes after v0.10.0. Run the two commands above from the repository root for JSON (default) or text. The fictional file contains three consecutive five-minute windows starting at 00:00 UTC. The command reads a local file and runs offline by default. Optional cloud review can reorder checks. See [dependency mapping and hypothesis checks](fleet-investigation.md#english) for evidence files and trusted collectors. Only an explicit `--collector` launches an external program. One request can produce multiple log lines.
+Available since v0.11.0. See the [combined example in the native archives](fleet-rank.md#english). Run the two commands above from the repository root for JSON (default) or text. The fictional file contains three consecutive five-minute windows starting at 00:00 UTC. The command reads a local file and runs offline by default. Optional cloud review can reorder checks. See [dependency mapping and hypothesis checks](fleet-investigation.md#english) for evidence files and trusted collectors. Only an explicit `--collector` launches an external program. One request can produce multiple log lines.
 
 The output lists `service`, `source`, `state`, `next_check` and `windows` under `services`. Top-level `counts` groups services by state. Text mode shows errors, labeled lines and total lines in that order. A dash indicates a missing observation. The first applicable state wins. Within a state, rows sort by descending final error count, then ascending service name.
 

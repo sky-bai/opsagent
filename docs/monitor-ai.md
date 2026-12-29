@@ -96,7 +96,7 @@
 
 本节先介绍默认单项模式。要连续核查多种信号，请看[多轮核查](#bounded-rounds)。
 
-**v0.10.0 之后的源码预览，默认关闭。** 在已有授权的实时 CRI 或 VictoriaLogs 发现命令上，换用新的私有 `--history` 文件，再添加以下参数。不要同时指定 `--ai-case-references`、历史结束时间或回填。示例的两个名额由整个进程共享。
+**v0.11.0 起可用，默认关闭。** 在已有授权的实时 CRI 或 VictoriaLogs 发现命令上，换用新的私有 `--history` 文件，再添加以下参数。不要同时指定 `--ai-case-references`、历史结束时间或回填。示例的两个名额由整个进程共享。
 
 ```sh
 --discovery-rca --ai --ai-investigate --ai-provider ollama-cloud --ai-thinking max --ai-budget 2
@@ -148,7 +148,7 @@ OPSAGENT_LIVE_PROBE=ollama-cloud-max-competing go test -count=1 -v -run '^TestMo
 
 ## 多轮核查 · Bounded rounds
 
-源码预览。在实时发现命令上使用独立历史库并添加以下参数，须事先确认外发权限和费用。
+v0.11.0 起可用。在实时发现命令上使用独立历史库并添加以下参数，须事先确认外发权限和费用。
 
 ```sh
 --discovery-rca --ai --ai-investigate --ai-max-checks 3 --ai-budget 4 \
@@ -207,7 +207,9 @@ For [discovery review](discovery.md#optional-ai-review), `--cri-discover` and `-
 
 Discovery with `--ai` and a local casebook keeps the original model payload by default. Adding `--ai-case-references` requires `--ai --discovery-rca --casebook <file> --casebook-env <env>`. The existing request can then include fixed historical signal names and temporary handles only for matching candidates. Stable IDs, free text, scope labels and checks stay local. No match skips that route. An optional handle must belong to the primary candidate and cannot replace current evidence. One budgeted correction can reuse the handles. A subsequent decision cannot. Offline checks are in [discovery](discovery.md#ai-复核).
 
-### Choosing and checking a hypothesis (source preview after v0.10.0)
+<a id="choosing-and-checking-a-hypothesis-source-preview-after-v0100"></a>
+
+### Choosing and checking a hypothesis (v0.11.0)
 
 Use a fresh private history for live CRI or VictoriaLogs discovery and add the [flags above](#model-led-investigation). This opt-in excludes historical replay, backfill and `--ai-case-references`. After notification handling, the model can stop or select a local check for at most one eligible P95 alert. The first call sees marginal statistics only. HTTP and business checks cover the route window. Application, MySQL, Redis and RabbitMQ checks use up to three retained samples. Unknown observations stay separate. The optional VictoriaLogs read plan is independent. The model cannot execute commands, issue source queries or apply fixes.
 
