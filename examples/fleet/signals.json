@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:00:00Z",
+  "end": "2026-01-01T00:15:00Z",
+  "rows": [
+    {"service":"orders","window":1,"errors":5,"status_groups":[{"http_status":422,"count":2},{"grpc_code":4,"count":1},{"http_status":403,"count":1}]},
+    {"service":"orders","window":3,"errors":2,"invalid_input":2,"timeout":0,"rejected":0},
+    {"service":"payments","window":3,"errors":8,"invalid_input":0,"timeout":7,"rejected":0,"retries":6,"retry_operations":2},
+    {"service":"shipping","window":2,"errors":4,"invalid_input":0,"timeout":3,"rejected":0,"jobs_expected":4,"jobs_started":3,"jobs_failed":1}
+  ]
+}

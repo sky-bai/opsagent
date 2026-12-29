@@ -8,6 +8,10 @@
 
 v0.12.0　[业务分支 / Sites](fleet-sites.md) · [递归核查 / Follow-up](fleet-follow.md) · [事件归并 / Clustering](fleet-clusters.md) · [证据强度 / Confidence](fleet-confidence.md) · [报告 / Report](fleet-bug.md)
 
+**v0.13.0 源码预览**　[业务分类、定时任务与重试](fleet-patterns.md) · [跨窗趋势](fleet-trends.md) · [动态假设和异常触发](fleet-hypotheses.md) · [故障日报](fleet-daily.md)
+
+**v0.13.0 source preview** · [Error classes, scheduled jobs and retries](fleet-patterns.md#english) · [Trends](fleet-trends.md#english) · [Hypotheses and anomaly triggers](fleet-hypotheses.md#english) · [Daily reports](fleet-daily.md#english)
+
 ## 先运行示例
 
 在源码根目录执行。第一条输出 JSON，第二条使用便于阅读的文本格式。

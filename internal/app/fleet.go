@@ -64,6 +64,9 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
+	Patterns      []fleetPattern        `json:"patterns,omitempty"`
+	Trends        []fleetTrend          `json:"trends,omitempty"`
+	Proposal      *fleetProposal        `json:"proposal,omitempty"`
 	Sites         []fleetSite           `json:"sites,omitempty"`
 	Follow        *fleetFollow          `json:"follow,omitempty"`
 	Clusters      []fleetCluster        `json:"clusters,omitempty"`
@@ -212,6 +215,7 @@ func (r fleetReport) text(out io.Writer) error {
 	r.writeDiagnosis(&b)
 	r.writeInvestigation(&b)
 	r.writeRepairReview(&b)
+	r.writeBusinessAnalysis(&b)
 	for _, v := range r.Sites {
 		v.writeText(&b)
 	}
@@ -256,11 +260,19 @@ func (r fleetReport) text(out io.Writer) error {
 }
 
 func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "daily" {
+		return fleetDailyCLI(ctx, args[1:], out)
+	}
 	fs := flag.NewFlagSet("fleet", flag.ContinueOnError)
 	var path string
 	format := "json"
 	review := "off"
 	var inputs fleetInputs
+	singleString(fs, &inputs.signals, "signals", "各窗业务分类、任务及重试统计 JSON")
+	fs.BoolVar(&inputs.trends, "trends", false, "按服务列出跨窗趋势")
+	fs.BoolVar(&inputs.propose, "hypotheses", false, "为业务异常组合一条可证伪假设，默认离线")
+	fs.BoolVar(&inputs.auto, "auto-review", false, "仅达到异常门槛时复核，替代普通云端排序")
+	singleString(fs, &inputs.state, "review-state", "自动云端复核专用本地状态文件")
 	followDepth := ""
 	singleString(fs, &followDepth, "follow-depth", "递归补查深度 1–4，入口为第一层")
 	singleString(fs, &inputs.followFile, "follow-file", "本地递归补查文件")
@@ -294,6 +306,13 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	}
 	if !slices.Contains([]string{"1", "2", "3"}, rounds) || plan != "model-first" && plan != "evidence-first" {
 		return errors.New("请指定 --rounds 1、2 或 3，--plan model-first 或 evidence-first")
+	}
+	inputs.propose = inputs.propose || inputs.auto
+	if inputs.state != "" && !inputs.auto || inputs.auto && review == "ollama-cloud" && inputs.state == "" {
+		return errors.New("--review-state 仅供 --auto-review 使用，自动云端复核必须指定专用状态文件")
+	}
+	if inputs.propose && (rounds != "1" || plan != "model-first") {
+		return errors.New("业务假设只复核一次，请省略 --rounds 和 --plan")
 	}
 	inputs.evidenceFirst = plan == "evidence-first"
 	if (rounds != "1" || inputs.evidenceFirst) && inputs.file == "" && inputs.collector == "" {
