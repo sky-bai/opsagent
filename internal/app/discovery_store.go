@@ -32,7 +32,8 @@ type discoveryHistogram struct {
 }
 
 type discoverySlot struct {
-	Dependencies *dependencyWindow `json:",omitempty"`
+	Investigation *investigation    `json:",omitempty"`
+	Dependencies  *dependencyWindow `json:",omitempty"`
 
 	Coverage *eventCoverage         `json:",omitempty"`
 	Links    map[string][]eventLink `json:",omitempty"`

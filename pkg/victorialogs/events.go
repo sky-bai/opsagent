@@ -71,21 +71,36 @@ func (c Config) ReadEvents(ctx context.Context, start, end time.Time, field stri
 			return visit(at, key, level)
 		}
 	}
-	return c.readEvents(ctx, start, end, field, false, apply)
+	return c.readEvents(ctx, start, end, field, applicationEvents, apply)
 }
 
 // ReadDependencyEvents is ReadEvents with additional top-level dependency
 // fields in the same query. Events without a recognized dependency still
 // arrive, with an empty Dependency. Keys are transient. Discard results on error.
 func (c Config) ReadDependencyEvents(ctx context.Context, start, end time.Time, field string, visit func(time.Time, string, string, Dependency) error) (Stats, error) {
-	return c.readEvents(ctx, start, end, field, true, visit)
+	return c.readEvents(ctx, start, end, field, allEventsWithDependencies, visit)
 }
 
-func (c Config) readEvents(ctx context.Context, start, end time.Time, field string, dependencies bool, visit func(time.Time, string, string, Dependency) error) (Stats, error) {
+// ReadDependencies reads only recognized dependency kinds. The query never
+// includes a request identifier. Correlation must happen locally.
+func (c Config) ReadDependencies(ctx context.Context, start, end time.Time, field string, visit func(time.Time, string, string, Dependency) error) (Stats, error) {
+	return c.readEvents(ctx, start, end, field, dependencyEventsOnly, visit)
+}
+
+type eventMode uint8
+
+const (
+	applicationEvents eventMode = iota
+	allEventsWithDependencies
+	dependencyEventsOnly
+)
+
+func (c Config) readEvents(ctx context.Context, start, end time.Time, field string, mode eventMode, visit func(time.Time, string, string, Dependency) error) (Stats, error) {
 	var stats Stats
 	if err := ctx.Err(); err != nil {
 		return stats, err
 	}
+	dependencies := mode != applicationEvents
 	validate := c.ValidateTracking
 	if dependencies {
 		validate = c.ValidateDependencies
@@ -105,7 +120,7 @@ func (c Config) readEvents(ctx context.Context, start, end time.Time, field stri
 	ctx, cancel := context.WithTimeout(ctx, eventTimeout)
 	defer cancel()
 	var events []eventRow
-	err := c.fetch(ctx, c.eventQuery(start, end, field, dependencies), func(body io.Reader) error {
+	err := c.fetch(ctx, c.eventQuery(start, end, field, mode), func(body io.Reader) error {
 		limited := &io.LimitedReader{R: body, N: maxEventBytes + 1}
 		defer func() { stats.Bytes = maxEventBytes + 1 - limited.N }()
 		r := bufio.NewReaderSize(limited, applog.MaxLineBytes)
@@ -153,14 +168,17 @@ type eventVisitError struct{ cause error }
 func (eventVisitError) Error() string   { return "victorialogs: event visitor failed" }
 func (e eventVisitError) Unwrap() error { return e.cause }
 
-func (c Config) eventQuery(start, end time.Time, field string, dependencies bool) string {
+func (c Config) eventQuery(start, end time.Time, field string, mode eventMode) string {
 	q := strconv.Quote(c.Field) + ":=" + strconv.Quote(c.Service)
 	projection := "_time," + field + ",level," + c.Field
 	if c.Namespace != "" {
 		q += " AND " + strconv.Quote(c.NamespaceField) + ":=" + strconv.Quote(c.Namespace)
 		projection += "," + c.NamespaceField
 	}
-	if dependencies {
+	if mode == dependencyEventsOnly {
+		q += ` AND dependency:in("mysql","sql","db","redis","cache","rabbitmq","mq")`
+	}
+	if mode != applicationEvents {
 		projection += "," + strings.Join(dependencyFields, ",")
 	}
 	q += " AND NOT message:=" + strconv.Quote(c.Message) + " | fields " + projection
