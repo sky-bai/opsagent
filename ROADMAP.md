@@ -2,9 +2,9 @@
 
 This is a development preview. Plans describe intended work and may change with feedback. Dates and release numbers are not commitments.
 
-## v0.12.0 · Source preview / 源码预览
+## v0.12.0 · Failure investigation / 故障核查
 
-以下功能需从当前源码构建。For release downloads, use [v0.11.0](RELEASING.md).
+[下载与离线验收 / Download and verify v0.12.0](RELEASING.md)
 
 - [Go response sites](docs/fleet-sites.md) · `--sites` 从已核对的业务码常量定位候选返回分支。
 - [Cross-service follow-up](docs/fleet-follow.md) · `--follow-depth` 限定补查深度，入口计为第一层，最多四层。

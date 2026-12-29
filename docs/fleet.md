@@ -6,7 +6,7 @@
 
 使用原生包可直接运行[联合示例](fleet-rank.md)，同时启用[业务码核查](fleet-business.md)、[跨服务追踪](fleet-trace.md)和[日志缺口发现](fleet-gaps.md)。
 
-源码预览 · Source preview　[业务分支 / Sites](fleet-sites.md) · [递归核查 / Follow-up](fleet-follow.md) · [事件归并 / Clustering](fleet-clusters.md) · [证据强度 / Confidence](fleet-confidence.md) · [报告 / Report](fleet-bug.md)
+v0.12.0　[业务分支 / Sites](fleet-sites.md) · [递归核查 / Follow-up](fleet-follow.md) · [事件归并 / Clustering](fleet-clusters.md) · [证据强度 / Confidence](fleet-confidence.md) · [报告 / Report](fleet-bug.md)
 
 ## 先运行示例
 
