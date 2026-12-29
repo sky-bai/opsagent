@@ -20,6 +20,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-475569" alt="Apache 2.0"></a>
 </p>
 
+[开发版体验 · 按事件调查](docs/fleet-investigate.md)可离线回放同一服务的两种故障，核对独立失败请求、传播线索和恢复复盘。
+
 订单接口的 P95 从 **120 ms 升至 3,200 ms**，CPU 却只有 32%。先查机器，还是先查数据库？OpsAgent 按顺序记录每次检查，标出缺失数据，并为每个排查方向列出证据和验证方法。
 
 [打开交互演示](https://sky-bai.github.io/opsagent/)，切换故障场景，对照检查记录和原始 JSON。浏览器回放的是预先生成的虚构样例，无需账号、模型密钥或后端服务。

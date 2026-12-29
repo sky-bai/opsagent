@@ -15,6 +15,7 @@ import (
 )
 
 type fleetNotice struct {
+	Escalated  int               `json:"escalated,omitempty"`
 	Checks     []*noticeDecision `json:"checks,omitempty"`
 	Suppressed int               `json:"suppressed,omitempty"`
 	Check      *noticeDecision   `json:"check,omitempty"`
@@ -31,6 +32,7 @@ type fleetNoticeActive struct {
 
 // Only confirmed openings are eligible for subsequent recovery notices.
 type fleetNoticeState struct {
+	Cases   map[string]string            `json:"cases,omitempty"`
 	Last    time.Time                    `json:"reserved_at"`
 	Used    int                          `json:"attempts"`
 	Schema  int                          `json:"schema"`
@@ -92,6 +94,14 @@ func readNoticeState(path string, minutes int) (fleetNoticeState, error) {
 		}
 		if s.Used < 0 || s.Used > fleetNoticeDaily || s.Last.IsZero() != (s.Used == 0) {
 			return empty, errFleetNoticeState
+		}
+		if len(s.Cases) > 256 {
+			return s, errFleetNoticeState
+		}
+		for key, status := range s.Cases {
+			if !caseKeyPattern.MatchString(key) || !caseKeyPattern.MatchString(strings.TrimPrefix(status, "high-")) {
+				return s, errFleetNoticeState
+			}
 		}
 		for name, v := range s.Active {
 			if !servicePattern.MatchString(name) || !servicePattern.MatchString(v.Source) || v.Clean < 0 || v.Clean >= 3 {
@@ -166,7 +176,7 @@ func (r fleetReport) noticeHint(name string, checked bool) string {
 // Do not forward the full report, source names, model replies or diagnostic errors.
 func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetNotice, string, error) {
 	result := fleetNotice{Status: "quiet"}
-	next := fleetNoticeState{Schema: 1, End: r.End, Minutes: r.Minutes, Active: map[string]fleetNoticeActive{}, Last: prev.Last, Used: prev.Used}
+	next := fleetNoticeState{Cases: prev.Cases, Schema: 1, End: r.End, Minutes: r.Minutes, Active: map[string]fleetNoticeActive{}, Last: prev.Last, Used: prev.Used}
 	for name, a := range prev.Active {
 		next.Active[name] = fleetNoticeActive{Source: a.Source}
 	}
@@ -285,15 +295,30 @@ func (r fleetReport) deliverNoticeAt(ctx context.Context, path string, send func
 			prev.Active[name] = a
 		}
 	}
+	return commitNotice(ctx, path, send, now, prev, next, n, text)
+}
+
+// Preview uses the same gate against a disposable copy of state. Only the
+// live path below reserves against wall time and consumes failed attempts.
+func noticeLimit(prev *fleetNoticeState, now time.Time) string {
 	if !prev.Last.IsZero() && now.Sub(prev.Last) < fleetNoticeInterval {
-		n.Status = "cooldown"
-		return n, writeNoticeState(path, prev)
+		return "cooldown"
 	}
 	if noticeDay(prev.Last) != noticeDay(now) {
 		prev.Used = 0
 	}
 	if prev.Used >= fleetNoticeDaily {
-		n.Status = "daily_limit"
+		return "daily_limit"
+	}
+	return ""
+}
+
+func commitNotice(ctx context.Context, path string, send func(context.Context, string) error, now time.Time, prev, next fleetNoticeState, n fleetNotice, text string) (fleetNotice, error) {
+	if text == "" {
+		return n, writeNoticeState(path, next)
+	}
+	if limit := noticeLimit(&prev, now); limit != "" {
+		n.Status = limit
 		return n, writeNoticeState(path, prev)
 	}
 	// Reserve before I/O. A timeout may mean the group already got the message.

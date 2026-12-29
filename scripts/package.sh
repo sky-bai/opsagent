@@ -113,6 +113,17 @@ done
     --notice-evidence examples/fleet/notice-results.json --notice-advice examples/fleet/notice-advice.json |
     jq -e '.notification.opened == 1 and .notification.suppressed == 1 and
       .incident_review.request_attempts == 0 and (.notification.preview | contains("worker 模型建议"))'
+  ./opsagent fleet investigate --file examples/fleet/investigate.json --notify preview |
+    jq -e '[.cases[].episode.fingerprint] == ["pattern-01","pattern-02"] and
+      .quality.model_requests == 0 and all(.cases[]; .investigation.requests == 0) and
+      (.cases[0] | .episode.recovered and .impact.candidates == ["store"] and
+        .impact.coincident == ["billing"] and .impact.requests == 4 and
+        .impact.failed == 3 and .impact.failure_rate == 0.75 and
+        .postmortem.conclusion == "dependency" and .postmortem.knowledge_candidate) and
+      (.cases[1] | .episode.recovered == false and .postmortem == null and
+        .impact.unknown == 1 and (.impact | has("failure_rate") and .failure_rate == null)) and
+      [.decisions[] | select(.status == "would_send") | [.opened,.escalated,.recovered]] ==
+        [[1,0,0],[0,1,0],[1,0,1]]'
   test -s docs/fleet-hypotheses.md
   ./opsagent fleet --file examples/fleet/windows.json --signals examples/fleet/signals.json \
     --trends --auto-review --review preview |
