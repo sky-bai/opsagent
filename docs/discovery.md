@@ -106,6 +106,32 @@ work=$(mktemp -d)
 - **缺口**　`missing_key` 表示请求标识缺失或无效，`duplicate_key` 表示多条请求复用标识，`ambiguous_sample` 表示多条请求的摘要相同。`no_match` 表示没有找到同键事件，`incomplete_keys` 表示未匹配且有应用事件缺键，`time_mismatch` 表示同键事件均在容差外。`scope_mismatch`、`capacity`、`unavailable` 分别表示范围校验失败、超限、查询不可用。不会用不完整结果归因或清除告警。
 - **覆盖率与缓存**　仅应用事件查询成功时返回 `discovery.event_coverage`。`requests` 为整窗请求数，`unique_request_keys` 为只出现一次的有效请求标识数，`shared_keys` 为其中与应用事件同键的数量，`time_aligned_keys` 还要求时间符合。`unkeyed_events` 为缺少有效标识的事件行数。关联覆盖率可用 `time_aligned_keys / requests` 计算。该统计包含未进入样本列表的请求。缓存只保留汇总与状态，不存关联标识或事件正文。重放同一窗口不自动补查，即使上次关联失败。修改关联选项或需重查时使用新历史库。
 
+### 按证据自主补查（v0.10.0 之后的源码功能）
+
+`--vl-investigate` 在本地按规则选择只读工具，默认关闭。只在有权查询应用事件和依赖字段的实例上使用。配置方式见上文 VictoriaLogs 小节，启用时换用独立的私有历史库。以下示例没有启用云模型、通知或端口。
+
+```bash
+go run ./cmd/opsagent monitor --live --once --victorialogs --service orders-api \
+  --cri-request-message request.done --discovery-rca --vl-trace-field trace_id \
+  --vl-investigate --history ./investigation.db --window 5m --api-p95-ms 1500
+```
+
+一次请求返回 502，耗时 420 ms，未触及默认慢请求线。若关联事件只有普通信息，程序停止补查。若同一请求出现警告，它会再读取依赖字段。即使同窗 Redis 内存偏高，也要看到落在该请求区间内的操作耗时或等待记录，才能报告取得请求级证据。
+
+| 已读证据 | 接下来的动作 |
+| --- | --- |
+| 没有初诊样本，或所有样本的关联键均不可用 | 停止，`no_samples` 或 `no_unique_key` |
+| 有唯一关联键 | 读取同一服务和窗口的应用事件，失败时停在 `events_unavailable` |
+| 未找到时间对齐的事件，或匹配样本既未达到慢请求线也没有警告、错误 | 停止，`no_aligned_event` 或 `no_dependency_signal` |
+| 已对齐且样本达到 `slow_ms` 或已配置的 `api_p95_ms`，或关联事件含警告、错误 | 仅读取固定依赖类型。失败时保留第一步证据，标记 `dependencies_unavailable` |
+| 读到依赖字段 | 有请求内耗时或等待则为 `request_timing_found`，否则为 `no_request_timing`。两者均停止，根因保持 `unknown` |
+
+`discovery.investigation.steps` 记录每个工具的触发原因、入选样本数与匹配数。`stop_reason` 和 `next_check` 说明在哪里停下、还需核对什么。`slow_and_event_signals` 表示整批中两类信号都存在，不能据此判断是同一条请求。实际耗时见具体样本的 `application_events[].dependencies`。重启后复用同一窗口保存的决策，实际新查询次数看 `discovery.query_stats`。空窗口、超限或主查询失败时，先检查 `discovery.state`。
+
+除原有请求窗口读取和显式回填外，每个新窗口至多追加两次顺序 GET，所有接口共享。两次各限 5 秒、10,000 行、2 MiB。仅在本地关联请求，URL 中没有跟踪标识。依赖读取单独筛选已知种类，可能再次读到第一步出现过的记录，但不会再次累计事件数。未入选样本不会得到依赖归因。若已确定每次都要取依赖字段，可使用下方一次性合并查询的 `--vl-dependencies`。两项互斥。
+
+仅验证控制流时，运行 `go test -count=1 -v -run '^TestVictoriaInvestigation' ./internal/app`。测试使用回环 HTTP 服务和虚构输入，无需日志平台或模型密钥。
+
 ### 依赖耗时与资源压力
 
 在上面的事件关联命令中加 `--vl-dependencies`，使用新的私有历史库。例如在已配置数据源的环境中，先确认有权读取应用事件，再执行以下命令。
@@ -193,6 +219,14 @@ For authorized VictoriaLogs inputs with a top-level `message` request marker, ad
 By default, only selected, unambiguous samples trigger a single event query (5 seconds, 10,000 rows, 2 MiB). A failed tracked request read falls back to one ordinary request read without event lookup. Backfill and cached windows skip event queries. Identifiers and event bodies stay out of history, notifications and reports. Use a new history to retry a cached gap.
 
 `rca.application_events` follows sample order. Check its state before reading counts. Repeated keys and indistinguishable samples are ambiguous. Events sharing a key, timestamp and normalized level count once. A matching error alone cannot establish the cause. Successful event reads include window-wide `discovery.event_coverage`, including requests outside the displayed samples. Divide `time_aligned_keys` by `requests` to measure coverage. Missing evidence leaves the original alert intact.
+
+### Adaptive read-only investigation (source builds after v0.10.0)
+
+Add `--vl-investigate` to a scoped VictoriaLogs monitor with `--discovery-rca --cri-request-message request.done --vl-trace-field trace_id` and a new private history. This opt-in rule policy is mutually exclusive with `--vl-dependencies`. It needs no model. Only use it with permission to read application events and dependency fields.
+
+The monitor first requires an unambiguous request key on a triage sample. An aligned event unlocks a second, dependency-only projection if that sample reached either its slow threshold or a configured absolute P95 threshold, or its events contained a warning or error. Each additional GET is shared across routes and limited to 5 seconds, 10,000 rows and 2 MiB. At most two follow-ups run per new window. The second projection never increments first-stage counts. A failed second read preserves earlier evidence. Only timings within the exact request span qualify. Resource pressure alone cannot establish request timing or a root cause.
+
+Read `discovery.investigation.steps` for trigger and sample counts, `stop_reason` for the terminal decision, and `next_check` for guidance. A combined trigger may describe different samples. On cache hits the saved decision is replayed, while `query_stats` counts actual reads. Check the window state first if the primary read failed or was empty. Run `go test -count=1 -v -run '^TestVictoriaInvestigation' ./internal/app` for the local loopback scenarios.
 
 ### Dependency evidence
 

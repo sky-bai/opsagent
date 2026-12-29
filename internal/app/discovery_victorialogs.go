@@ -23,6 +23,7 @@ type queryStats struct {
 	FailedQueries int   `json:"failed_queries"`
 }
 type victoriaInput struct {
+	investigate                             bool
 	dependencies                            bool
 	traceField                              string
 	unpack                                  bool
@@ -37,6 +38,7 @@ type victoriaInput struct {
 }
 
 func (v *victoriaInput) bind(fs *flag.FlagSet) {
+	fs.BoolVar(&v.investigate, "vl-investigate", false, "根据已关联事件按需补查结构化依赖，最多两次追加只读查询")
 	fs.BoolVar(&v.dependencies, "vl-dependencies", false, "配合 --vl-trace-field 使用结构化依赖证据，区分同窗资源压力和请求内耗时")
 	singleString(fs, &v.traceField, "vl-trace-field", "仅配合 --victorialogs --discovery-rca 和 --cri-request-message，按顶层 traceid、trace_id 或 request_id 关联应用事件")
 	fs.BoolVar(&v.unpack, "vl-unpack-json", false, "在日志平台从 _msg 内的 JSON 提取结构化请求字段")
@@ -53,7 +55,7 @@ func (v *victoriaInput) bind(fs *flag.FlagSet) {
 func (c *monitorConfig) configureVictoria(fs *flag.FlagSet) error {
 	v := &c.vl
 	if !v.enabled {
-		if hasFlag(fs, "vl-dependencies", "vl-trace-field", "vl-unpack-json", "vl-end", "vl-service-field", "vl-delay", "vl-backfill-days", "vl-message-field", "vl-namespace", "vl-namespace-field") {
+		if hasFlag(fs, "vl-investigate", "vl-dependencies", "vl-trace-field", "vl-unpack-json", "vl-end", "vl-service-field", "vl-delay", "vl-backfill-days", "vl-message-field", "vl-namespace", "vl-namespace-field") {
 			return errors.New("请配合 --victorialogs 使用 --vl-* 参数")
 		}
 		return nil
@@ -83,6 +85,9 @@ func (c *monitorConfig) configureVictoria(fs *flag.FlagSet) error {
 	if hasFlag(fs, "vl-trace-field") && (!c.stream.rca || v.client.ValidateTracking(v.traceField) != nil) {
 		return errors.New("--vl-trace-field 需要 --discovery-rca、顶层请求事件字段 message 和独立的 traceid、trace_id 或 request_id")
 	}
+	if v.investigate && (v.dependencies || !c.stream.rca || v.traceField == "" || v.client.ValidateDependencies(v.traceField) != nil) {
+		return errors.New("--vl-investigate 需要 --discovery-rca 和 --vl-trace-field，不能同时指定 --vl-dependencies")
+	}
 	if v.dependencies && (!c.stream.rca || v.client.ValidateDependencies(v.traceField) != nil) {
 		return errors.New("--vl-dependencies 需要 --discovery-rca、--vl-trace-field 和互不冲突的字段名")
 	}
@@ -95,6 +100,9 @@ func (c monitorConfig) victoriaScope() string {
 	binding := fmt.Sprintf("%s\x00%s/%s/%s/%s\x00%d\x00%d", v.client.Endpoint, v.field, v.messageField, v.namespaceField, v.namespace, v.delay, c.stream.minRequests)
 	if v.traceField != "" {
 		binding += "/events-v1=" + v.traceField
+	}
+	if v.investigate {
+		binding += "/investigate-v1"
 	}
 	if v.dependencies {
 		binding += "/dependencies-v1"

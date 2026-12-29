@@ -17,6 +17,7 @@ import (
 const maxDiscoveryRCA = 8
 
 type discoveryReport struct {
+	Investigation  *investigation    `json:"investigation,omitempty"`
 	CasebookStatus string            `json:"casebook_status,omitempty"`
 	Dependencies   *dependencyWindow `json:"dependency_window,omitempty"`
 	EventCoverage  *eventCoverage    `json:"event_coverage,omitempty"`
@@ -83,6 +84,7 @@ func (m *monitor) discoveryRound(ctx context.Context, at time.Time) (incident, e
 	if pending {
 		if slot := s.delta[d.Start.Unix()]; slot != nil && c.vl.traceField != "" && d.State == "ready" {
 			slot.Links = c.vl.correlate(ctx, s.traces, d)
+			slot.Investigation = d.Investigation
 			slot.Coverage = d.EventCoverage
 			slot.Dependencies = d.Dependencies
 		}
@@ -219,6 +221,7 @@ func (s *discoveryStore) build(d *discoveryReport, absolute int, prior map[strin
 		d.Open, d.RouteCount, d.AlertCount = open, len(rows), len(open)-len(d.Unresolved)
 		d.Routes = rows[:min(64, len(rows))]
 		if s.rca {
+			d.Investigation = current.Investigation
 			d.EventCoverage = current.Coverage
 			d.Dependencies = current.Dependencies
 			// Current alerts and watches sort before all other rows. Include

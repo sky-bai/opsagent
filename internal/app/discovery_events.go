@@ -120,7 +120,9 @@ func (v victoriaInput) correlate(ctx context.Context, w *traceWindow, d *discove
 	if v.dependencies && len(links) > 0 {
 		d.Dependencies = &dependencyWindow{State: "unavailable"}
 	}
-	if len(targets) > 0 || (v.dependencies && w != nil && len(links) > 0) {
+	if v.investigate {
+		d.Investigation = v.investigateWindow(ctx, d, w, targets, links)
+	} else if len(targets) > 0 || (v.dependencies && w != nil && len(links) > 0) {
 		v.matchEvents(ctx, d, w, targets)
 	}
 	for _, row := range d.Routes {
