@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "services": [
+    {
+      "service": "orders",
+      "keys": ["MYSQL_HOST", "REDIS_ADDR"],
+      "peers": [{"system": "redis", "alias": "shared-cache"}]
+    },
+    {
+      "service": "payments",
+      "keys": ["MYSQL_DSN", "REDIS_HOST"],
+      "peers": [{"system": "redis", "alias": "shared-cache"}]
+    },
+    {
+      "service": "mailer",
+      "keys": ["RABBITMQ_URL"]
+    }
+  ]
+}

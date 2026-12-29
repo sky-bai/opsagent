@@ -132,7 +132,10 @@ func (book *casebook) find(env, service string, at time.Time, signals []string) 
 }
 
 func casebookCLI(ctx context.Context, args []string, out io.Writer) error {
-	usage := errors.New("请使用 casebook check、search 或 audit 的 -h 帮助")
+	if len(args) > 0 && args[0] == "learn" {
+		return learnCasebookCLI(ctx, args[1:], out)
+	}
+	usage := errors.New("请使用 casebook check、search、audit 或 learn 的 -h 帮助")
 	if len(args) == 0 || args[0] != "check" && args[0] != "search" && args[0] != "audit" {
 		return usage
 	}

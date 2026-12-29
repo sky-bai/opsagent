@@ -39,6 +39,8 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json --format text
 
 ## 可选的模型复核
 
+本节介绍未配置补证源的基础命令。多轮补证的费用上限和额外计数见[多服务排查循环](fleet-loop.md)。
+
 先预览准备发出的消息。确认统计数据获准外发、可接受费用，并通过环境变量 `OLLAMA_API_KEY` 安全提供凭据后，再单独运行第二条命令。
 
 ```sh
@@ -93,6 +95,8 @@ Provide the same 2–12 adjacent windows per service, oldest first. Preserve eac
 - `diagnosis.summary` describes the final window. Each entry in `diagnosis.checks` has an `id`, `services` and an `action`. The example suggests `compare_traces`, `inspect_service` for `orders`, then `verify_coverage` for four services. At least two transitions in the final `started` list also trigger `compare_changes`. If every service is quiet, the only check is `check_baseline` with `services` set to `[]`.
 
 ### Optional model review
+
+These limits apply without an evidence source. See [fleet investigation loops](fleet-loop.md#english) for multi-round budgets and additional counts.
 
 Run the preview first. Only run the second command if the aggregates are approved for sharing, costs are acceptable and `OLLAMA_API_KEY` has been supplied securely through the environment.
 

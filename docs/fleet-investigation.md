@@ -46,7 +46,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 
 ## 模型与核查边界
 
-未指定补证源时，沿用[基础分诊的核查排序](fleet.md#可选的模型复核)。指定补证源后，模型只选择一个关键词方向或停止，不再另行请求排序。一次补证同时取得三类统计，保留其他方向供对照。末窗未见错误或模型选择 `stop` 时跳过补证。
+以下说明适用于默认单轮。更多选择见[多轮、先取证和故障记忆](fleet-loop.md)。未指定补证源时，沿用[基础分诊的核查排序](fleet.md#可选的模型复核)。指定补证源后，模型只选择一个关键词方向或停止，不再另行请求排序。一次补证同时取得三类统计，保留其他方向供对照。末窗未见错误或模型选择 `stop` 时跳过补证。
 
 | `--review` | 提供补证源时的行为 |
 |---|---|
@@ -86,7 +86,7 @@ Run the first command above from the repository root. The [fictional windows](..
 
 ### Review modes
 
-Without an evidence source, the [usual review](fleet.md#optional-model-review) orders checks. With evidence, the model selects one keyword family or stops, replacing the ordering call. One collection covers all three families. No observed final errors or an explicit model stop skips collection.
+The defaults below cover a single round. See [multiple rounds and evidence-first planning](fleet-loop.md#english) for the opt-in behavior. Without an evidence source, the [usual review](fleet.md#optional-model-review) orders checks. With evidence, the model selects one keyword family or stops, replacing the ordering call. One collection covers all three families. No observed final errors or an explicit model stop skips collection.
 
 - `off` uses the largest affected-service count on a single mapped instance per family. Ties, including no mappings, favor mysql, then redis, then mq. This default still runs a configured collector.
 - `preview` shows the model messages without calling the model or running an external collector.

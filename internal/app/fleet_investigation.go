@@ -9,6 +9,9 @@ import (
 )
 
 type fleetInvestigation struct {
+	Signals      map[string]int     `json:"matched_services,omitempty"`
+	Followups    []fleetHypothesis  `json:"followups,omitempty"`
+	Stop         string             `json:"stop,omitempty"`
 	Status       string             `json:"status"`
 	Requested    []string           `json:"requested"`
 	Rows         []fleetEvidence    `json:"rows"`
@@ -69,20 +72,60 @@ func (v fleetEvidence) matches(kind string) int {
 	}
 }
 
-type fleetInputs struct{ topology, file, collector string }
+type fleetInputs struct {
+	evidenceFirst                             bool
+	topology, file, collector                 string
+	metadata, frames, repo, book, environment string
+	rounds                                    int
+}
 
 func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode string, query fleetQuery) error {
+	var edges []fleetEdge
+	var err error
 	if in.topology != "" {
-		edges, err := readExport(in.topology, readFleetTopology)
-		if err != nil {
-			return err
-		}
-		r.Topology, err = fleetTopologyFor(*r, edges)
+		edges, err = readExport(in.topology, readFleetTopology)
 		if err != nil {
 			return err
 		}
 	}
-	// Spend at most one model call. With an evidence source we plan a
+	if in.metadata != "" {
+		r.Discovered, err = discoverFleet(in.metadata, *r)
+		if err != nil {
+			return err
+		}
+		edges = combineFleetEdges(edges, r.Discovered)
+	}
+	r.Topology, err = fleetTopologyFor(*r, edges)
+	if err != nil {
+		return err
+	}
+	if in.frames != "" {
+		r.Locations, err = locateFleetCode(ctx, *r, in.frames, in.repo)
+		if err != nil {
+			return err
+		}
+	}
+	var book *casebook
+	if in.book != "" {
+		if !alertLabel.MatchString(in.environment) {
+			return errCasebook
+		}
+		book, err = readCasebook(in.book)
+		if err != nil {
+			return err
+		}
+	}
+	if err := r.runFleetChecks(ctx, in, mode, query); err != nil {
+		return err
+	}
+	if book != nil {
+		r.History = matchFleetCases(*r, book, in.environment)
+	}
+	return ctx.Err()
+}
+
+func (r *fleetReport) runFleetChecks(ctx context.Context, in fleetInputs, mode string, query fleetQuery) error {
+	// With an evidence source we plan a
 	// hypothesis instead of paying separately to re-order generic checks.
 	if in.file == "" && in.collector == "" {
 		return r.diagnose(ctx, mode, query)
@@ -90,13 +133,21 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 	if err := r.diagnose(ctx, "off", nil); err != nil {
 		return err
 	}
-	h, err := chooseFleetHypothesis(ctx, *r, r.Topology, mode, query)
+	firstMode := mode
+	if in.evidenceFirst && mode != "preview" {
+		firstMode = "off"
+	}
+	h, err := chooseFleetHypothesis(ctx, *r, r.Topology, firstMode, query)
 	if err != nil {
 		return err
 	}
 	a := &fleetInvestigation{Status: "skipped", Hypothesis: h, Requested: []string{}, Rows: []fleetEvidence{}}
 	r.Investigation = a
 	if h.Kind == "stop" {
+		a.Stop = "no_errors"
+		if h.Source == "model" {
+			a.Stop = "model_stop"
+		}
 		return nil
 	}
 	counts := map[string]int{}
@@ -109,6 +160,7 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 	slices.Sort(a.Requested)
 	if mode == "preview" && in.collector != "" {
 		a.Status = "preview"
+		a.Stop = "preview"
 		return nil
 	}
 	req := fleetEvidenceRequest{1, r.End.Add(-time.Duration(r.Minutes) * time.Minute), r.End, a.Requested}
@@ -121,6 +173,7 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 			return err
 		}
 		a.Status = "unavailable"
+		a.Stop = "unavailable"
 		a.Hypothesis = verifyFleetHypothesis(h, nil, len(counts))
 		a.Missing = slices.Clone(a.Requested)
 		return nil
@@ -143,6 +196,23 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 	if len(a.Rows) != len(a.Requested) {
 		a.Status = "partial"
 	}
+	if in.evidenceFirst && a.Status == "complete" {
+		a.Signals = map[string]int{"mysql": 0, "redis": 0, "mq": 0}
+		for _, v := range a.Rows {
+			for kind := range a.Signals {
+				if v.matches(kind) > 0 {
+					a.Signals[kind]++
+				}
+			}
+		}
+		h, err = chooseFleetHypothesis(ctx, *r, r.Topology, mode, query)
+		if err != nil {
+			return err
+		}
+		if h.Kind == "stop" {
+			h.Limit = "补证已完成，模型未选择核查方向。保留各类别的本地观测。"
+		}
+	}
 	a.Hypothesis = verifyFleetHypothesis(h, a.Rows, len(a.Requested))
 	// One bounded collection also tests competing explanations without
 	// additional HTTP requests or repeated scans of the same log window.
@@ -153,10 +223,19 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 		}
 	}
 	a.Targets = compareFleetTargets(r.Topology, a.Rows)
-	return nil
+	return r.followFleet(ctx, in.rounds, mode, query)
 }
 
 func (r fleetReport) writeInvestigation(b *strings.Builder) {
+	for _, e := range r.Discovered {
+		fmt.Fprintf(b, "发现 %s  %s/%s\n", e.Service, e.Kind, e.Target)
+	}
+	for _, l := range r.Locations {
+		fmt.Fprintf(b, "代码候选 %s  %s:%d  %s  %s  %s\n", l.Service, l.File, l.Line, l.Status, l.Function, l.Commit)
+	}
+	for _, c := range r.History {
+		fmt.Fprintf(b, "历史线索 %s  %s  %s\n", c.Service, c.ID, c.NextCheck)
+	}
 	for _, d := range r.Topology {
 		fmt.Fprintf(b, "依赖 %s/%s  服务 %v  末窗报错 %v\n", d.Kind, d.Target, d.Services, d.Affected)
 	}
@@ -165,6 +244,9 @@ func (r fleetReport) writeInvestigation(b *strings.Builder) {
 		return
 	}
 	h := a.Hypothesis
+	if len(a.Signals) > 0 {
+		fmt.Fprintf(b, "关键词命中服务数 mysql=%d redis=%d mq=%d，不能确认实例故障。\n", a.Signals["mysql"], a.Signals["redis"], a.Signals["mq"])
+	}
 	fmt.Fprintf(b, "补证 %s  错误总数一致 %d/%d  假设来源 %s  首查 %s\n", a.Status, len(a.Rows), len(a.Requested), h.Source, h.Kind)
 	if len(a.Missing)+len(a.Mismatch) > 0 {
 		fmt.Fprintf(b, "未取得 %v  错误总数不符 %v\n", a.Missing, a.Mismatch)
@@ -179,6 +261,19 @@ func (r fleetReport) writeInvestigation(b *strings.Builder) {
 		fmt.Fprintf(b, "假设预览 %s  %s\n", m.Role, m.Content)
 	}
 	fmt.Fprintf(b, "%s  %s  命中 %d 行  %s\n", h.Kind, h.Verdict, h.Matched, h.Limit)
+	for i, next := range a.Followups {
+		fmt.Fprintf(b, "第 %d 轮 %s  %s  %s  命中 %d 行  %s\n", i+2, next.Source, next.Kind, next.Verdict, next.Matched, next.Limit)
+		if next.Fallback != "" {
+			fmt.Fprintf(b, "模型回退 %s\n", next.Fallback)
+		}
+		if next.Usage != nil {
+			fmt.Fprintf(b, "模型用量 %d tokens\n", next.Usage.Total)
+		}
+		for _, m := range next.Preview {
+			fmt.Fprintf(b, "后续预览 %s  %s\n", m.Role, m.Content)
+		}
+	}
+	fmt.Fprintf(b, "停止原因 %s\n", a.Stop)
 	for _, alt := range a.Alternatives {
 		fmt.Fprintf(b, "对照 %s  %s  命中 %d 行\n", alt.Kind, alt.Verdict, alt.Matched)
 	}
