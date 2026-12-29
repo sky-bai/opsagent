@@ -10,6 +10,8 @@
 | `preview` | 只显示首轮脱敏提示。可读取初始计数，不执行候选工具，不请求模型 |
 | `ollama-cloud` | 仅在授权并显式启用后，从进程环境读取 `OLLAMA_API_KEY`。每轮最多一次可能计费的模型选择，不自动重试 |
 
+预览和云端模式在决定是否询问模型前，先排除没有任何记录的入口请求和依赖调用。若也没有已恢复的同模式历史，唯一可执行的检查便是基线。此时 `stop=only_baseline`，预览不构造模型消息，云端模式仅运行本地基线，无需密钥，不计时且不占用付费登记。默认规则模式仍显式列出缺失项，便于定位证据缺口。
+
 每个事件的一次调查共享 90 秒期限。单次云端调用沿用 60 秒上限。命令行使用 `--review` 选模式。云端模式必须指定 `--case` 和已创建的独立私有目录 `--review-dir`。`--budget` 可选 1–3，默认 3。同一事件先登记再调查，即使超时或失败也不重新申请。首轮提供 `signal` 作为初始线索，含累计错误行和已知失败、未知情况的计数。初始线索不占轮数。每轮最多执行一个工具，之后从候选中移除。后续轮次保留初始线索及本次已完成的观察。
 
 下面是一个虚构的第二轮用户消息。首轮选择了 `requests`。12 行错误关联到 5 个请求，其中一个明确失败，两个结果未知。不能将错误行数与独立请求数相加。
@@ -41,6 +43,8 @@ go test -count=1 ./internal/app -run '^TestFleetAutoTools|^TestFleetNoticeAudit'
 ## English
 
 The investigation reads bounded local summaries. Rules try requests, dependencies, baseline and history in order, up to three tools. Preview shows the first prompt without tool execution or billing. Explicit Ollama Cloud mode can spend up to the supplied `--budget` of 1–3 requests (default 3), with no retries. Supply one `--case` and a private `--review-dir`. Keep its claim files to prevent paid replays, even on error. A run shares a 90-second deadline. Each cloud call is capped at 60 seconds.
+
+Preview and cloud selection omit request and dependency tools when their inputs are absent. With only a baseline left, preview produces no prompt and cloud mode performs the local check without credentials, a claim or a paid call (`only_baseline`). Rules still report missing checks for diagnostics.
 
 The initial signal costs no decision round. Subsequent messages include that signal, completed observations, remaining checks and the remaining budget. Only fixed instructions, enum values and anonymous counts leave the process. Missing coverage is uncertainty. Error rows, distinct requests and coverage gaps have different units. A single validated `tool` field selects a remaining check or `stop`. Repeated, out-of-scope and malformed choices terminate the run. No model text, command, path or executable argument is forwarded. Valid decisions include stop. Unknown usage is tracked separately from known tokens. A stop reason is not a root cause.
 

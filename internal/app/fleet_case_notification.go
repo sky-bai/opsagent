@@ -27,6 +27,58 @@ type caseDecision struct {
 type caseAction struct {
 	key, id, service string
 	step             episodeStep
+	summary          string
+}
+
+// Project only approved counters and fixed advice. Episode evidence is scoped
+// to its end, never to earlier windows, even in a retrospective replay.
+func caseNoticeSummary(c investigationResult, minutes int, latest bool) string {
+	var b strings.Builder
+	v := c.Impact
+	if v.Requests > 0 {
+		fmt.Fprintf(&b, " · 事件样本去重后 %d 个请求，明确失败 %d，结果未知 %d，失败率%s", v.Requests, v.Failed, v.Unknown, pctInvestigation(v.FailureRate))
+	}
+	if p := c.postmortem(minutes); p != nil {
+		fmt.Fprintf(&b, " · 观测跨度 %d 分钟（含恢复确认期）", p.ElapsedMinutes)
+		if p.Gaps {
+			b.WriteString("，采集有缺口")
+		}
+		// Feedback has no timestamp. Never backdate it into earlier previews.
+		switch {
+		case !latest:
+			b.WriteString("，当时的根因确认状态未知")
+		case c.Feedback.Alert == "false_positive":
+			b.WriteString("，人工标注为误报")
+		case p.KnowledgeCandidate:
+			b.WriteString("，根因已人工确认")
+		default:
+			b.WriteString("，根因未确认")
+		}
+	} else {
+		switch {
+		case v.Requests == 0:
+			return ""
+		case v.Unknown > 0:
+			b.WriteString(" · 请先核对缺失或冲突的入口结果")
+		case v.Gaps > 0:
+			b.WriteString(" · 调用证据有缺口，请核对上下游时序")
+		case len(v.Candidates) > 0:
+			b.WriteString(" · 疑似下游异常传播，请核对调用时序及成功请求")
+		default:
+			b.WriteString(" · 请对照正常流量核查入口与依赖")
+		}
+	}
+	return b.String()
+}
+
+func (a caseAction) alertSummary() string {
+	if a.summary != "" {
+		return a.summary
+	}
+	if a.step.Failed != nil {
+		return fmt.Sprintf(" · 本窗已确认 %d 个失败请求，请核对入口与依赖", *a.step.Failed)
+	}
+	return " · 请求影响未知，请先按入口请求去重核对"
 }
 
 // Keep a previously confirmed recovery eligible after a cooldown while
@@ -57,6 +109,9 @@ func (r *investigationReport) indexWindows(in []episodeSeries) {
 				anchor = max(anchor, byPattern[key][s.End].Lines)
 			}
 			a.step = s
+			if s.End.Equal(e.End) {
+				a.summary = caseNoticeSummary(c, r.Minutes, s.End.Equal(r.End))
+			}
 			r.windows[s.End] = append(r.windows[s.End], a)
 		}
 		if e.Recovered {
@@ -67,6 +122,9 @@ func (r *investigationReport) indexWindows(in []episodeSeries) {
 					break
 				}
 				a.step.End = t
+				if t.Equal(r.End) {
+					a.summary = caseNoticeSummary(c, r.Minutes, true)
+				}
 				r.windows[t] = append(r.windows[t], a)
 				anchor = max(anchor, p.Lines)
 			}
@@ -94,19 +152,19 @@ func casePlan(at time.Time, actions []caseAction, prev fleetNoticeState) (fleetN
 				d.Reasons["not_open"]++
 				continue
 			}
-			lines = append(lines, entry{a.key, "", "恢复 " + label + " · 连续三窗未见该模式的错误", "recover"})
+			lines = append(lines, entry{a.key, "", "恢复 " + label + " · 连续三窗未见该模式的错误" + a.summary, "recover"})
 		case !a.step.Eligible:
 			d.Reasons["observing"]++
 			continue
 		case !active:
-			line := fmt.Sprintf("新告警 %s · %d 行错误", label, a.step.Errors)
+			line := fmt.Sprintf("新告警 %s · %d 行错误%s", label, a.step.Errors, a.alertSummary())
 			if a.step.Escalated {
 				urgent = append(urgent, entry{a.key, "high-" + a.id, "优先核查 · " + line, "open"})
 			} else {
 				lines = append(lines, entry{a.key, a.id, line, "open"})
 			}
 		case a.step.Escalated && last == a.id:
-			urgent = append(urgent, entry{a.key, "high-" + a.id, fmt.Sprintf("恶化 %s · %d 行错误，优先核查业务结果与依赖状态", label, a.step.Errors), "escalate"})
+			urgent = append(urgent, entry{a.key, "high-" + a.id, fmt.Sprintf("恶化 %s · %d 行错误%s", label, a.step.Errors, a.alertSummary()), "escalate"})
 		default:
 			d.Reasons["duplicate"]++
 		}

@@ -271,6 +271,9 @@ func (r fleetReport) text(out io.Writer) error {
 }
 
 func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "collect" {
+		return collectCLI(ctx, args[1:], out)
+	}
 	if len(args) > 0 && args[0] == "investigate" {
 		return investigateCLI(ctx, args[1:], out)
 	}

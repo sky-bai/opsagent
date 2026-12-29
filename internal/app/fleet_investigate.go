@@ -222,13 +222,32 @@ func (r *investigationReport) investigate(ctx context.Context, o investigationOp
 		e := c.Episode
 		key := [3]string{e.Service, e.Source, e.Fingerprint}
 		tools := c.tools(history[key])
+		// Cloud selection cannot make an absent local attachment appear.
+		// Preserve the exhaustive rules replay for coverage diagnostics.
+		selectTools := o.review == "ollama-cloud" || o.review == "preview"
+		if selectTools {
+			if c.Impact.Requests == 0 {
+				delete(tools, "requests")
+			}
+			if c.Impact.Calls == 0 {
+				delete(tools, "dependencies")
+			}
+		}
 		if e.Recovered {
 			history[key]++
 		}
 		switch {
 		case o.focus != "" && c.ID != o.focus:
 			c.Investigation.Stop = "not_selected"
+		case selectTools && len(tools) == 2: // Initial signal and baseline only.
+			c.Investigation = toolRun{Stop: "only_baseline"}
+			if o.review == "ollama-cloud" {
+				c.Investigation.Steps = []toolStep{{Tool: "baseline", Observation: tools["baseline"]()}}
+			}
 		case o.review == "ollama-cloud":
+			if query == nil {
+				return errors.New("云端调查需要有效的模型凭据")
+			}
 			ok, err := claimCase(o.reviewDir, c.ID)
 			if err != nil {
 				return err
@@ -287,10 +306,11 @@ func investigateCLI(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if cloud && !validRankKey(os.Getenv(ollamaCloud.keyEnv)) {
-		return errors.New("云端调查需要有效的模型凭据")
+	var query fleetQuery
+	if cloud && validRankKey(os.Getenv(ollamaCloud.keyEnv)) {
+		query = queryFleetCloud
 	}
-	if err := r.investigate(ctx, o, queryFleetCloud); err != nil {
+	if err := r.investigate(ctx, o, query); err != nil {
 		return err
 	}
 	r.replay(o.notice == "preview")

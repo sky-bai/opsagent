@@ -91,6 +91,7 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 	flags.SetOutput(out)
 	flags.Usage = func() {
 		fmt.Fprintln(out, "ops-agent [选项] 或 ops-agent memory save|recall|search|rag -h（离线复盘）")
+		fmt.Fprintln(out, "opsagent fleet collect -h（VictoriaLogs 指纹汇总采集）")
 		fmt.Fprintln(out, "opsagent fleet investigate -h（指纹追踪、只读工具调查与恢复复盘）")
 		fmt.Fprintln(out, "opsagent fleet verify -h（离线验证既有预测并复盘排查质量）")
 		fmt.Fprintln(out, "opsagent fleet daily -h（从窗口目录离线汇总故障日报）")

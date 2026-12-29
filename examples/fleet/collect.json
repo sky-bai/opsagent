@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "end": "2026-01-01T01:10:00Z",
+  "minutes": 5,
+  "windows": 3,
+  "sources": [
+    {
+      "source": "edge",
+      "profile": "LAB",
+      "services": ["api", "worker"],
+      "service_field": "service",
+      "level_field": "level",
+      "classify_errors": true
+    }
+  ]
+}
