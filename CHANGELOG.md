@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.15.0
+
+**验证排障预测、定位 Go 变更与钉钉告警 · Forecast verification, Go change analysis and DingTalk alerts**
+
+本次从 v0.13.0 直接升级，包含 v0.14.0 里程碑的功能。This release includes the v0.14.0 milestone. Upgrade directly from v0.13.0.
+
+在原生包解压目录预览虚构告警。Run this offline preview from the unpacked native archive.
+
+```sh
+./opsagent fleet --file examples/fleet/notify.json --auto-review --notify preview --format text
+```
+
+示例中，`orders` 的 1,200 行日志中有 32 行错误，触发一条预览。`catalog` 的两行错误没有触发通知。预览不读取机器人凭据，不发送群消息。
+
+The sample shows one alert for `orders` with 32 error lines out of 1,200. Two error lines on `catalog` do not trigger an alert. Preview reads no robot credentials and sends no messages.
+
+- [预测复盘 / Forecast verification](https://github.com/sky-bai/opsagent/blob/v0.15.0/docs/fleet-verify.md) · `fleet verify` 对照后续窗口核查预测，遇到反证时可用独立计数补查最多三步，并追踪恢复、复发和历史处置。Compare predictions with later observations, investigate counterevidence in up to three steps and review recovery, recurrence and prior actions.
+- [变更关联 / Code changes](https://github.com/sky-bai/opsagent/blob/v0.15.0/docs/fleet-changes.md) · `fleet --changes` 按部署记录和 Git 版本定位可疑改动，追查同包内一层 Go 直接调用。Use deployment evidence and a local Git repository to rank changes, including direct calls one level deep in the same Go package. Confirm the execution path before assigning a cause.
+- [钉钉告警 / DingTalk alerts](https://github.com/sky-bai/opsagent/blob/v0.15.0/docs/fleet-notify.md) · 默认关闭。加签群机器人合并告警与恢复，每个状态文件至少间隔 30 分钟，北京时间每天最多 6 次，失败也占额度。Signed notifications are opt-in. Alerts and recoveries share a minimum 30-minute interval and six attempts per UTC+8 day per state file, including failures.
+- [自适应复核 / Adaptive review](https://github.com/sky-bai/opsagent/blob/v0.15.0/docs/fleet-adaptive.md) · 可选 `--adaptive` 按证据变化调整付费复核间隔。v0.13.0 无法读取含 `evidence_digest` 的新账本。Optional adaptive scheduling spaces paid reviews 15, 30 or 60 minutes apart. Older binaries reject ledgers containing the new digest. Keep review and notification state separate.
+
 ## v0.13.0
 
 **业务异常核查与故障日报 · Business investigation and daily reports**

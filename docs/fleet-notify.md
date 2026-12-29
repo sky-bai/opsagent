@@ -2,7 +2,7 @@
 
 [English](#english) · [窗口格式](fleet.md) · [趋势判据](fleet-trends.md) · [虚构样例](../examples/fleet/notify.json)
 
-`fleet` 默认关闭通知。仅配置机器人凭据不会发送消息。以下命令使用包含此功能的源码，在仓库根目录运行。现有安装不会自动升级。
+`fleet` 默认关闭通知。仅配置机器人凭据不会发送消息。从 v0.15.0 开始提供。以下命令在源码根目录运行，在原生安装包中将 `go run ./cmd/opsagent` 换成 `./opsagent`。
 
 ## 离线查看群消息
 
@@ -20,7 +20,9 @@ go run ./cmd/opsagent fleet --file examples/fleet/notify.json --auto-review --no
 | 同一事件持续或重复处理同一窗口 | 不重复提醒 |
 | 已告警后连续三个有效窗口无错误 | 发送恢复提醒。缺窗、零行、级别标注不全、日志量骤降都不能作为恢复证据 |
 
-恢复需要同一服务连续三个相邻窗口各有至少 20 行、级别标注完整、错误为零，且日志量没有比前一窗下降 80% 或更多。中断后重新计数。\n\n例如两行错误本身达不到提醒门槛。一个请求可能写多行日志，判断用户是否受影响还要核对独立请求的执行结果。恢复提醒仅表示日志信号恢复。
+恢复需要同一服务连续三个相邻窗口各有至少 20 行、级别标注完整、错误为零，且日志量没有比前一窗下降 80% 或更多。中断后重新计数。
+
+例如两行错误本身达不到提醒门槛。一个请求可能写多行日志，判断用户是否受影响还要核对独立请求的执行结果。恢复提醒仅表示日志信号恢复。
 
 ## 样例输出
 
@@ -59,7 +61,7 @@ go test -count=1 -run 'TestFleetNoti|TestMessages' ./internal/app ./pkg/notify
 
 ## English
 
-Use the first command for a local preview. The synthetic orders service produces one alert, while two errors on another service do not trigger a message. No credentials, network or state file are used. Preview starts with no open incidents. The tests exercise signed requests, delivery failures and recovery offline.
+Available in v0.15.0. Use the first command for a local preview. In the native archive replace `go run ./cmd/opsagent` with `./opsagent`. The synthetic orders service produces one alert, while two errors on another service do not trigger a message. No credentials, network or state file are used. Preview starts with no open incidents. The tests exercise signed requests, delivery failures and recovery offline.
 
 Delivery is opt-in. For an authorized existing DingTalk group, inject both `OPSAGENT_NOTIFY_WEBHOOK` and `OPSAGENT_NOTIFY_SECRET` through a credential manager. The last command can send a real message. Use stable non-sensitive aliases and separate private state per stream and destination. Never include credentials in arguments. Run once per new window. External collectors and cloud preview cannot be combined with notifications.
 

@@ -102,6 +102,11 @@ done
       [.clusters[] | [.count,.duplicates]] == [[2,1],[1,0]] and
       any(.confidence[]; .service == "orders" and .kind == "redis" and .level == "moderate") and
       (.bug_report | startswith("# ") and contains("回归测试"))'
+  test -s docs/fleet-notify.md
+  ./opsagent fleet --file examples/fleet/notify.json --auto-review --notify preview |
+    jq -e '.proposal.source == "rules" and .notification.status == "preview" and
+      .notification.opened == 1 and .notification.recovered == 0 and
+      (.notification.preview | contains("orders") and contains("32") and (contains("catalog") | not))'
   test -s docs/fleet-hypotheses.md
   ./opsagent fleet --file examples/fleet/windows.json --signals examples/fleet/signals.json \
     --trends --auto-review --review preview |
