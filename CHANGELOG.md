@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.12.0
+
+**从失败请求到本地核查报告 · From failed requests to a local investigation report**
+
+在原生包解压目录运行，无需模型密钥。Run this synthetic example offline from an unpacked native archive.
+
+```sh
+./opsagent fleet --file examples/fleet/windows.json --requests examples/fleet/requests.json \
+  --traces examples/fleet/traces.json --follow-depth 3 --follow-file examples/fleet/follow.json \
+  --events examples/fleet/events.json --evidence examples/fleet/evidence.json \
+  --plan evidence-first --format markdown
+```
+
+虚构示例沿 orders、payments、catalog 三层核查。4 条输入包含 1 条重复记录，3 条独立事件归入 2 组。根因仍未确认。Expect three services, two groups, one duplicate and an unconfirmed root cause.
+
+- [业务码定位 / Go response sites](https://github.com/sky-bai/opsagent/blob/v0.12.0/docs/fleet-sites.md) · `--sites` 从已核实的常量查找候选返回位置，保留检索缺口。Inspect committed source for candidate branches without claiming runtime execution.
+- [递归补查 / Cross-service follow-up](https://github.com/sky-bai/opsagent/blob/v0.12.0/docs/fleet-follow.md) · `--follow-depth` 最多四层、32 个服务，同编号观测仅作线索。Use a local file or a trusted read-only collector with bounded traversal.
+- [事件归并 / Event clustering](https://github.com/sky-bai/opsagent/blob/v0.12.0/docs/fleet-clusters.md) · `--events` 先按服务和事件编号去重，再按类别、指纹和相邻间隔分组。Group repeated signals without counting groups as independent incidents.
+- [证据分级 / Evidence assessment](https://github.com/sky-bai/opsagent/blob/v0.12.0/docs/fleet-confidence.md) · `--confidence` 列出支持、反例与缺口。Grades describe observed support and do not estimate probabilities.
+- [报告 / Local report](https://github.com/sky-bai/opsagent/blob/v0.12.0/docs/fleet-bug.md) · `--format markdown` 输出待复现报告，`--bug-report` 可把报告附在 JSON 中。Review reproduction steps and regression checks locally. No ticket is filed.
+
+新增功能均按需启用。原有默认离线行为保留。报告可能含服务别名和源码路径，分享前请复核。All new options are opt-in. The default remains offline. Review aliases and paths before sharing.
+
 ## v0.11.0
 
 **多服务故障排查与证据核查 · Fleet investigation and evidence review**

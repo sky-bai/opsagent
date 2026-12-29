@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml"><img src="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml/badge.svg?branch=main" alt="持续集成"></a>
-  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.11.0"><img src="https://img.shields.io/badge/release-v0.11.0-17615b" alt="发布版 v0.11.0"></a>
+  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.12.0"><img src="https://img.shields.io/badge/release-v0.12.0-17615b" alt="发布版 v0.12.0"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.22%2B-116785" alt="Go 1.22 或更高版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-475569" alt="Apache 2.0"></a>
 </p>
@@ -31,12 +31,12 @@
 安装 Go 1.22 或更高版本后，从任意目录运行。Go 会从模块源获取公开版本及依赖。排查使用内置快照和离线规则。
 
 ```sh
-go run github.com/sky-bai/opsagent/cmd/opsagent@v0.11.0 -case slow
+go run github.com/sky-bai/opsagent/cmd/opsagent@v0.12.0 -case slow
 ```
 
-也可[下载 v0.11.0](https://github.com/sky-bai/opsagent/releases/tag/v0.11.0)，按照[安装说明](RELEASING.md)校验并解压，再运行 `./opsagent -case slow`。下载版请看[对应版本手册](https://github.com/sky-bai/opsagent/blob/v0.11.0/docs/guide.md)。
+也可[下载 v0.12.0](https://github.com/sky-bai/opsagent/releases/tag/v0.12.0)，按照[安装说明](RELEASING.md)校验并解压，再运行 `./opsagent -case slow`。下载版请看[对应版本手册](https://github.com/sky-bai/opsagent/blob/v0.12.0/docs/guide.md)。
 
-**v0.11.0 新增 · [多服务日志排查](docs/fleet.md)**　从源码仓库根目录运行下面的离线示例。用[七个虚构服务](examples/fleet/windows.json)查看同窗报错，再对比失败与成功请求。无需密钥。
+**[多服务日志排查](docs/fleet.md)**　从源码仓库根目录运行下面的离线示例。用[七个虚构服务](examples/fleet/windows.json)查看同窗报错，再对比失败与成功请求。无需密钥。
 
 ```sh
 go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
@@ -49,7 +49,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 - [判断 HTTP 2xx 业务结果](docs/fleet-outcomes.md)，按[已审核的业务码表](docs/fleet-business.md)区分正常拒绝和异常，再[跨服务追踪失败请求](docs/fleet-trace.md)，核对[时间精度](docs/fleet-precision.md)。
 - [按证据补查](docs/fleet-investigation.md)，结合[依赖、代码位置与历史案例](docs/fleet-loop.md)逐轮核实。云端复核需另行开启。
 
-**v0.12.0 源码预览**　使用当前源码试用[业务码返回位置定位](docs/fleet-sites.md)、[跨服务逐层补查](docs/fleet-follow.md)和[匿名事件归并](docs/fleet-clusters.md)。逐项[核对假设的证据与缺口](docs/fleet-confidence.md)，再[生成本地 Markdown 缺陷报告](docs/fleet-bug.md)。
+**v0.12.0 新增**　[业务码返回位置定位](docs/fleet-sites.md)、[跨服务逐层补查](docs/fleet-follow.md)和[匿名事件归并](docs/fleet-clusters.md)。逐项[核对假设的证据与缺口](docs/fleet-confidence.md)，再[生成本地 Markdown 缺陷报告](docs/fleet-bug.md)。
 
 **故障知识库**　[检索历史案例、解释未命中并检查有效期](examples/casebook) · [离线验收与指标](docs/casebook-acceptance.md) · [生成本地故障报告](docs/incident-report.md)
 
@@ -61,7 +61,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 
 **Nginx 监控**　[按 P95 查看慢接口排行和耗时趋势](docs/monitor.md#接口耗时趋势)，用 `--api-p95-ms` 识别持续偏慢。升级 Nginx 监控时请[新建历史库](docs/monitor.md#nginx-监控历史兼容性)。
 
-**联合排查**　[用 v0.11.0 复现一次接口变慢](examples/incident)，对比 Nginx 访问日志，脱敏并关联应用事件、Linux 采样和数据库快照。原生安装包自带示例，离线即可运行。
+**联合排查**　[用 v0.12.0 复现一次接口变慢](examples/incident)，对比 Nginx 访问日志，脱敏并关联应用事件、Linux 采样和数据库快照。原生安装包自带示例，离线即可运行。
 
 **排障案例 001**　[标签打印成功了，接口为什么还多等了 650 毫秒？](examples/incidents/device-command-polling) 在源码仓库里回放虚构请求，用调用链和任务时间线验证轮询延迟。
 
@@ -91,7 +91,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 
 ### 从源码运行
 
-[v0.11.0](CHANGELOG.md#v0110) 的命令行程序包含 `drill`、`replan` 和 `team`。[独立 MCP 示例](examples/mcp-stdio)需使用 Go 1.25+ 单独构建。用同一份虚构告警比较两种计划。
+[v0.12.0](CHANGELOG.md#v0120) 的命令行程序包含 `drill`、`replan` 和 `team`。[独立 MCP 示例](examples/mcp-stdio)需使用 Go 1.25+ 单独构建。用同一份虚构告警比较两种计划。
 
 ```sh
 git clone https://github.com/sky-bai/opsagent.git
@@ -112,7 +112,7 @@ go run ./cmd/opsagent replan
 
 ## Go SDK
 
-外部模块使用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.11.0`。将一份快照的原始 JSON 字节传入 `sdk.New().DiagnoseJSON(ctx, raw)`，检查错误后再读取 `report.Missing` 和 `report.Findings`。[完整示例](examples/sdk-client/main.go) · [自定义数据源](docs/guide.md#接入自定义数据源)
+外部模块使用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.12.0`。将一份快照的原始 JSON 字节传入 `sdk.New().DiagnoseJSON(ctx, raw)`，检查错误后再读取 `report.Missing` 和 `report.Findings`。[完整示例](examples/sdk-client/main.go) · [自定义数据源](docs/guide.md#接入自定义数据源)
 
 | 排查方向 | 可运行的示例 |
 | --- | --- |

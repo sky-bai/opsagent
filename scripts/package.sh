@@ -76,6 +76,15 @@ done
   ./opsagent fleet --file examples/fleet/windows.json --requests examples/fleet/review.json \
     --traces examples/fleet/traces.json --inventory examples/fleet/inventory.json --repair |
     jq -e '.root_cause == "unknown" and .ranking[0].service == "orders" and .ranking[0].score == 36 and .traces[0].status == "linked" and (.gaps | length > 0)'
+  test -s docs/fleet-bug.md
+  ./opsagent fleet --file examples/fleet/windows.json --requests examples/fleet/requests.json \
+    --traces examples/fleet/traces.json --follow-depth 3 --follow-file examples/fleet/follow.json \
+    --events examples/fleet/events.json --evidence examples/fleet/evidence.json \
+    --plan evidence-first --bug-report |
+    jq -e '.root_cause == "unknown" and [.follow.steps[].service] == ["orders","payments","catalog"] and
+      [.clusters[] | [.count,.duplicates]] == [[2,1],[1,0]] and
+      any(.confidence[]; .service == "orders" and .kind == "redis" and .level == "moderate") and
+      (.bug_report | startswith("# ") and contains("回归测试"))'
   test -s examples/casebook/README.md
   ./opsagent casebook search --file examples/casebook/orders.json \
     --env lab --service orders-api --as-of 2026-01-01T00:00:00Z --signals latency,http |
