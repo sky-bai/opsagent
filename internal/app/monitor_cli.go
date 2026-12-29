@@ -20,6 +20,7 @@ import (
 )
 
 type monitorConfig struct {
+	aiInvestigate                       bool
 	book                                *casebook
 	aiCaseReferences                    bool
 	caseEnv                             string
@@ -55,6 +56,7 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 	c.stream.bind(fs)
 	singleString(fs, &c.policyFile, "discovery-policy", "自动发现本地 JSON 策略，包含按路由阈值与业务成功码")
 	var casePath string
+	fs.BoolVar(&c.aiInvestigate, "ai-investigate", false, "允许云模型选择一次本地交集核查并复核假设，每个事件最多两次模型请求")
 	fs.BoolVar(&c.aiCaseReferences, "ai-case-references", false, "允许向已启用的模型提供历史固定信号和本次临时引用，未命中则跳过复核")
 	singleString(fs, &casePath, "casebook", "接口初诊的只读本地案例库 JSON")
 	singleString(fs, &c.caseEnv, "casebook-env", "本地案例库的精确环境标签")
@@ -95,6 +97,9 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 	}
 	if err := c.configureStream(fs); err != nil {
 		return c, err
+	}
+	if c.aiInvestigate && (!c.ai || !c.stream.discover || !c.stream.rca || c.aiCaseReferences || c.demo) {
+		return c, errors.New("--ai-investigate 需要在线发现模式、--discovery-rca 和 --ai，不能与 --ai-case-references 同用")
 	}
 	if err := c.loadCasebook(casePath); err != nil {
 		return c, err

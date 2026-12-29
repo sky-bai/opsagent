@@ -22,6 +22,7 @@ const (
 // Each closed or in-progress slot has its own value. Retaining exact bins lets
 // us merge late records across restarts without ever averaging percentiles.
 type discoveryHistogram struct {
+	HTTPJoint                  *httpJoint `json:",omitempty"`
 	Method                     string
 	Template                   string `json:",omitempty"`
 	Counts                     map[int]int
@@ -83,15 +84,16 @@ func (h *discoveryHistogram) sample() discoverySample {
 }
 
 type discoveryStore struct {
-	traces   *traceWindow
-	rules    discoveryRules
-	db       *bolt.DB
-	end      time.Time
-	width    time.Duration
-	show     bool
-	rca      bool
-	absolute int
-	delta    map[int64]*discoverySlot
+	investigate bool
+	traces      *traceWindow
+	rules       discoveryRules
+	db          *bolt.DB
+	end         time.Time
+	width       time.Duration
+	show        bool
+	rca         bool
+	absolute    int
+	delta       map[int64]*discoverySlot
 }
 
 func (s *discoveryStore) earliest() time.Time {
@@ -130,6 +132,15 @@ func (s *discoveryStore) visit(r outcomes.CRIRequestSample) error {
 	h := slot.Routes[r.ID]
 	if s.rca {
 		h.keepSample(projectRequest(r))
+		if s.investigate {
+			if h.Requests == 1 {
+				h.HTTPJoint = &httpJoint{ThresholdMS: s.rules.resolve(r.ID, 1, s.absolute).overlapThreshold()}
+			}
+			if x := h.HTTPJoint; x != nil && r.DurationMS >= x.ThresholdMS {
+				x.Slow++
+				x.Failed += failures
+			}
+		}
 		if s.rules.business != nil {
 			if h.Requests == 1 {
 				p := s.rules.resolve(r.ID, 1, s.absolute)
@@ -229,6 +240,7 @@ func (s *discoveryStore) save(previous, next []byte) error {
 					if !old.Capacity {
 						total := old.Routes[id]
 						total.mergeBusiness(h)
+						total.mergeHTTP(h)
 						total.Known += h.Known
 						total.Failures += h.Failures
 						total.Failed200 += h.Failed200

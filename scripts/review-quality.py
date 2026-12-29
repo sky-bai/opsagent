@@ -50,10 +50,42 @@ def classify(record):
     return status, assessment
 
 
+# The second request is a reassessment, never a format correction. The
+# admission check can stop either phase before sending a request.
+PROBE_OUTCOMES = {
+    "plan_unavailable": {("skipped", 0), ("budget", 0), ("fallback", 0), ("fallback", 1)},
+    "model_stop": {("skipped", 1)},
+    "insufficient_overlap": {("skipped", 1)},
+    "reassessment_unavailable": {("budget", 1), ("fallback", 1), ("fallback", 2)},
+    "model_abstained": {("skipped", 2)},
+    "hypothesis_selected": {("selected", 2)},
+}
+
+
+def count_probe(record, status, probes, cost):
+    probe = record["ai_probe"]
+    attempts = record["ai_attempts"]
+    if not isinstance(probe, dict) or type(attempts) is not int or "ai_repair" in record:
+        raise ValueError
+    reason = probe["stop_reason"]
+    if (status, attempts) not in PROBE_OUTCOMES[reason]:
+        raise ValueError
+    if (not attempts and "usage" in record) or (attempts != 2 and "first_usage" in probe):
+        raise ValueError
+    probes[reason] += 1
+    if cost is not None:
+        cost["requests"] += attempts
+        if attempts == 2:
+            add_usage(cost, probe, "first_usage")
+        if attempts:
+            add_usage(cost, record, "usage")
+
+
 def summarize(stream, cost=None):
     counts = dict.fromkeys(AI_STATES, 0)
     assessments = dict.fromkeys(ASSESSMENTS, 0)
     repairs = dict.fromkeys(("recovered", "failed", "budget", "cancelled"), 0)
+    probes = dict.fromkeys(PROBE_OUTCOMES, 0)
     while True:
         line = stream.readline(MAX_LINE_BYTES + 1)
         if not line:
@@ -69,7 +101,9 @@ def summarize(stream, cost=None):
             if outcome not in repairs or status != ("selected" if outcome == "recovered" else "fallback"):
                 raise ValueError
             repairs[outcome] += 1
-        if cost is not None:
+        if "ai_probe" in record:
+            count_probe(record, status, probes, cost)
+        elif cost is not None:
             add_cost(cost, record, status, outcome)
         counts[status] += 1
         if assessment is not None:
@@ -85,7 +119,11 @@ def summarize(stream, cost=None):
     }
     if any(repairs.values()):
         result["repair"] = repairs
-        result["first_pass_selected"] = counts["selected"] - repairs["recovered"]
+    if any(probes.values()):
+        result["probe"] = probes
+    if "repair" in result or "probe" in result:
+        result["first_pass_selected"] = (counts["selected"] - repairs["recovered"]
+                                         - probes["hypothesis_selected"])
     return result
 
 

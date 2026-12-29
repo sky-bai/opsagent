@@ -6,6 +6,8 @@ This is a development preview. Plans describe intended work and may change with 
 
 - [Adaptive VictoriaLogs investigation](docs/discovery.md#adaptive-read-only-investigation-source-builds-after-v0100) · 按请求证据选择应用事件和依赖耗时补查，记录停止原因。默认关闭，未包含在 v0.10.0 中。
 
+- [Model-led investigation](docs/monitor-ai.md#model-led-investigation) · 模型选择一次本地交集核查，再根据结果调整排查方向或停止。默认关闭，未包含在 v0.10.0 中。
+
 ## Available now · 当前可用
 
 - [Rank slow Nginx routes and inspect latency trends](docs/monitor.md#接口耗时趋势). [Detect persistent latency](docs/guide.en.md#sustained-api-latency) and [separate HTTP status from business outcomes](examples/outcomes).

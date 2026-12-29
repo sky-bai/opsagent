@@ -50,7 +50,7 @@ func (m *monitor) discoveryRound(ctx context.Context, at time.Time) (incident, e
 			end = c.vl.end
 		}
 	}
-	s := discoveryStore{rca: c.stream.rca, absolute: c.apiP95MS, rules: c.rules, db: m.journal.db, end: end, width: c.window, show: c.stream.showTemplates}
+	s := discoveryStore{investigate: c.aiInvestigate, rca: c.stream.rca, absolute: c.apiP95MS, rules: c.rules, db: m.journal.db, end: end, width: c.window, show: c.stream.showTemplates}
 	d := &discoveryReport{Source: "cri", Start: end.Add(-c.window), End: end, MinRequests: c.rules.resolve("", c.stream.minRequests, c.apiP95MS).MinRequests, Routes: []discoveryRow{}}
 	var last incident
 	if prior := m.journal.snapshot().Incidents; len(prior) > 0 {
