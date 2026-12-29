@@ -76,6 +76,13 @@ func trimCasebook(e *incident) {
 	// A large existing incident must remain writable even without room for
 	// the optional annotations. Never drop current observations to fit them.
 	if raw, err := json.Marshal(e); err != nil || len(raw) > incidentBytes(e) {
+		// The summary is derived. Drop it before losing source observations.
+		if e.Report != nil {
+			e.Report = nil
+			if raw, err := json.Marshal(e); err == nil && len(raw) <= incidentBytes(e) {
+				return
+			}
+		}
 		for _, row := range d.Routes {
 			if row.RCA != nil {
 				row.RCA.Recall = nil

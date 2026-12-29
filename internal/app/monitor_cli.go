@@ -20,6 +20,8 @@ import (
 )
 
 type monitorConfig struct {
+	aiMaxChecks                         int
+	incidentReport                      bool
 	aiInvestigate                       bool
 	book                                *casebook
 	aiCaseReferences                    bool
@@ -56,7 +58,9 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 	c.stream.bind(fs)
 	singleString(fs, &c.policyFile, "discovery-policy", "自动发现本地 JSON 策略，包含按路由阈值与业务成功码")
 	var casePath string
-	fs.BoolVar(&c.aiInvestigate, "ai-investigate", false, "允许云模型选择一次本地交集核查并复核假设，每个事件最多两次模型请求")
+	fs.BoolVar(&c.aiInvestigate, "ai-investigate", false, "允许模型选择本地核查再复核，默认一项核查，最多两次请求")
+	fs.IntVar(&c.aiMaxChecks, "ai-max-checks", 1, "配合 --ai-investigate，每个事件最多核查 1 至 3 项，模型请求上限为核查上限加一")
+	fs.BoolVar(&c.incidentReport, "incident-report", false, "发现模式生成本地故障分析报告，多项核查时默认开启")
 	fs.BoolVar(&c.aiCaseReferences, "ai-case-references", false, "允许向已启用的模型提供历史固定信号和本次临时引用，未命中则跳过复核")
 	singleString(fs, &casePath, "casebook", "接口初诊的只读本地案例库 JSON")
 	singleString(fs, &c.caseEnv, "casebook-env", "本地案例库的精确环境标签")
@@ -100,6 +104,15 @@ func parseMonitor(ctx context.Context, args []string, out io.Writer) (monitorCon
 	}
 	if c.aiInvestigate && (!c.ai || !c.stream.discover || !c.stream.rca || c.aiCaseReferences || c.demo) {
 		return c, errors.New("--ai-investigate 需要在线发现模式、--discovery-rca 和 --ai，不能与 --ai-case-references 同用")
+	}
+	if c.aiMaxChecks < 1 || c.aiMaxChecks > maxProbeChecks || hasFlag(fs, "ai-max-checks") && !c.aiInvestigate {
+		return c, errors.New("--ai-max-checks 需要 --ai-investigate，允许 1 至 3")
+	}
+	if c.aiMaxChecks > 1 && !hasFlag(fs, "incident-report") {
+		c.incidentReport = true
+	}
+	if c.incidentReport && (!c.stream.discover || !c.stream.rca || c.demo) {
+		return c, errors.New("--incident-report 需要发现模式和 --discovery-rca")
 	}
 	if err := c.loadCasebook(casePath); err != nil {
 		return c, err

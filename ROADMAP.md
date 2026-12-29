@@ -6,7 +6,9 @@ This is a development preview. Plans describe intended work and may change with 
 
 - [Adaptive VictoriaLogs investigation](docs/discovery.md#adaptive-read-only-investigation-source-builds-after-v0100) · 按请求证据选择应用事件和依赖耗时补查，记录停止原因。默认关闭，未包含在 v0.10.0 中。
 
-- [Model-led investigation](docs/monitor-ai.md#model-led-investigation) · 模型选择一次本地交集核查，再根据结果调整排查方向或停止。默认关闭，未包含在 v0.10.0 中。
+- [Model-led investigation](docs/monitor-ai.md#model-led-investigation) and [bounded follow-up checks](docs/monitor-ai.md#bounded-rounds) · 模型核查默认关闭。启用后默认查一项，可设为最多三项，每项使用不同工具。
+
+- [Automatic local incident reports](docs/incident-report.md) · 汇总告警影响、证据和下一步。可独立开启，无需模型。选用多项核查时默认生成报告。
 
 ## Available now · 当前可用
 
