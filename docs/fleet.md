@@ -16,17 +16,17 @@ v0.12.0　[业务分支 / Sites](fleet-sites.md) · [递归核查 / Follow-up](f
 
 `--auto-review` stays offline by default. Paid automatic review requires `--review ollama-cloud`, `--review-state` and a key. Run `fleet daily` on local window exports, using an external scheduler for recurring reports.
 
-## v0.15.0 代码关联 / Code correlation (unreleased)
+## v0.15.0 代码关联 / Code correlation
 
 使用 `--changes` 将可信部署版本、栈帧或业务返回点与本地 Git 变更关联。先试[离线示例](../examples/fleet-changes)，再看[输入格式和证据边界](fleet-changes.md)。未提供此选项时不执行这组核查。
 
 See the [offline demo](../examples/fleet-changes#english) and [input and evidence guide](fleet-changes.md#english) to compare pinned builds against Go frames and response sites with `--changes`.
 
-## v0.14.0 开发中 / In development
+## v0.15.0 跨窗验证 / Forecast verification
 
-当前正式版仍为 v0.13.0。下面的虚构示例需要当前开发源码，在仓库根目录离线运行。脚本只读取归档，质量报告中的词元用量来自示例文件。
+在源码根目录离线运行，或在原生安装包中把 `go run ./cmd/opsagent` 换成 `./opsagent`。质量报告中的词元用量来自示例文件。
 
-The current release is v0.13.0. Run this fictional replay from the development source root. It reads local files only. Token counts come from the fixture.
+Run from the source root or replace `go run ./cmd/opsagent` with `./opsagent` in a native archive. It reads local files only. Token counts come from the fixture.
 
 ```sh
 go run ./cmd/opsagent fleet verify --dir examples/fleet-verify/windows \

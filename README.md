@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml"><img src="https://github.com/sky-bai/opsagent/actions/workflows/ci.yml/badge.svg?branch=main" alt="持续集成"></a>
-  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.13.0"><img src="https://img.shields.io/badge/release-v0.13.0-17615b" alt="发布版 v0.13.0"></a>
+  <a href="https://github.com/sky-bai/opsagent/releases/tag/v0.15.0"><img src="https://img.shields.io/badge/release-v0.15.0-17615b" alt="发布版 v0.15.0"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.22%2B-116785" alt="Go 1.22 或更高版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-475569" alt="Apache 2.0"></a>
 </p>
@@ -31,10 +31,10 @@
 安装 Go 1.22 或更高版本后，从任意目录运行。Go 会从模块源获取公开版本及依赖。排查使用内置快照和离线规则。
 
 ```sh
-go run github.com/sky-bai/opsagent/cmd/opsagent@v0.13.0 -case slow
+go run github.com/sky-bai/opsagent/cmd/opsagent@v0.15.0 -case slow
 ```
 
-也可[下载 v0.13.0](https://github.com/sky-bai/opsagent/releases/tag/v0.13.0)，按照[安装说明](RELEASING.md)校验并解压，再运行 `./opsagent -case slow`。下载版请看[对应版本手册](https://github.com/sky-bai/opsagent/blob/v0.13.0/docs/guide.md)。
+也可[下载 v0.15.0](https://github.com/sky-bai/opsagent/releases/tag/v0.15.0)，按照[安装说明](RELEASING.md)校验并解压，再运行 `./opsagent -case slow`。下载版请看[对应版本手册](https://github.com/sky-bai/opsagent/blob/v0.15.0/docs/guide.md)。
 
 **[多服务日志排查](docs/fleet.md)**　从源码仓库根目录运行下面的离线示例。用[七个虚构服务](examples/fleet/windows.json)查看同窗报错，再对比失败与成功请求。无需密钥。
 
@@ -49,7 +49,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 - [判断 HTTP 2xx 业务结果](docs/fleet-outcomes.md)，按[已审核的业务码表](docs/fleet-business.md)区分正常拒绝和异常，再[跨服务追踪失败请求](docs/fleet-trace.md)，核对[时间精度](docs/fleet-precision.md)。
 - [按证据补查](docs/fleet-investigation.md)，结合[依赖、代码位置与历史案例](docs/fleet-loop.md)逐轮核实。云端复核需另行开启。
 
-**v0.13.0 新增**　[业务分类、定时任务与重试](docs/fleet-patterns.md) · [跨窗趋势](docs/fleet-trends.md) · [动态假设和异常触发](docs/fleet-hypotheses.md) · [故障日报](docs/fleet-daily.md)
+**业务异常核查**　[业务分类、定时任务与重试](docs/fleet-patterns.md) · [跨窗趋势](docs/fleet-trends.md) · [动态假设和异常触发](docs/fleet-hypotheses.md) · [故障日报](docs/fleet-daily.md)
 
 ```sh
 go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
@@ -58,14 +58,20 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 
 `--auto-review` 默认离线。自动付费复核须显式设置 `--review ollama-cloud`、`--review-state` 并提供密钥。`fleet daily` 从本地窗口导出目录生成日报，需要定时运行时请配置外部调度器。
 
-**v0.15.0 开发中，尚未发布**　订单入口没有变化，为什么上线后多了 22 行错误？从[离线 Git 示例](examples/fleet-changes)追到刚改过的校验函数。查看[部署与代码关联](docs/fleet-changes.md)了解证据、反例及排查顺序。
+**v0.15.0 · 代码关联**　订单入口没有变化，为什么上线后多了 22 行错误？从[离线 Git 示例](examples/fleet-changes)追到刚改过的校验函数。查看[部署与代码关联](docs/fleet-changes.md)了解证据、反例及排查顺序。变更只作为排查候选，实际请求路径仍需验证。
 
-**v0.14.0 开发中，尚未发布**　从当前源码根目录离线运行。虚构案例预测错误会消失，下一窗却仍有 22 行错误。查看[预测验证与质量报告](docs/fleet-verify.md)、[反思与只读补查](docs/fleet-reflect.md)、[异常时间线与历史经验](docs/fleet-incidents.md)。另可为付费复核设置[自适应间隔](docs/fleet-adaptive.md)。
+**预测验证**　虚构案例预测错误会消失，下一窗却仍有 22 行错误。查看[预测验证与质量报告](docs/fleet-verify.md)、[反思与只读补查](docs/fleet-reflect.md)、[异常时间线与历史经验](docs/fleet-incidents.md)。另可为付费复核设置[自适应间隔](docs/fleet-adaptive.md)。
 
 ```sh
 go run ./cmd/opsagent fleet verify --dir examples/fleet-verify/windows \
   --reviews examples/fleet-verify/reviews --checks examples/fleet-verify/checks.json \
   --memory examples/fleet-verify/memory.json --environment lab --format markdown
+```
+
+**钉钉告警与恢复**　群通知默认关闭。用虚构数据[预览告警](docs/fleet-notify.md)，无需凭据，不发送消息。启用加签投递后，同一状态文件下的告警和恢复合并限流，尝试间隔至少 30 分钟，北京时间每天最多 6 次。
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/notify.json --auto-review --notify preview --format text
 ```
 
 **故障证据**　[业务码返回位置定位](docs/fleet-sites.md)、[跨服务逐层补查](docs/fleet-follow.md)和[匿名事件归并](docs/fleet-clusters.md)。逐项[核对假设的证据与缺口](docs/fleet-confidence.md)，再[生成本地 Markdown 缺陷报告](docs/fleet-bug.md)。
@@ -80,7 +86,7 @@ go run ./cmd/opsagent fleet verify --dir examples/fleet-verify/windows \
 
 **Nginx 监控**　[按 P95 查看慢接口排行和耗时趋势](docs/monitor.md#接口耗时趋势)，用 `--api-p95-ms` 识别持续偏慢。升级 Nginx 监控时请[新建历史库](docs/monitor.md#nginx-监控历史兼容性)。
 
-**联合排查**　[用 v0.13.0 复现一次接口变慢](examples/incident)，对比 Nginx 访问日志，脱敏并关联应用事件、Linux 采样和数据库快照。原生安装包自带示例，离线即可运行。
+**联合排查**　[用 v0.15.0 复现一次接口变慢](examples/incident)，对比 Nginx 访问日志，脱敏并关联应用事件、Linux 采样和数据库快照。原生安装包自带示例，离线即可运行。
 
 **排障案例 001**　[标签打印成功了，接口为什么还多等了 650 毫秒？](examples/incidents/device-command-polling) 在源码仓库里回放虚构请求，用调用链和任务时间线验证轮询延迟。
 
@@ -110,7 +116,7 @@ go run ./cmd/opsagent fleet verify --dir examples/fleet-verify/windows \
 
 ### 从源码运行
 
-[v0.13.0](CHANGELOG.md#v0130) 的命令行程序包含 `drill`、`replan` 和 `team`。[独立 MCP 示例](examples/mcp-stdio)需使用 Go 1.25+ 单独构建。用同一份虚构告警比较两种计划。
+[v0.15.0](CHANGELOG.md#v0150) 的命令行程序包含 `drill`、`replan` 和 `team`。[独立 MCP 示例](examples/mcp-stdio)需使用 Go 1.25+ 单独构建。用同一份虚构告警比较两种计划。
 
 ```sh
 git clone https://github.com/sky-bai/opsagent.git
@@ -131,7 +137,7 @@ go run ./cmd/opsagent replan
 
 ## Go SDK
 
-外部模块使用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.13.0`。将一份快照的原始 JSON 字节传入 `sdk.New().DiagnoseJSON(ctx, raw)`，检查错误后再读取 `report.Missing` 和 `report.Findings`。[完整示例](examples/sdk-client/main.go) · [自定义数据源](docs/guide.md#接入自定义数据源)
+外部模块使用 `go get github.com/sky-bai/opsagent/pkg/sdk@v0.15.0`。将一份快照的原始 JSON 字节传入 `sdk.New().DiagnoseJSON(ctx, raw)`，检查错误后再读取 `report.Missing` 和 `report.Findings`。[完整示例](examples/sdk-client/main.go) · [自定义数据源](docs/guide.md#接入自定义数据源)
 
 | 排查方向 | 可运行的示例 |
 | --- | --- |

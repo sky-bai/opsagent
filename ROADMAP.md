@@ -2,7 +2,11 @@
 
 Released features are grouped by version. Future plans may change as we learn from users.
 
-## v0.15.0 · 代码关联分析，尚未发布 / Code correlation, unreleased
+## v0.15.0 · 代码关联、预测验证与钉钉告警 / Code correlation, forecast verification and DingTalk alerts
+
+[下载与离线验收 / Download and verify v0.15.0](RELEASING.md) · [钉钉告警、恢复与限流 / Opt-in signed DingTalk alerts, recovery and rate limits](docs/fleet-notify.md)
+
+### 代码关联分析 / Code correlation
 
 [GitHub 里程碑 / Milestone](https://github.com/sky-bai/opsagent/milestone/7) · [离线演示 / Offline replay](examples/fleet-changes)
 
@@ -11,9 +15,9 @@ Released features are grouped by version. Future plans may change as we learn fr
 - [同包直接调用 / Direct callees](docs/fleet-callees.md) · #179
 - [区间提交、证据排序和报告 / Range history, priorities and reporting](docs/fleet-changes.md) · #182, #183, #184
 
-## v0.14.0 · 开发中，尚未发布 / In development, unreleased
+### 预测验证与补查 / Forecast verification and follow-up
 
-[GitHub 里程碑 / Milestone](https://github.com/sky-bai/opsagent/milestone/6) · 当前正式版 / Latest release [v0.13.0](https://github.com/sky-bai/opsagent/releases/tag/v0.13.0)
+[v0.14.0 里程碑](https://github.com/sky-bai/opsagent/milestone/6)的功能随 v0.15.0 一起发布。The v0.14.0 milestone shipped in v0.15.0.
 
 - [验证预测与质量报告 / Forecast verification and quality reporting](docs/fleet-verify.md) · #171, #177
 - [反证后反思与只读补查 / Reflection and read-only investigation](docs/fleet-reflect.md) · #172, #176
@@ -22,7 +26,7 @@ Released features are grouped by version. Future plans may change as we learn fr
 
 ## v0.13.0 · 业务故障核查 / Business investigation
 
-[下载与离线验收 / Download and verify v0.13.0](RELEASING.md)
+[下载与离线验收 / Download and verify v0.13.0](https://github.com/sky-bai/opsagent/blob/v0.13.0/RELEASING.md)
 
 [业务分类、定时任务与重试](docs/fleet-patterns.md) · [跨窗趋势](docs/fleet-trends.md) · [动态假设和异常触发](docs/fleet-hypotheses.md) · [故障日报](docs/fleet-daily.md)
 
