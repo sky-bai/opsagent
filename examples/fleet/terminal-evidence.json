@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:10:00Z",
+  "end": "2026-01-01T00:15:00Z",
+  "streams": [
+    {
+      "service": "api", "source": "app", "scope": "rpc",
+      "errors": [
+        {"trace": 1, "method": 1, "at_us": 30},
+        {"trace": 1, "method": 1, "at_us": 20},
+        {"trace": 1, "method": 2, "at_us": 30},
+        {"trace": 2, "at_us": 50},
+        {"trace": 3, "at_us": 30}
+      ],
+      "replies": [
+        {"trace": 1, "method": 1, "start_us": 10, "end_us": 40, "transport": "ok", "code": 7},
+        {"trace": 1, "method": 2, "start_us": 12, "end_us": 35, "transport": "ok", "code": 7},
+        {"trace": 2, "method": 1, "start_us": 40, "end_us": 51, "transport": "ok", "code": 8},
+        {"trace": 3, "method": 1, "start_us": 20, "end_us": 32, "transport": "ok", "code": 0},
+        {"trace": 3, "method": 2, "start_us": 40, "end_us": 62, "transport": "ok", "code": 7}
+      ],
+      "rules": [
+        {"method": 1, "code": 0, "class": "success"},
+        {"method": 1, "code": 7, "class": "parameter"},
+        {"method": 2, "code": 7, "class": "rejection"},
+        {"method": 1, "code": 8, "class": "fault"}
+      ]
+    },
+    {
+      "service": "api", "source": "app", "scope": "device",
+      "receipt_service": "worker", "receipt_source": "jobs",
+      "events": [
+        {"id": 1, "attempt": 1, "at_us": 0, "state": "sent", "deadline_us": 1000},
+        {"id": 1, "attempt": 1, "at_us": 100, "state": "accepted"},
+        {"id": 2, "attempt": 1, "at_us": 500, "state": "receipt_success"},
+        {"id": 2, "attempt": 1, "at_us": 10, "state": "sent"}
+      ]
+    },
+    {
+      "service": "worker", "source": "jobs", "scope": "job",
+      "events": [
+        {"id": 1, "attempt": 1, "at_us": 1, "state": "queued"},
+        {"id": 1, "attempt": 1, "at_us": 100, "state": "timeout"},
+        {"id": 1, "attempt": 2, "at_us": 200, "state": "queued"},
+        {"id": 1, "attempt": 2, "at_us": 300, "state": "running"},
+        {"id": 1, "attempt": 2, "at_us": 400, "state": "succeeded"}
+      ]
+    }
+  ]
+}

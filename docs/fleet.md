@@ -1,6 +1,6 @@
 # 多服务日志分诊 · Fleet triage
 
-[English](#english) · [虚构窗口数据](../examples/fleet/windows.json) · [钉钉通知](fleet-notify.md) / [DingTalk alerts](fleet-notify.md#english)
+[English](#english) · [RPC 与执行终态](fleet-terminal-evidence.md) / [Completion evidence](fleet-terminal-evidence.md#english) · [虚构窗口数据](../examples/fleet/windows.json) · [钉钉通知](fleet-notify.md) / [DingTalk alerts](fleet-notify.md#english)
 
 从 v0.11.0 开始提供。`fleet` 读取一份预先整理好的服务日志统计，默认离线生成核查报告。基础命令不访问日志平台。可选用 Ollama Cloud 调整核查顺序，或配置[依赖拓扑与自动补证](fleet-investigation.md)来核查假设。只有显式指定 `--collector` 或 `--follow-collector` 才会启动外部采集器。输入是日志行数，同一个请求可能产生多条日志。
 
