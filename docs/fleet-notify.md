@@ -12,7 +12,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/notify.json --auto-review --no
 
 预览使用本地窗口，不读机器人凭据、不写投递状态、不联系钉钉。保留默认的 `--review off`，省略外部采集器和 `--notify-state`。预览没有已发告警的历史，实际发送时可能会去重。
 
-[可选的通知前证据核查 / Optional cancellation checks](fleet-notice-evidence.md)
+从最新源码构建后，可选参数 `--notice-evidence` 支持[逐服务核查零星取消](fleet-notice-evidence.md)。同窗多个服务可以共用一份汇总证据文件。只有完整证据才能跳过新告警，局部统计仅补充错误分类。群限流和恢复规则保持不变。
 
 ## 何时提醒
 
@@ -64,6 +64,8 @@ go test -count=1 -run 'TestFleetNoti|TestMessages' ./internal/app ./pkg/notify
 ## English
 
 Available in v0.15.0. Use the first command for a local preview. In the native archive replace `go run ./cmd/opsagent` with `./opsagent`. The synthetic orders service produces one alert, while two errors on another service do not trigger a message. No credentials, network or state file are used. Preview starts with no open incidents. The tests exercise signed requests, delivery failures and recovery offline.
+
+In builds from the latest source, use [`--notice-evidence`](fleet-notice-evidence.md) for optional per-service checks. A single file can cover multiple services in the same window. Only complete evidence can suppress a new alert. Partial counts add context. Group limits and recovery rules still apply.
 
 Delivery is opt-in. For an authorized existing DingTalk group, inject both `OPSAGENT_NOTIFY_WEBHOOK` and `OPSAGENT_NOTIFY_SECRET` through a credential manager. The last command can send a real message. Use stable non-sensitive aliases and separate private state per stream and destination. Never include credentials in arguments. Run once per new window. External collectors and cloud preview cannot be combined with notifications.
 
