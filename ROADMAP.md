@@ -2,6 +2,10 @@
 
 Released features are grouped by version. Future plans may change as we learn from users.
 
+## v0.17.0 · 事件自主调查（开发中） / Incident investigation (in development)
+
+[七项任务 / Milestone](https://github.com/sky-bai/opsagent/milestone/8) · [离线回放 / Replay](docs/fleet-investigate.md) · [工具和通知审计 / Tools and notification audit](docs/fleet-investigate-tools.md)
+
 ## v0.16.0 · 业务结果与分级通知 / Business outcomes and graded alerts
 
 [下载与验收 / Download and verify](RELEASING.md) · [补查与跨窗追踪 / Outcome evidence](docs/fleet-terminal-evidence.md) · [告警分级 / Priority](docs/fleet-incident-review.md) · [复用模型建议 / Reuse reviewed checks](docs/fleet-notify.md)

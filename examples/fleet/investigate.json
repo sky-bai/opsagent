@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "minutes": 5,
+  "series": [
+    {
+      "service": "api",
+      "source": "edge",
+      "fingerprint": "pattern-01",
+      "windows": [
+        { "end": "2026-01-01T00:05:00Z", "lines": 1000, "labeled": 1000, "errors": 0, "failed": 0 },
+        { "end": "2026-01-01T00:10:00Z", "lines": 1000, "labeled": 1000, "errors": 20, "failed": 1 },
+        { "end": "2026-01-01T00:15:00Z", "lines": 1000, "labeled": 1000, "errors": 1, "failed": 0 },
+        { "end": "2026-01-01T00:20:00Z", "lines": 1000, "labeled": 1000, "errors": 1, "failed": 0 },
+        { "end": "2026-01-01T00:25:00Z", "lines": 1000, "labeled": 1000, "errors": 1, "failed": 0 },
+        { "end": "2026-01-01T00:30:00Z", "lines": 1000, "labeled": 1000, "errors": 1, "failed": 0 },
+        { "end": "2026-01-01T00:35:00Z", "lines": 1000, "labeled": 1000, "errors": 1, "failed": 0 },
+        { "end": "2026-01-01T00:40:00Z", "lines": 1000, "labeled": 1000, "errors": 22, "failed": 2 },
+        { "end": "2026-01-01T00:45:00Z", "lines": 1000, "labeled": 1000, "errors": 1, "failed": 0 },
+        { "end": "2026-01-01T00:50:00Z", "lines": 1000, "labeled": 1000, "errors": 1, "failed": 0 },
+        { "end": "2026-01-01T00:55:00Z", "lines": 1000, "labeled": 1000, "errors": 1, "failed": 0 },
+        { "end": "2026-01-01T01:00:00Z", "lines": 1000, "labeled": 1000, "errors": 0, "failed": 0 },
+        { "end": "2026-01-01T01:05:00Z", "lines": 1000, "labeled": 1000, "errors": 0, "failed": 0 },
+        { "end": "2026-01-01T01:10:00Z", "lines": 1000, "labeled": 1000, "errors": 0, "failed": 0 }
+      ]
+    },
+    {
+      "service": "api",
+      "source": "edge",
+      "fingerprint": "pattern-02",
+      "windows": [
+        { "end": "2026-01-01T00:05:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T00:10:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T00:15:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T00:20:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T00:25:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T00:30:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T00:35:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T00:40:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T00:45:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T00:50:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T00:55:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T01:00:00Z", "lines": 1000, "labeled": 1000, "errors": 0 },
+        { "end": "2026-01-01T01:05:00Z", "lines": 1000, "labeled": 1000, "errors": 3 },
+        { "end": "2026-01-01T01:10:00Z", "lines": 1000, "labeled": 1000, "errors": 9 }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "service": "api",
+      "source": "edge",
+      "fingerprint": "pattern-01",
+      "start": "2026-01-01T00:10:00Z",
+      "end": "2026-01-01T01:10:00Z",
+      "evidence": {
+        "requests": [
+          { "id": 1, "entry": "api", "route": "submit", "outcome": "failure" },
+          { "id": 1, "entry": "api", "route": "submit", "outcome": "failure" },
+          { "id": 2, "entry": "api", "route": "submit", "outcome": "failure" },
+          { "id": 3, "entry": "api", "route": "submit", "outcome": "failure" },
+          { "id": 4, "entry": "api", "route": "submit", "outcome": "success" }
+        ],
+        "calls": [
+          { "request": 1, "id": 1, "from": "api", "to": "worker", "signal": "failed" },
+          { "request": 1, "id": 2, "from": "worker", "to": "store", "signal": "failed" },
+          { "request": 2, "id": 1, "from": "api", "to": "worker", "signal": "failed" },
+          { "request": 2, "id": 2, "from": "worker", "to": "store", "signal": "failed" },
+          { "request": 3, "id": 1, "from": "api", "to": "worker", "signal": "failed" },
+          { "request": 3, "id": 2, "from": "worker", "to": "store", "signal": "failed" }
+        ],
+        "coincident": [
+          "billing"
+        ],
+        "total": 4
+      },
+      "feedback": {
+        "alert": "actionable",
+        "advice": "accepted",
+        "confirmed_cause": "dependency"
+      }
+    },
+    {
+      "service": "api",
+      "source": "edge",
+      "fingerprint": "pattern-02",
+      "start": "2026-01-01T01:05:00Z",
+      "end": "2026-01-01T01:10:00Z",
+      "evidence": {
+        "requests": [
+          { "id": 1, "entry": "api", "route": "read", "outcome": "unknown" }
+        ],
+        "coincident": [
+          "worker"
+        ]
+      }
+    }
+  ]
+}

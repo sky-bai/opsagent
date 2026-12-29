@@ -271,6 +271,9 @@ func (r fleetReport) text(out io.Writer) error {
 }
 
 func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "investigate" {
+		return investigateCLI(ctx, args[1:], out)
+	}
 	if len(args) > 0 && args[0] == "verify" {
 		return fleetVerifyCLI(ctx, args[1:], out)
 	}
@@ -280,7 +283,8 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("fleet", flag.ContinueOnError)
 	var noticeMode, noticePath, noticeEvidencePath, terminalPath string
 	var collectorPath, historyPath, incidentMode string
-	var noticeAdvicePath string
+	var noticeAdvicePath, auditDir string
+	singleString(fs, &auditDir, "audit-dir", "可选的逐窗投递审计，需 --notify dingtalk 和已有的专用私有目录")
 	singleString(fs, &noticeAdvicePath, "notice-advice", "同窗已审核模型候选文件，仅配合 --notify、--auto-review 和 --review off")
 	singleString(fs, &collectorPath, "terminal-collector", "按末窗错误自动补查，指定可信本机程序绝对路径")
 	singleString(fs, &historyPath, "terminal-history", "连续前 1–2 窗未完成尝试，与 --terminal-evidence 配合")
@@ -385,6 +389,9 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if path == "" || format != "json" && format != "text" && format != "markdown" {
 		return errors.New("请指定 fleet --file 文件路径，可选 --format json、text 或 markdown")
 	}
+	if auditDir != "" && (noticeMode != "dingtalk" || !privateCaseDir(auditDir)) {
+		return errNoticeAudit
+	}
 	if noticeAdvicePath != "" && (noticeMode == "" || review != "off" || !inputs.auto) {
 		return errors.New("--notice-advice 需配合 --notify、--auto-review 和 --review off")
 	}
@@ -440,7 +447,12 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 			return err
 		}
 	}
-	if err := report.investigate(ctx, inputs, review, queryFleetCloud); err != nil {
+	var audit noticeAuditSummary
+	query := fleetQuery(queryFleetCloud)
+	if auditDir != "" {
+		query = audit.meter(query)
+	}
+	if err := report.investigate(ctx, inputs, review, query); err != nil {
 		return err
 	}
 	if noticeEvidencePath != "" {
@@ -453,7 +465,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	terminals := doc.summaries
 	report.Collection, report.Carry = collection, carry
 	if incidentMode != "" {
-		report.Incident = report.reviewIncident(ctx, incidentMode, terminals, carry, queryFleetCloud)
+		report.Incident = report.reviewIncident(ctx, incidentMode, terminals, carry, query)
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -470,10 +482,16 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if noticeMode != "" {
 		n, e := report.deliverNotice(ctx, noticePath, send)
 		n.Check, n.Checks = report.noticeCheck, report.noticeChecks
+		// No window was processed on an early state or lock failure.
+		// A competing writer must still be able to record the real result.
+		processed := e == nil || n.Status == "failed" || n.Status == "sent"
 		if e != nil && n.Status == "" {
 			n.Status = "failed"
 		}
 		report.Notification, deliveryErr = &n, e
+		if processed && auditDir != "" {
+			deliveryErr = errors.Join(deliveryErr, audit.save(auditDir, report))
+		}
 	}
 	switch format {
 	case "markdown":
@@ -501,8 +519,8 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 			_, err = fmt.Fprintln(out, n.Preview)
 		}
 	}
-	if err != nil {
+	if deliveryErr == nil {
 		return err
 	}
-	return deliveryErr
+	return errors.Join(err, deliveryErr)
 }

@@ -20,6 +20,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-475569" alt="Apache 2.0"></a>
 </p>
 
+[Try incident investigation from source](docs/fleet-investigate.md#english) to replay two failure patterns, check distinct failed requests and inspect a recovery report.
+
 Order API P95 jumps **from 120 ms to 3,200 ms** while CPU sits at 32%. Where would you look next? OpsAgent records each check in order, flags missing data and pairs every hypothesis with supporting evidence and a way to test it.
 
 [Try the interactive replay](https://sky-bai.github.io/opsagent/?lang=en) to switch incidents, inspect the evidence and read the original JSON. The browser replays precomputed reports from fictional data. No account, model key or backend required.
