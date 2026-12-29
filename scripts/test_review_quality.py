@@ -24,6 +24,11 @@ def reviewed(status=None):
     return {"rca": {"review": review}}
 
 
+def probe(reason, status, attempts):
+    return dict(record(status, [reviewed()] if status == "selected" else []),
+                ai_probe={"stop_reason": reason}, ai_attempts=attempts)
+
+
 def encode(*records):
     return b"".join(json.dumps(item).encode() + b"\n" for item in records)
 
@@ -72,6 +77,37 @@ class ReviewQualityTest(unittest.TestCase):
         })
         self.reject(encode(dict(selected, ai_repair={"status": "failed"})))
         self.reject(encode(dict(record("fallback"), ai_repair={"status": SECRET})))
+
+    def test_probe_is_neither_first_pass_nor_repair(self):
+        selected = record("selected", [reviewed("aligned")])
+        result = self.summary(encode(
+            selected, dict(selected, ai_repair={"status": "recovered"}),
+            probe("hypothesis_selected", "selected", 2),
+            probe("model_stop", "skipped", 1),
+            probe("model_abstained", "skipped", 2),
+            probe("insufficient_overlap", "skipped", 1),
+            probe("plan_unavailable", "skipped", 0),
+            probe("reassessment_unavailable", "budget", 1),
+        ))
+        self.assertEqual(result["first_pass_selected"], 1)
+        self.assertEqual(result["repair"]["recovered"], 1)
+        self.assertEqual(result["ai_status"]["selected"], 3)
+        self.assertEqual(result["evaluable"], 2)
+        self.assertEqual(result["probe"], dict.fromkeys([
+            "hypothesis_selected", "model_stop", "model_abstained", "insufficient_overlap",
+            "plan_unavailable", "reassessment_unavailable",
+        ], 1))
+
+    def test_reject_ambiguous_probes(self):
+        selected = probe("hypothesis_selected", "selected", 2)
+        stopped = probe("model_stop", "skipped", 1)
+        for bad in (dict(selected, ai_probe=None), dict(selected, ai_attempts=1),
+                    dict(stopped, ai_attempts=True), dict(stopped, ai_attempts=2),
+                    dict(selected, ai_repair={"status": "recovered"}),
+                    probe(SECRET, "skipped", 1), probe("model_abstained", "fallback", 2),
+                    dict(probe("plan_unavailable", "budget", 0), usage=usage(1, 2)),
+                    dict(stopped, ai_probe=dict(stopped["ai_probe"], first_usage=usage(2, 1)))):
+            self.reject(encode(bad))
 
     def test_no_denominator(self):
         for data in [b"", encode(record("fallback")),
@@ -164,6 +200,30 @@ class ReviewCostTest(unittest.TestCase):
         self.assertEqual(result["after"]["total_tokens"], 10)
         self.assertEqual(result["after"]["corrections"], 1)
         self.assertIsNone(result["delta"])
+
+    def test_probe_costs_use_actual_attempts(self):
+        selected = probe("hypothesis_selected", "selected", 2)
+        selected["ai_probe"]["first_usage"] = usage(7, 3)
+        selected["usage"] = usage(5, 4)
+        rejected = probe("reassessment_unavailable", "fallback", 2)
+        rejected["ai_probe"]["first_usage"] = usage(8, 2)
+        stopped = dict(probe("model_stop", "skipped", 1), usage=usage(1, 2))
+        limited = dict(probe("reassessment_unavailable", "budget", 1), usage=usage(4, 2))
+        report = self.compare(encode(stopped, limited),
+                              encode(selected, probe("plan_unavailable", "budget", 0)))
+        self.assertEqual(report["before"]["total_tokens"], 9)
+        self.assertEqual(report["after"]["total_tokens"], 19)
+        self.assertEqual(report["delta"]["total_tokens"], 10)
+        self.assertEqual(report["after"]["requests"], 2)
+        self.assertEqual(report["after"]["corrections"], 0)
+        self.assertEqual(report["after"]["recovered"], 0)
+        missing = self.compare(encode(rejected), encode(probe("model_abstained", "skipped", 2)))
+        self.assertEqual(missing["before"]["total_tokens"], 10)
+        self.assertEqual(missing["before"]["unknown_usage_requests"], 1)
+        self.assertEqual(missing["after"]["unknown_usage_requests"], 2)
+        self.assertIsNone(missing["delta"])
+        selected["ai_probe"]["first_usage"] = usage(1, -1)
+        self.compare(encode(stopped), encode(selected), invalid=True)
 
     def test_partial_and_unpaired(self):
         old = encode(record("fallback"))

@@ -37,7 +37,18 @@ func (m *monitor) reviewDiscovery(ctx context.Context, e *incident, prior map[st
 			}
 		}
 		e.AIReason = ""
-		choice, ok := m.rankInput(ctx, e, data)
+		var choice rcaChoice
+		var ok bool
+		if m.cfg.aiInvestigate {
+			plan := probeOptions(row, data)
+			if len(plan.Candidates) < 2 {
+				e.AIReason = "evidence"
+				continue
+			}
+			choice, ok = m.investigateCause(ctx, e, row, data, plan)
+		} else {
+			choice, ok = m.rankInput(ctx, e, data)
+		}
 		if !ok {
 			return
 		}

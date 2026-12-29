@@ -93,6 +93,9 @@ func (c monitorConfig) criScope() string {
 		scope := fmt.Sprintf("/discovery-v1=%x", sha256.Sum256([]byte(fmt.Sprint(c.window, "/", c.stream.showTemplates, criMessageScope(c.criMessage), c.rules.binding))))
 		if c.stream.rca {
 			scope += "/rca-v1"
+			if c.aiInvestigate {
+				scope += "/ai-investigate-v1"
+			}
 			if c.book != nil {
 				scope += fmt.Sprintf("/casebook-v1=%x", sha256.Sum256([]byte(c.caseEnv+"\x00"+c.service)))
 			}

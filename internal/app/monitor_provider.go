@@ -81,7 +81,12 @@ func rankRepairHint(reason string) string {
 
 func rankBody(p cloudProvider, in rcaInput, limit int, thinking, repair string) ([]byte, error) {
 	req := draftRequest(in, true)
-	if in.Entry == "discovery" {
+	switch in.Entry {
+	case "probe":
+		req.prompt = probePrompt
+	case "reassess":
+		req.prompt = reassessPrompt
+	case "discovery":
 		req.prompt = discoveryRankPrompt
 		if len(in.CaseSignals) > 0 {
 			req.prompt = caseRankPrompt

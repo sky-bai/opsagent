@@ -90,13 +90,65 @@
 
 当 `ai_reason=invalid` 时，查看同一记录中的 `ai_validation`，无需保存提供方的回答。参见[拒绝原因与离线质量汇总](review-quality.md)。
 
+<a id="model-led-investigation"></a>
+
+## 模型选择核查工具 · Model-led investigation
+
+**v0.10.0 之后的源码预览，默认关闭。** 在已有授权的实时 CRI 或 VictoriaLogs 发现命令上，换用新的私有 `--history` 文件，再添加以下参数。不要同时指定 `--ai-case-references`、历史结束时间或回填。示例的两个名额由整个进程共享。
+
+```sh
+--discovery-rca --ai --ai-investigate --ai-provider ollama-cloud --ai-thinking max --ai-budget 2
+```
+
+1. 通知处理后，选择至多一个样本量达标、P95 异常且有其他可查信号的新告警接口。模型只看到固定的问题和边际统计，例如请求数、P95 和 5xx 数。它可选择一个工具，也可直接停止。
+2. Go 从当前窗口已采集的证据核对慢请求与异常是否重合。`http` 和 `business` 覆盖整个接口窗口，`application`、`mysql`、`redis` 和 `rabbitmq` 只覆盖保留的最多三条样本。按接口的绝对 P95 阈值判断慢请求，未设置时用慢请求阈值，包含边界。缺失的观测不能当作正常。模型不能拼接查询、再读日志、执行命令或修复业务。`--vl-investigate` 如已启用，仍由本地规则独立控制源端读取。
+3. 有可用交集且预算允许时，模型再收到阈值、范围、慢请求数、匹配数和未知数等固定统计。只有正匹配才能保留该方向，且必须引用 `checked_matched`。其他选项是继续拆解耗时或停止。`alternative: stop` 表示备选为停止。无匹配时即使样本有限，程序也只允许拆解耗时或停止，不能据此排除全局问题。
+
+每个阶段最多一次请求，分别扣预算，不额外纠错。`--ai-budget 1` 只够规划和本地核查。查看 `ai_probe.tool`、`ai_probe.check`、`ai_probe.stop_reason` 和 [用量统计](review-quality.md)。已知结果保留在本地，不保存模型原文。`review.next_check` 由本地目录提供，`root_cause` 仍为 `unknown`。遇到无效回答、超时或余额不足时，本地告警不受影响。
+
+### 可复现的虚构对照
+
+```sh
+# 离线，模拟模型和日志源
+go test -count=1 -run '^TestModelProbe(Options|Decisions|Narrowing|Victoria|Store|Competition)' ./internal/app
+
+# 仅在已安全配置 OLLAMA_API_KEY 且接受费用时运行。每次执行最多四次请求。
+OPSAGENT_LIVE_PROBE=ollama-cloud-max go test -count=1 -v -run '^TestModelProbeLive$' ./internal/app
+```
+
+一次 Ollama Cloud `deepseek-v4.1-flash:1214` Max 运行。两组各 100 条虚构请求，P95 为 1800 ms，慢请求阈值 1000 ms，10 条慢请求、10 条 503。两组首轮仅有 HTTP 一个核查工具和停止选项。
+
+| 慢请求中返回 503 的数量 | 工具 → 复核方向 | 请求数 | 输入 Token | 输出 Token | 合计 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 0/10 | HTTP → 继续拆解耗时 | 2 | 663 | 632 | 1,295 |
+| 10/10 | HTTP → 核对 5xx 来源 | 2 | 701 | 1,928 | 2,629 |
+
+零匹配时由 Go 移除 HTTP 候选。全匹配时模型可以保留 HTTP，也可以拆解耗时或停止。这组实验只验证受限决策流程，无法衡量多工具选择质量、线上根因准确率或实际账单金额。再次执行的结果及用量可能变化。
+
+### 两种工具同时可用时
+
+以下命令是另一组独立的付费测试，最多四次请求。
+
+```sh
+OPSAGENT_LIVE_PROBE=ollama-cloud-max-competing go test -count=1 -v -run '^TestModelProbeLive$' ./internal/app
+```
+
+请求数、P95 和慢请求数不变。全部请求都有业务结果。让一种异常落在十条慢请求上，另一种仅出现一次且发生在快请求上。第一轮可选 HTTP、业务核查或停止。
+
+| 503 次数 | 业务失败次数 | 首轮 → 复核 | 输入 Token | 输出 Token | 合计 |
+| ---: | ---: | --- | ---: | ---: | ---: |
+| 1 | 10 | 业务 → 业务 | 746 | 4,090 | 4,836 |
+| 10 | 1 | HTTP → HTTP | 748 | 2,001 | 2,749 |
+
+两组各请求两次，选中的工具均返回 10/10 匹配。四组共 8 次，输入 2,858、输出 8,651，合计 11,509 个 Token。第二组实验中，较多的异常也恰好是与慢请求重合的异常。仅按出现次数选工具也能得到相同结果。
+
 ## 预算和用量怎么读
 
 - `--ai-budget` 默认 3，允许 1–100。每个 `monitor` 进程独立计数，退出即结束。重启会获得新预算，即使用了 `--history`。定时反复启动 `--once` 也会重置预算。多实例及其他命令不共享这份额度。
 - `--ai-max-output-tokens` 在显式选择 Ollama Cloud 时按思考档位设置。v0.10.0 `max` 默认 8192，允许 64–8192，`high` 和 `low` 默认 4096，允许 64–4096。关闭思考或使用其他提供方时默认 256，允许 64–1024。它限制单次请求的生成量。输入 Token、模型单价和供应商计费规则各不相同。**本地预算不保证账单金额上限**。如需金额限制，请另行设置平台侧费用控制和提醒。
 - 仅变化后的异常、冷却期结束且仍待处理的异常才有机会请求。重复信号、健康、纯缺失和恢复不请求。每次发送前原子占用一个名额，纠正请求也要单独占用。发起后超时、失败、取消仍计一次。发起前已取消不扣次。进程崩溃时，外部请求与本地历史写入无法保证同时完成。
 - `ai_budget.attempts` 为本进程已预留次数，`remaining` 为剩余次数。`attempts = known_requests + unknown_requests + in_flight`。耗尽后输出 `ai_status: budget` 和原有规则。跳过的轮次仍可看到本进程累计值。
-- `usage` 只表示最后一次实际请求的可信用量，未知时省略。若实际发起了第二次请求，首次已知用量见 `ai_repair.first_usage`。`ai_budget` 中的 `prompt_tokens`、`completion_tokens` 和 `total_tokens` 只累计已知用量。失败或回答无效时仍可能有用量。字段缺失或数字不一致计入 `unknown_requests`，不能据此推断该次免费。历史记录保留当时快照，不包含密钥或模型原文。
+- `usage` 只表示最后一次实际请求的可信用量，未知时省略。若实际发起了第二次请求，首次已知用量见 `ai_repair.first_usage` 或 `ai_probe.first_usage`。`ai_budget` 中的 `prompt_tokens`、`completion_tokens` 和 `total_tokens` 只累计已知用量。失败或回答无效时仍可能有用量。字段缺失或数字不一致计入 `unknown_requests`，不能据此推断该次免费。历史记录保留当时快照，不包含密钥或模型原文。
 
 ## English
 
@@ -115,3 +167,14 @@ For [discovery review](discovery.md#optional-ai-review), `--cri-discover` and `-
 ### Optional case references
 
 Discovery with `--ai` and a local casebook keeps the original model payload by default. Adding `--ai-case-references` requires `--ai --discovery-rca --casebook <file> --casebook-env <env>`. The existing request can then include fixed historical signal names and temporary handles only for matching candidates. Stable IDs, free text, scope labels and checks stay local. No match skips that route. An optional handle must belong to the primary candidate and cannot replace current evidence. One budgeted correction can reuse the handles. A subsequent decision cannot. Offline checks are in [discovery](discovery.md#ai-复核).
+
+### Choosing and checking a hypothesis (source preview after v0.10.0)
+
+Use a fresh private history for live CRI or VictoriaLogs discovery and add the [flags above](#model-led-investigation). This opt-in excludes historical replay, backfill and `--ai-case-references`. After notification handling, the model can stop or select a local check for at most one eligible P95 alert. The first call sees marginal statistics only. HTTP and business checks cover the route window. Application, MySQL, Redis and RabbitMQ checks use up to three retained samples. Unknown observations stay separate. The optional VictoriaLogs read plan is independent. The model cannot execute commands, issue source queries or apply fixes.
+
+With usable evidence and budget, a second call receives scoped overlap counts. Only positive matches permit retaining the checked direction, with `checked_matched` as evidence. The model may instead choose latency breakdown or stop. No format retries apply. Each phase uses a process slot. See `ai_probe.check` and `ai_probe.stop_reason`. With two attempts, count `ai_probe.first_usage` plus `usage` when available. The alert stands and the root cause stays unknown.
+
+The paid test above requires `OLLAMA_API_KEY` and explicit opt-in. Two synthetic windows shared 100 requests, 10 slow responses and 10 HTTP 503s each. The first had no overlap, so Go removed HTTP and the model selected latency. In the second all ten overlapped and the model retained HTTP. This run used four requests and 3,924 tokens. The planner had one available tool plus stop. This demonstrates constrained reassessment, without measuring tool selection accuracy or causality.
+
+
+For a separate paid experiment, set `OPSAGENT_LIVE_PROBE=ollama-cloud-max-competing` instead (at most four more calls). With one 503 and ten business failures the model checked business outcomes. With ten 503s and one business failure it checked HTTP. Both checks matched all ten slow requests and the model kept the selected direction. This used 7,585 tokens, bringing the two runs to 11,509 tokens. Simply choosing the more frequent signal would also pass these two examples.

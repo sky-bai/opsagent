@@ -84,6 +84,12 @@ func (m *monitor) rank(ctx context.Context, e *incident) {
 // Both monitor paths share admission, deadlines, accounting and validation.
 // Callers map the validated references to local checks, never generated prose.
 func (m *monitor) rankInput(ctx context.Context, e *incident, data rcaInput) (rcaChoice, bool) {
+	return m.rankPhase(ctx, e, data, e.ID, true)
+}
+
+// Each model-led phase has a distinct budget reservation. There is no
+// additional repair request when a second phase is possible.
+func (m *monitor) rankPhase(ctx context.Context, e *incident, data rcaInput, id string, repairable bool) (rcaChoice, bool) {
 	e.AIValidation, e.AIRepair = "", nil
 	provider, ok := m.cfg.rankProvider()
 	limit := m.cfg.outputLimit()
@@ -102,7 +108,7 @@ func (m *monitor) rankInput(ctx context.Context, e *incident, data rcaInput) (rc
 		e.AIStatus, e.AIReason = "fallback", "auth"
 		return rcaChoice{}, false
 	}
-	if reason := m.budget.reserve(ctx, e.ID, m.cfg.budget, limit); reason != "" {
+	if reason := m.budget.reserve(ctx, id, m.cfg.budget, limit); reason != "" {
 		e.AIReason = reason
 		if reason == "budget" {
 			e.AIStatus = "budget"
@@ -116,7 +122,7 @@ func (m *monitor) rankInput(ctx context.Context, e *incident, data rcaInput) (rc
 		rt = tr
 	}
 	choice, ok := m.rankAttempt(ctx, e, provider, key, body, rt, data)
-	if ok || rankRepairHint(e.AIValidation) == "" {
+	if !repairable || ok || rankRepairHint(e.AIValidation) == "" {
 		return choice, ok
 	}
 

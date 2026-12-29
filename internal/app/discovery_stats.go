@@ -12,8 +12,9 @@ type discoverySample struct {
 }
 
 type discoveryRow struct {
-	Overlap *discoveryOverlap `json:"overlap,omitempty"`
-	RCA     *discoveryRCA     `json:"rca,omitempty"`
+	httpOverlap *httpJoint
+	Overlap     *discoveryOverlap `json:"overlap,omitempty"`
+	RCA         *discoveryRCA     `json:"rca,omitempty"`
 
 	Confidence        string       `json:"confidence,omitempty"`
 	MaxMS             int          `json:"max_ms"`
@@ -102,6 +103,9 @@ func discoveryMedian(windows []discoverySample, minimum int) (int, int) {
 // by all requests is a lower bound, even if some codes cannot be parsed.
 func (row *discoveryRow) addEvidence(h *discoveryHistogram, p routePolicy) {
 	row.Policy = &p
+	if h.HTTPJoint != nil && h.HTTPJoint.ThresholdMS == p.overlapThreshold() {
+		row.httpOverlap = h.HTTPJoint
+	}
 	row.Overlap = h.overlap(p)
 	row.BusinessKnown, row.BusinessFailures, row.BusinessFailed200 = h.Known, h.Failures, h.Failed200
 	for ms, n := range h.Counts {
