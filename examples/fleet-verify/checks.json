@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "rows": [
+    {
+      "service": "orders",
+      "source": "app",
+      "start": "2026-01-01T00:05:00Z",
+      "minutes": 5,
+      "error_lines": 20,
+      "requests": 80,
+      "affected_requests": 12,
+      "retried_affected": 2
+    },
+    {
+      "service": "orders",
+      "source": "app",
+      "start": "2026-01-01T00:10:00Z",
+      "minutes": 5,
+      "error_lines": 22,
+      "requests": 85,
+      "affected_requests": 11,
+      "retried_affected": 4
+    }
+  ]
+}

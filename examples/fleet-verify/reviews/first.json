@@ -1,0 +1,115 @@
+{
+  "trends": [
+    {
+      "service": "orders",
+      "kind": "spike",
+      "latest": 20,
+      "previous": {
+        "lines": 100,
+        "labeled": 100,
+        "errors": 0
+      },
+      "current": {
+        "lines": 100,
+        "labeled": 100,
+        "errors": 20
+      },
+      "high_windows": 1,
+      "note": "错误行数增加至少 5 行，错误行占比从零升高或达到前窗两倍。"
+    }
+  ],
+  "proposal": {
+    "source": "model",
+    "gate": "reserved",
+    "service": "orders",
+    "evidence": 1,
+    "signal": "error_lines",
+    "count": 20,
+    "hypothesis": "repeated_logging",
+    "check": "compare_request_counts",
+    "refute": "distinct_failures",
+    "note": "同一失败可能重复打印。核对按请求去重的失败数，排除独立失败同步增长。预测该信号随当前窗口结束。若下一完整窗口仍出现则重审。",
+    "prediction": "transient",
+    "model": "deepseek-v4.1-flash:1214",
+    "usage": {
+      "prompt_tokens": 300,
+      "completion_tokens": 120,
+      "total_tokens": 420
+    }
+  },
+  "correlations": [],
+  "priorities": [
+    {
+      "service": "orders",
+      "level": "next",
+      "reasons": [
+        "errors"
+      ],
+      "streak": 1,
+      "latest_errors": 20
+    }
+  ],
+  "diagnosis": {
+    "prior_overlap": [
+      0
+    ],
+    "summary": "第 2 窗共 1 个服务，1 个观测到错误，0 个缺少完整非空观测。优先核查 orders，末窗 20 行错误，连续 1 窗观测到错误。",
+    "checks": [
+      {
+        "id": "inspect_service",
+        "services": [
+          "orders"
+        ],
+        "action": "按请求去重，对照失败与成功请求的业务结果和耗时，核实影响范围。"
+      }
+    ],
+    "source": "rules"
+  },
+  "coverage": [
+    {
+      "reported": 1,
+      "nonempty": 1,
+      "fully_labeled": 1,
+      "with_errors": 0
+    },
+    {
+      "reported": 1,
+      "nonempty": 1,
+      "fully_labeled": 1,
+      "with_errors": 1
+    }
+  ],
+  "start": "2026-01-01T00:00:00Z",
+  "end": "2026-01-01T00:10:00Z",
+  "minutes": 5,
+  "root_cause": "unknown",
+  "counts": {
+    "empty": 0,
+    "errors": 1,
+    "missing": 0,
+    "quiet": 0,
+    "recurring": 0,
+    "unlabeled": 0,
+    "volume_drop": 0
+  },
+  "services": [
+    {
+      "service": "orders",
+      "source": "app",
+      "windows": [
+        {
+          "lines": 100,
+          "labeled": 100,
+          "errors": 0
+        },
+        {
+          "lines": 100,
+          "labeled": 100,
+          "errors": 20
+        }
+      ],
+      "state": "errors",
+      "next_check": "按请求关联错误与处理结果，检查重复记录。"
+    }
+  ]
+}

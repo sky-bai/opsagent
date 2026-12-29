@@ -58,6 +58,14 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 
 `--auto-review` stays offline by default. Paid automatic review requires `--review ollama-cloud`, `--review-state` and a key. Run `fleet daily` on local window exports, using an external scheduler for recurring reports.
 
+**v0.14.0 in development, unreleased** · Run this offline from the current source root. A fictional forecast predicts the errors will disappear, yet the next window has 22 error lines. Explore [verification and quality metrics](docs/fleet-verify.md), [reflection and read-only checks](docs/fleet-reflect.md#english) and [incident timelines and memory](docs/fleet-incidents.md#english). Paid reviews have a separate [adaptive cadence option](docs/fleet-adaptive.md#english).
+
+```sh
+go run ./cmd/opsagent fleet verify --dir examples/fleet-verify/windows \
+  --reviews examples/fleet-verify/reviews --checks examples/fleet-verify/checks.json \
+  --memory examples/fleet-verify/memory.json --environment lab --format markdown
+```
+
 **Evidence review** · [Locate candidate Go return sites](docs/fleet-sites.md#english), [follow calls across services](docs/fleet-follow.md#english) and [cluster anonymous events](docs/fleet-clusters.md#english). [Review evidence for each hypothesis](docs/fleet-confidence.md) and [draft a local Markdown bug report](docs/fleet-bug.md).
 
 **Incident knowledge base** · [Search cases, explain misses and check expiration](examples/casebook#english) · [Offline evaluation](docs/casebook-acceptance.md#english) · [Local incident reports](docs/incident-report.md#english)

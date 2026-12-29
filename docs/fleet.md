@@ -16,6 +16,24 @@ v0.12.0　[业务分支 / Sites](fleet-sites.md) · [递归核查 / Follow-up](f
 
 `--auto-review` stays offline by default. Paid automatic review requires `--review ollama-cloud`, `--review-state` and a key. Run `fleet daily` on local window exports, using an external scheduler for recurring reports.
 
+## v0.14.0 开发中 / In development
+
+当前正式版仍为 v0.13.0。下面的虚构示例需要当前开发源码，在仓库根目录离线运行。脚本只读取归档，质量报告中的词元用量来自示例文件。
+
+The current release is v0.13.0. Run this fictional replay from the development source root. It reads local files only. Token counts come from the fixture.
+
+```sh
+go run ./cmd/opsagent fleet verify --dir examples/fleet-verify/windows \
+  --reviews examples/fleet-verify/reviews --checks examples/fleet-verify/checks.json \
+  --memory examples/fleet-verify/memory.json --environment lab --format markdown
+```
+
+`orders` 下一窗仍有 22 行错误，反驳了短暂预测。程序改查流量变化，并对照独立请求数和重试。后续窗口可见一次恢复和一次复发。历史案例 `KB-1401` 只提供线索。
+
+The next window still contains 22 error lines. The replay revisits the forecast and checks traffic, distinct requests and retries. Later windows show one recovery and one recurrence. Historical case `KB-1401` provides a lead only.
+
+[预测验证与质量报告 / Verification and quality](fleet-verify.md) · [反思与补查 / Reflection and follow-up](fleet-reflect.md) · [时间线与历史经验 / Timelines and memory](fleet-incidents.md) · [可选付费调度 / Adaptive paid reviews](fleet-adaptive.md)
+
 ## 先运行示例
 
 在源码根目录执行。第一条输出 JSON，第二条使用便于阅读的文本格式。

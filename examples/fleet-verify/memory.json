@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "id": "KB-1401",
+      "revision": 1,
+      "environment": "lab",
+      "service": "orders",
+      "source": "app",
+      "signal": "error_lines",
+      "status": "confirmed",
+      "reviewed_at": "2025-12-15T12:00:00Z",
+      "valid_until": "2026-06-01T00:00:00Z",
+      "past_cause": "repeated_logging",
+      "resolution": "deduplicate_logging"
+    }
+  ]
+}

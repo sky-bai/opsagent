@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:00:00Z",
+  "minutes": 5,
+  "services": [
+    {
+      "service": "orders",
+      "source": "app",
+      "windows": [
+        {
+          "lines": 100,
+          "labeled": 100,
+          "errors": 0
+        },
+        {
+          "lines": 100,
+          "labeled": 100,
+          "errors": 20
+        },
+        {
+          "lines": 100,
+          "labeled": 100,
+          "errors": 22
+        },
+        {
+          "lines": 100,
+          "labeled": 100,
+          "errors": 0
+        },
+        {
+          "lines": 100,
+          "labeled": 100,
+          "errors": 0
+        },
+        {
+          "lines": 100,
+          "labeled": 100,
+          "errors": 8
+        }
+      ]
+    }
+  ]
+}

@@ -58,6 +58,14 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 
 `--auto-review` 默认离线。自动付费复核须显式设置 `--review ollama-cloud`、`--review-state` 并提供密钥。`fleet daily` 从本地窗口导出目录生成日报，需要定时运行时请配置外部调度器。
 
+**v0.14.0 开发中，尚未发布**　从当前源码根目录离线运行。虚构案例预测错误会消失，下一窗却仍有 22 行错误。查看[预测验证与质量报告](docs/fleet-verify.md)、[反思与只读补查](docs/fleet-reflect.md)、[异常时间线与历史经验](docs/fleet-incidents.md)。另可为付费复核设置[自适应间隔](docs/fleet-adaptive.md)。
+
+```sh
+go run ./cmd/opsagent fleet verify --dir examples/fleet-verify/windows \
+  --reviews examples/fleet-verify/reviews --checks examples/fleet-verify/checks.json \
+  --memory examples/fleet-verify/memory.json --environment lab --format markdown
+```
+
 **故障证据**　[业务码返回位置定位](docs/fleet-sites.md)、[跨服务逐层补查](docs/fleet-follow.md)和[匿名事件归并](docs/fleet-clusters.md)。逐项[核对假设的证据与缺口](docs/fleet-confidence.md)，再[生成本地 Markdown 缺陷报告](docs/fleet-bug.md)。
 
 **故障知识库**　[检索历史案例、解释未命中并检查有效期](examples/casebook) · [离线验收与指标](docs/casebook-acceptance.md) · [生成本地故障报告](docs/incident-report.md)

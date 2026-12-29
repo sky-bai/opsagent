@@ -260,6 +260,9 @@ func (r fleetReport) text(out io.Writer) error {
 }
 
 func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "verify" {
+		return fleetVerifyCLI(ctx, args[1:], out)
+	}
 	if len(args) > 0 && args[0] == "daily" {
 		return fleetDailyCLI(ctx, args[1:], out)
 	}
@@ -272,6 +275,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	fs.BoolVar(&inputs.trends, "trends", false, "按服务列出跨窗趋势")
 	fs.BoolVar(&inputs.propose, "hypotheses", false, "为业务异常组合一条可证伪假设，默认离线")
 	fs.BoolVar(&inputs.auto, "auto-review", false, "仅达到异常门槛时复核，替代普通云端排序")
+	fs.BoolVar(&inputs.adaptive, "adaptive", false, "自动云端复核按新增证据和严重程度延长重复信号的冷却")
 	singleString(fs, &inputs.state, "review-state", "自动云端复核专用本地状态文件")
 	followDepth := ""
 	singleString(fs, &followDepth, "follow-depth", "递归补查深度 1–4，入口为第一层")
@@ -306,6 +310,9 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	}
 	if !slices.Contains([]string{"1", "2", "3"}, rounds) || plan != "model-first" && plan != "evidence-first" {
 		return errors.New("请指定 --rounds 1、2 或 3，--plan model-first 或 evidence-first")
+	}
+	if inputs.adaptive && (!inputs.auto || review != "ollama-cloud") {
+		return errors.New("--adaptive 需要 --auto-review、--review ollama-cloud 和 --review-state")
 	}
 	inputs.propose = inputs.propose || inputs.auto
 	if inputs.state != "" && !inputs.auto || inputs.auto && review == "ollama-cloud" && inputs.state == "" {
