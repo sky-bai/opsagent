@@ -10,6 +10,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -127,34 +128,29 @@ func (c reviewedCase) reference() caseReference {
 }
 
 func (book *casebook) find(env, service string, at time.Time, signals []string) []reviewedCase {
-	var hits []reviewedCase
-	for _, c := range book.Cases {
-		if c.Status != "confirmed" || c.Environment != env || c.Service != service || at.Before(c.ReviewedAt) || !at.Before(c.ValidUntil) {
-			continue
-		}
-		if slices.ContainsFunc(c.Signals, func(s string) bool { return !slices.Contains(signals, s) }) {
-			continue
-		}
-		hits = append(hits, c)
-		if len(hits) == 3 {
-			break
-		}
-	}
-	return hits
+	return book.search(env, service, at, signals, nil)
 }
 
 func casebookCLI(ctx context.Context, args []string, out io.Writer) error {
-	usage := errors.New("请使用 casebook check -h 或 casebook search -h")
-	if len(args) == 0 || args[0] != "check" && args[0] != "search" {
+	usage := errors.New("请使用 casebook check、search 或 audit 的 -h 帮助")
+	if len(args) == 0 || args[0] != "check" && args[0] != "search" && args[0] != "audit" {
 		return usage
 	}
 	fs := flag.NewFlagSet("casebook "+args[0], flag.ContinueOnError)
 	var path, env, service, asOf, query string
+	var explain bool
+	days := "30"
 	singleString(fs, &path, "file", "已脱敏的本地案例库 JSON")
-	if args[0] == "search" {
+	if args[0] != "check" {
 		singleString(fs, &env, "env", "精确环境标签")
 		singleString(fs, &service, "service", "精确服务标签")
 		singleString(fs, &asOf, "as-of", "固定回放时间 RFC3339")
+	}
+	if args[0] == "audit" {
+		singleString(fs, &days, "within-days", "即将到期的天数，1 至 365，默认 30")
+	}
+	if args[0] == "search" {
+		fs.BoolVar(&explain, "explain", false, "解释当前范围内的筛选结果及缺少的信号")
 		singleString(fs, &query, "signals", "逗号分隔的当前信号，如 latency,http")
 	}
 	if err := parseLocal(ctx, fs, args[1:], out); err != nil {
@@ -169,8 +165,18 @@ func casebookCLI(ctx context.Context, args []string, out io.Writer) error {
 		return enc.Encode(map[string]int{"schema": book.Schema, "cases": len(book.Cases)})
 	}
 	at, err := time.Parse(time.RFC3339, asOf)
+	if err != nil || at.IsZero() || !alertLabel.MatchString(env) || !servicePattern.MatchString(service) {
+		return usage
+	}
+	if args[0] == "audit" {
+		n, err := strconv.Atoi(days)
+		if err != nil || n < 1 || n > 365 {
+			return usage
+		}
+		return enc.Encode(book.audit(env, service, at, n))
+	}
 	signals := strings.Split(query, ",")
-	if err != nil || at.IsZero() || !alertLabel.MatchString(env) || !servicePattern.MatchString(service) || !validCaseSignals(signals) {
+	if !validCaseSignals(signals) {
 		return usage
 	}
 	// Only an explicit local search shows the past narrative.
@@ -180,8 +186,15 @@ func casebookCLI(ctx context.Context, args []string, out io.Writer) error {
 		VerifiedBy string `json:"verified_by"`
 	}
 	hits := []historicalHit{}
-	for _, c := range book.find(env, service, at, signals) {
+	var details *caseExplanation
+	result := map[string]any{"root_cause": "unknown"}
+	if explain {
+		details = &caseExplanation{Missing: []missingCase{}}
+		result["explanation"] = details
+	}
+	for _, c := range book.search(env, service, at, signals, details) {
 		hits = append(hits, historicalHit{c.reference(), c.PastCause, c.VerifiedBy})
 	}
-	return enc.Encode(map[string]any{"historical_cases": hits, "root_cause": "unknown"})
+	result["historical_cases"] = hits
+	return enc.Encode(result)
 }

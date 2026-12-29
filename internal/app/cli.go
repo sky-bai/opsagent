@@ -89,7 +89,7 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 	flags.SetOutput(out)
 	flags.Usage = func() {
 		fmt.Fprintln(out, "ops-agent [选项] 或 ops-agent memory save|recall|search|rag -h（离线复盘）")
-		fmt.Fprintln(out, "opsagent casebook check|search -h（校验与检索本地故障案例）")
+		fmt.Fprintln(out, "opsagent casebook check|search|audit -h（校验、检索与巡检本地故障案例）")
 		fmt.Fprintln(out, "ops-agent chunk -h（离线文档分块）")
 		fmt.Fprintln(out, "ops-agent knowledge -h（离线元数据过滤）")
 		fmt.Fprintln(out, "ops-agent hybrid -h（离线混合检索）")

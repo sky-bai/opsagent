@@ -55,6 +55,21 @@ python3 scripts/test_review_quality.py
 
 本机已有发现模式的逐行 JSON 报告时，运行 `python3 scripts/review-quality.py < discovery.jsonl`。脚本每行最多接受 1 MiB，按输入记录计数，不去重。只输出汇总。`agreement = aligned / (aligned + disagrees)`，没有可评估项时为 `null`。旧版有效复核缺少评分时归入证据不足。拒绝、跳过、禁用和预算不足单列。存在纠正记录时，汇总还会列出 `first_pass_selected`（首次通过次数）和 `repair`（按纠正结果分类的次数）。请同时检查分母和覆盖范围。
 
+<a id="cost"></a>
+
+## 复核成本对照（v0.10.0 之后的源码功能）
+
+用同一批窗口、模型、输出上限与预算分别保存关闭和开启案例引用时的发现报告，每组每个窗口一行。保留跳过、失败和未引用的报告。脚本按文件分组，不根据模型是否采纳引用筛选，也不会发起请求。
+
+```sh
+python3 scripts/review-quality.py --compare-cost before.jsonl after.jsonl
+```
+
+- `requests` 统计当次模型请求尝试，含纠正。新报告启用 AI 复核时，`ai_attempts` 分别记录 0、1 或 2。`corrections` 为实际纠正次数，`recovered` 为纠正通过次数，`selected` 为通过复核校验的记录数。纠正受预算或取消阻止时，只统计第一次请求。
+- 只加总有效 `usage` 和确实发起纠正时的 `ai_repair.first_usage`。例如首次 10 个词元、纠正 9 个词元，合计 2 次请求、1 次纠正、19 个词元。忽略进程累计的 `ai_budget`。统计结果不含价格，也不代表账单金额。
+- `unknown_usage_requests` 为已尝试但无用量的请求数。旧报告的回退记录若同时缺少请求数和用量，单列到 `unknown_attempt_records`。这时已知请求数和词元仅为下限。任一组不完整时 `delta` 为 `null`，原因是 `incomplete_usage`。空组或行数不等时原因为 `unpaired_counts`。
+- `delta` 为后组减前组。相同行数不能证明样本配对，需自行核对窗口和复核覆盖率。总量变化可能来自跳过、纠正或回答长短，不能直接推断引用提高了准确率。
+
 ## English
 
 Enable discovery triage and a business policy for exact per-route `overlap` counts. Slow means duration at or above the effective positive `api_p95_ms`, otherwise `slow_ms`. The original slow-fraction rule is unchanged. Missing joint data is omitted. Unknown outcomes never count as successes. With explicit AI access, latency and business candidates share four additional aggregate facts: the threshold, slow count, slow failures and slow unknowns. No identifiers or raw replies are included.
@@ -66,3 +81,7 @@ Check `ai_repair.first_validation` and optional `ai_repair.first_usage`. The fie
 Accepted reviews include a local `assessment`. It compares only latency versus business with complete outcomes and at least five slow requests. At least 80% successful slow requests favor latency. At least 80% failed slow requests favor business when their failure rate is at least twice that of five or more faster controls. Otherwise the rule abstains. This measures agreement with a heuristic, not root-cause accuracy.
 
 Run `python3 scripts/review-quality.py < discovery.jsonl` offline on one discovery report per line. The script counts all records without deduplication. Only aligned and disagreeing assessments enter the agreement denominator. Empty denominators yield `null`. Older accepted reviews count as inconclusive. Rejections, skips, disabled runs and budget exhaustion are tracked separately. If any record has `ai_repair`, the summary adds `first_pass_selected` and counts by `repair` status. First usage is separated only when a second attempt actually ran.
+
+### Offline cost comparison (source builds after v0.10.0)
+
+Run `python3 scripts/review-quality.py --compare-cost before.jsonl after.jsonl` on discovery reports for the same windows, model and limits with case references off and on. Keep all rows including skips. Files define the groups. The script does not match identities or call a model. `ai_attempts` counts per-event requests including corrections. Only the final usage and, for an attempted correction, the first usage are counted. Process budget snapshots are ignored. `corrections` counts attempted corrections and `recovered` counts accepted ones. Missing usage or ambiguous older fallback rows make totals lower bounds. The after-minus-before delta is suppressed for incomplete data, empty files or unequal row counts. Equal counts cannot establish pairing. Check selection coverage before interpreting token totals. No currency or accuracy is inferred.

@@ -16,6 +16,23 @@ go run ./cmd/opsagent casebook search --file examples/casebook/orders.json \
 
 预期校验 2 条。查询返回 `historical_cases[0].id = KB-0001`、修订 2 和下一步核查建议。历史原因只描述过去的故障，当前 `root_cause` 保持 `unknown`。两个窗口信号同时出现也不能证明它们发生在同一条请求上。
 
+## 解释未命中与巡检（v0.10.0 之后的源码功能）
+
+在仓库根目录离线运行以下示例。它们只读本地文件，不启动监控或请求模型。
+
+```sh
+go run ./cmd/opsagent casebook search --file examples/casebook/orders.json \
+  --env lab --service orders-api --as-of 2026-01-01T00:00:00Z --signals latency --explain
+go run ./cmd/opsagent casebook audit --file examples/casebook/orders.json \
+  --env lab --service orders-api --as-of 2029-12-02T00:00:00Z --within-days 30
+```
+
+第一条只提供慢请求信号。`explanation.reason` 为 `missing_signals`。查看 `incomplete[].missing_signals`，KB-0001 还需 `http`，KB-0002 还需 `mysql`。应回到当前故障核实这些信号。其余结果包括 `no_scoped_cases`（此环境和服务下没有案例）、`no_active_cases`（范围内均已失效或尚未生效）、`matched`（至少一条命中）。`matched` 统计全部命中，`omitted` 表示超过前三条的数量。已失效的案例只计数。注意搜索仍会输出命中案例的历史正文，分享前请脱敏。
+
+第二条会得到两条 `expiring_soon`。巡检窗口为未来 1 至 365 天，默认 30 天，每天 24 小时，含窗口结束时刻。有效期为 `[reviewed_at, valid_until)`，当前快照的撤销状态优先。`overlapping_coverage` 按完全相同的有效信号集合分组，忽略顺序。检查 `entries[].check` 判断检查方向是否不同，巡检不会合并或删除案例。巡检只列出指定范围的编号、修订、时效和固定检查信息，省略历史正文。
+
+比较开启引用前后的实际请求与词元用量，见[复核成本对照](../../docs/review-quality.md#cost)。
+
 ## 用于监控
 
 在 Linux 或 macOS 的仓库根目录运行。下方是用虚构 CRI 日志做一次离线演练的完整命令。`--live` 在此只读取临时生成的本地文件，未配置模型或通知。用最近一个完整五分钟窗口，当前时间需在样例有效期内。
@@ -97,3 +114,7 @@ Use a trusted, sanitized JSON file with `schema: 1`, up to 128 cases and a total
 Pass both flags with `--discovery-rca`. Use separate history when enabling, disabling or changing the casebook environment. Restart after replacing the file. Old journal entries retain their original citations. Scope labels are operator input, not authorization. Only the local search command displays past narrative. Monitor reports contain scoped IDs, revision numbers, matching signals and fixed read-only checks. A historical match does not establish causation or change alerts or notifications. Expand the evidence panel on the latest window or an event to see separate historical references. Disabled retrieval, insufficient evidence, no match, size omissions and legacy reports without results have distinct messages.
 
 Model inputs stay unchanged unless you also set `--ai-case-references` with `--ai`, `--discovery-rca` and both casebook flags. Get approval before sending matched signal names and per-decision handles. No match skips that route. Each handle belongs to one candidate and expires after the decision, including at most one budgeted correction. The model can omit the handle but must cite current evidence. Only validated references get `cited: true` locally. Stable IDs, narrative and checks stay local. Run the Go and Node commands above with synthetic data and mock responses. No API key is required.
+
+### Inspect a casebook offline (source builds after v0.10.0)
+
+Run the two commands in the inspection section above. `search --explain` adds scoped state counts, missing signals for active cases and the count excluded by the three-hit limit. In this example latency alone lacks HTTP evidence for KB-0001 and MySQL evidence for KB-0002. Search still prints the narratives of hits. `audit --within-days 30` lists both cases expiring by the inclusive horizon (1–365 days of 24 hours, default 30). Active time is `[reviewed_at, valid_until)` and snapshot revocations take precedence. Identical active signal sets are grouped for manual inspection, even across check directions. Audit never prints narratives or changes the book. See [review cost comparison](../../docs/review-quality.md#cost).

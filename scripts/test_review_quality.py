@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 
@@ -117,6 +118,74 @@ class ReviewQualityTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, b"")
         self.assertNotIn(SECRET.encode(), result.stderr)
+
+
+def usage(prompt, completion):
+    return dict(prompt_tokens=prompt, completion_tokens=completion, total_tokens=prompt+completion)
+
+
+class ReviewCostTest(unittest.TestCase):
+    def compare(self, before, after, invalid=False):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [Path(folder) / (SECRET + name) for name in ("before", "after")]
+            for path, data in zip(paths, (before, after)):
+                path.write_bytes(data)
+            result = run_cli(b"", "--compare-cost", *paths)
+        self.assertNotIn(SECRET.encode(), result.stdout + result.stderr)
+        if invalid:
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, b"")
+            return
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, b"")
+        return json.loads(result.stdout)
+
+    def test_costs_count_only_per_event_attempts(self):
+        first = dict(record("selected", [reviewed()]), usage=usage(10, 5),
+                     ai_budget={"attempts": 50, "total_tokens": 9999})
+        fixed = dict(first, ai_attempts=2, usage=usage(9, 0),
+                     ai_repair={"status": "recovered", "first_usage": usage(8, 2)})
+        skipped = dict(record("skipped"), ai_attempts=0, ai_budget=first["ai_budget"])
+        report = self.compare(encode(first, skipped), encode(fixed, skipped))
+        self.assertEqual(report["before"]["requests"], 1)
+        self.assertEqual(report["after"]["total_tokens"], 19)
+        self.assertEqual(report["delta"], dict(requests=1, corrections=1, selected=0,
+                         recovered=1, prompt_tokens=7, completion_tokens=-3, total_tokens=4))
+
+    def test_blocked_and_failed_repairs(self):
+        blocked = [dict(record("fallback"), usage=usage(5, 2), ai_repair={"status": status})
+                   for status in ("budget", "cancelled")]
+        failed = dict(record("fallback"), ai_attempts=2,
+                      ai_repair={"status": "failed", "first_usage": usage(8, 2)})
+        result = self.compare(encode(*blocked), encode(failed, dict(record("fallback"), ai_attempts=0)))
+        self.assertEqual(result["before"]["total_tokens"], 14)
+        self.assertEqual(result["before"]["corrections"], 0)
+        self.assertEqual(result["after"]["unknown_usage_requests"], 1)
+        self.assertEqual(result["after"]["total_tokens"], 10)
+        self.assertEqual(result["after"]["corrections"], 1)
+        self.assertIsNone(result["delta"])
+
+    def test_partial_and_unpaired(self):
+        old = encode(record("fallback"))
+        new = encode(dict(record("fallback"), ai_attempts=1))
+        result = self.compare(old, new)
+        self.assertEqual(result["before"]["unknown_attempt_records"], 1)
+        self.assertEqual(result["after"]["unknown_usage_requests"], 1)
+        self.assertEqual(result["reason"], "incomplete_usage")
+        for a, b in [(b"", b""), (new, new + new)]:
+            report = self.compare(a, b)
+            self.assertEqual(report["reason"], "unpaired_counts")
+            self.assertIsNone(report["delta"])
+
+    def test_reject_inconsistent_or_private_reports(self):
+        row = dict(record("selected", [reviewed()]), usage=usage(1, 2))
+        for bad in (dict(row, usage=usage(True, 1)), dict(row, usage=usage(1, -1)),
+                    dict(row, usage=dict(usage(1, 2), total_tokens=10)),
+                    dict(row, ai_attempts=0), dict(row, ai_attempts=True),
+                    dict(row, ai_attempts=None), dict(record("skipped"), usage=usage(2, 0)),
+                    dict(record("fallback"), ai_repair={"status": "budget", "first_usage": usage(2, 1)})):
+            self.compare(encode(row), encode(row, bad), invalid=True)
+        self.compare(encode(row), b'{"usage":1,"usage":2,' + encode(row)[1:], invalid=True)
 
 
 if __name__ == "__main__":

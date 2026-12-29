@@ -26,7 +26,7 @@ cp examples/incidents/device-command-polling/spans.jsonl "$stage/examples/incide
 mkdir -p "$stage/docs/assets" "$stage/scripts"
 cp docs/{cri-follow,discovery,rca-acceptance,review-quality,casebook-acceptance}.md "$stage/docs/"
 cp docs/assets/{discovery,discovery-mobile}.png "$stage/docs/assets/"
-cp scripts/{check-discovery,review-quality,check-casebook,test_casebook}.py "$stage/scripts/"
+cp scripts/{check-discovery,review-quality,check-casebook,test_casebook,test_review_quality}.py "$stage/scripts/"
 sed -i "s|(monitor-ai.md|(https://github.com/sky-bai/opsagent/blob/$version/docs/monitor-ai.md|g" "$stage/docs/"{discovery,review-quality}.md
 # Keep the walkthrough usable offline, with links back to the tagged reference.
 sed -i "s|(monitor.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/monitor.md)|g; s|(resources/rotation-recovery.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/resources/rotation-recovery.md)|g" "$stage/docs/cri-follow.md"
@@ -74,6 +74,13 @@ done
     --env lab --service orders-api --as-of 2026-01-01T00:00:00Z --signals latency,http |
     jq -e '.root_cause == "unknown" and [.historical_cases[].id] == ["KB-0001"] and .historical_cases[0].revision == 2'
   ./opsagent casebook check --file examples/casebook/orders.json | jq -e '.cases == 2'
+  ./opsagent casebook search --file examples/casebook/orders.json \
+    --env lab --service orders-api --as-of 2026-01-01T00:00:00Z --signals latency --explain |
+    jq -e '.explanation.reason == "missing_signals" and [.explanation.incomplete[] | [.id, .missing_signals]] == [["KB-0002",["mysql"]],["KB-0001",["http"]]]'
+  ./opsagent casebook audit --file examples/casebook/orders.json \
+    --env lab --service orders-api --as-of 2029-12-02T00:00:00Z --within-days 30 |
+    jq -e '.expiring_soon == 2 and .states.active == 2'
+  python3 scripts/test_review_quality.py
   python3 scripts/test_casebook.py
   python3 scripts/check-casebook.py ./opsagent
   test -s docs/assets/discovery.png
