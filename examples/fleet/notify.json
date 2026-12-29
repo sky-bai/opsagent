@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:00:00Z",
+  "minutes": 5,
+  "services": [
+    {
+      "service": "orders",
+      "source": "gateway",
+      "windows": [
+        {"lines": 1000, "labeled": 1000, "errors": 1},
+        {"lines": 1200, "labeled": 1200, "errors": 32}
+      ]
+    },
+    {
+      "service": "catalog",
+      "source": "gateway",
+      "windows": [
+        {"lines": 200, "labeled": 200, "errors": 0},
+        {"lines": 200, "labeled": 200, "errors": 2}
+      ]
+    }
+  ]
+}

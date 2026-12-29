@@ -64,6 +64,7 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
+	Notification  *fleetNotice          `json:"notification,omitempty"`
 	Changes       []fleetChange         `json:"changes,omitempty"`
 	Patterns      []fleetPattern        `json:"patterns,omitempty"`
 	Trends        []fleetTrend          `json:"trends,omitempty"`
@@ -268,6 +269,9 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 		return fleetDailyCLI(ctx, args[1:], out)
 	}
 	fs := flag.NewFlagSet("fleet", flag.ContinueOnError)
+	var noticeMode, noticePath string
+	singleString(fs, &noticeMode, "notify", "preview 离线预览，dingtalk 加签群机器人（默认关闭）")
+	singleString(fs, &noticePath, "notify-state", "钉钉发送专用状态文件，每个输入流和群单独配置")
 	var path string
 	format := "json"
 	review := "off"
@@ -364,6 +368,10 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if path == "" || format != "json" && format != "text" && format != "markdown" {
 		return errors.New("请指定 fleet --file 文件路径，可选 --format json、text 或 markdown")
 	}
+	send, err := fleetNoticeSender(noticeMode, noticePath, review, inputs)
+	if err != nil {
+		return err
+	}
 	data, err := readExport(path, readFleet)
 	if err != nil {
 		return err
@@ -375,12 +383,30 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if err := report.investigate(ctx, inputs, review, queryFleetCloud); err != nil {
 		return err
 	}
-	if format == "markdown" {
-		_, err := io.WriteString(out, report.BugReport)
+	var deliveryErr error
+	if noticeMode != "" {
+		n, e := report.deliverNotice(ctx, noticePath, send)
+		if e != nil && n.Status == "" {
+			n.Status = "failed"
+		}
+		report.Notification, deliveryErr = &n, e
+	}
+	switch format {
+	case "markdown":
+		_, err = io.WriteString(out, report.BugReport)
+	case "text":
+		err = report.text(out)
+	default:
+		err = json.NewEncoder(out).Encode(report)
+	}
+	if n := report.Notification; n != nil && format != "json" && err == nil {
+		_, err = fmt.Fprintf(out, "\n钉钉通知 %s · 新告警 %d · 恢复 %d\n", n.Status, n.Opened, n.Recovered)
+		if err == nil && n.Preview != "" {
+			_, err = fmt.Fprintln(out, n.Preview)
+		}
+	}
+	if err != nil {
 		return err
 	}
-	if format == "text" {
-		return report.text(out)
-	}
-	return json.NewEncoder(out).Encode(report)
+	return deliveryErr
 }
