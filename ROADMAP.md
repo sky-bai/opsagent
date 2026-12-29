@@ -2,6 +2,10 @@
 
 Released features are grouped by version. Future plans may change as we learn from users.
 
+## v0.16.0 · 业务结果与分级通知 / Business outcomes and graded alerts
+
+[下载与验收 / Download and verify](RELEASING.md) · [补查与跨窗追踪 / Outcome evidence](docs/fleet-terminal-evidence.md) · [告警分级 / Priority](docs/fleet-incident-review.md) · [复用模型建议 / Reuse reviewed checks](docs/fleet-notify.md)
+
 ## v0.15.0 · 代码关联、预测验证与钉钉告警 / Code correlation, forecast verification and DingTalk alerts
 
 [下载与离线验收 / Download and verify v0.15.0](RELEASING.md) · [钉钉告警、恢复与限流 / Opt-in signed DingTalk alerts, recovery and rate limits](docs/fleet-notify.md)

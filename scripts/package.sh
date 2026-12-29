@@ -31,7 +31,7 @@ sed -i "s|(monitor-ai.md|(https://github.com/sky-bai/opsagent/blob/$version/docs
 # Keep the walkthrough usable offline, with links back to the tagged reference.
 sed -i "s|(monitor.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/monitor.md)|g; s|(resources/rotation-recovery.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/resources/rotation-recovery.md)|g" "$stage/docs/cri-follow.md"
 mkdir -p "$stage/examples/fleet"
-cp examples/fleet/*.json "$stage/examples/fleet/"
+cp examples/fleet/*.json examples/fleet/terminal-collector.sh "$stage/examples/fleet/"
 # Only the synthetic replay belongs in a public archive.
 mkdir -p "$stage/examples/fleet-verify/"{windows,reviews}
 cp examples/fleet-verify/{memory,checks}.json "$stage/examples/fleet-verify/"
@@ -107,6 +107,12 @@ done
     jq -e '.proposal.source == "rules" and .notification.status == "preview" and
       .notification.opened == 1 and .notification.recovered == 0 and
       (.notification.preview | contains("orders") and contains("32") and (contains("catalog") | not))'
+  test -x examples/fleet/terminal-collector.sh
+  ./opsagent fleet --file examples/fleet/notice-batch-windows.json \
+    --auto-review --incident-review rules --notify preview \
+    --notice-evidence examples/fleet/notice-results.json --notice-advice examples/fleet/notice-advice.json |
+    jq -e '.notification.opened == 1 and .notification.suppressed == 1 and
+      .incident_review.request_attempts == 0 and (.notification.preview | contains("worker 模型建议"))'
   test -s docs/fleet-hypotheses.md
   ./opsagent fleet --file examples/fleet/windows.json --signals examples/fleet/signals.json \
     --trends --auto-review --review preview |

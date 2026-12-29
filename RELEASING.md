@@ -7,7 +7,7 @@ Choose a [release](https://github.com/sky-bai/opsagent/releases) and an empty di
 以下示例在 Linux x86-64 上运行。Apple 芯片的 Mac 将 `linux_amd64` 换成 `darwin_arm64`。务必逐步确认命令成功。校验值可以发现文件损坏。独立验证发布者身份还需要可信的外部凭据。
 
 ```sh
-version=v0.15.0
+version=v0.16.0
 base="https://github.com/sky-bai/opsagent/releases/download/$version"
 file="opsagent_$version"_linux_amd64.tar.gz
 curl -fLO "$base/SHA256SUMS" && curl -fLO "$base/$file" &&
@@ -15,7 +15,7 @@ curl -fLO "$base/SHA256SUMS" && curl -fLO "$base/$file" &&
   tar -xzf "$file" && ./opsagent -case slow
 ```
 
-Expect `orders-api`, a P95 increase from 120 to 3,200 ms and a database lead to investigate. Samples are synthetic. The program works without a model key. The SDK can be pinned in an external Go module with `go get github.com/sky-bai/opsagent/pkg/sdk@v0.15.0`.
+Expect `orders-api`, a P95 increase from 120 to 3,200 ms and a database lead to investigate. Samples are synthetic. The program works without a model key. The SDK can be pinned in an external Go module with `go get github.com/sky-bai/opsagent/pkg/sdk@v0.16.0`.
 
 The native archives include [mixed CRI logs](examples/cri#english), [business outcomes](examples/outcomes#english) and the [offline incident walkthrough](examples/incident) and its fictional files. From the unpacked directory, try `./opsagent diagnose --file examples/nginx/timed.jsonl --service orders-api --route /orders/:id --app-log examples/incident/app.jsonl --host-file examples/incident/host.json --db-snapshot examples/incident/db.json`. Linux live CPU and memory sampling requires procfs. Offline replay works on macOS too.
 
@@ -30,16 +30,16 @@ curl -fLO "$base/$image_file" &&
 ```
 
 ```sh
-docker load -i opsagent_v0.15.0_docker_linux_amd64.tar.gz
+docker load -i opsagent_v0.16.0_docker_linux_amd64.tar.gz
 docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
-  --security-opt=no-new-privileges=true ghcr.io/sky-bai/opsagent:v0.15.0 -case slow
+  --security-opt=no-new-privileges=true ghcr.io/sky-bai/opsagent:v0.16.0 -case slow
 ```
 
 镜像仅用于离线回放，无 Shell、系统 CA 证书包和默认可写数据目录。外部配置需单独只读挂载。`-serve` 仅监听容器内的回环地址，端口映射无法把它变成外部服务。镜像不包含模型或真实监控数据。Apple 芯片的 Mac 优先选原生程序包。
 
 ## Upgrade · 升级与回退
 
-**v0.15.0 · 从 v0.13.0 直接升级 / Upgrade directly from v0.13.0**
+**v0.16.0 · 从 v0.15.0 升级 / Upgrade from v0.15.0**
 
 解压到新目录，先用内置虚构数据核对以下三项。前两项仅需原生程序，第三项还需要 Bash 和 Git。均不请求模型或发送群消息。
 
@@ -59,6 +59,17 @@ bash examples/fleet-changes/replay.sh ./opsagent markdown
 1. [钉钉预览](docs/fleet-notify.md)只显示一条 `orders` 告警。[Preview](docs/fleet-notify.md#english) shows one alert for `orders`.
 2. [预测复盘](docs/fleet-verify.md)发现下一窗仍有 22 行错误，否定了错误会消失的预测。[Verification](docs/fleet-verify.md#english) finds 22 error lines in the next window, contradicting the prediction that errors would disappear.
 3. [代码关联](docs/fleet-changes.md)在临时虚构仓库中定位到 `Submit` 调用的 `Validate`。用数量 1 和 2 对照回放，根因仍待确认。[Change analysis](docs/fleet-changes.md#english) identifies a change in `Validate`, called by the unchanged `Submit`. Compare quantities 1 and 2 to test the candidate.
+
+**v0.16.0 通知验收 / Notification smoke test**
+
+```sh
+./opsagent fleet --file examples/fleet/notice-batch-windows.json \
+  --auto-review --incident-review rules --notify preview \
+  --notice-evidence examples/fleet/notice-results.json \
+  --notice-advice examples/fleet/notice-advice.json
+```
+
+检查 `notification` 中的新告警与静音均为 1。只显示 `worker` 的待核查告警和预设建议。样例使用虚构的复核选择，没有云端调用。Expect one opening, one suppression and a predefined suggestion for `worker`. The fixture simulates an approved choice and makes no external calls.
 
 **兼容性 / Compatibility**
 
@@ -111,7 +122,7 @@ The example shows six retries across two payment operations, one missed shipping
 
 Back up your binary, configuration and history. The standalone `fleet` command reads exports without opening a monitor database. Use a fresh private journal when enabling adaptive VictoriaLogs queries or model-led discovery checks. Authorize the additional read scope for the former and check payloads and budgets before enabling paid cloud calls. Keep the prior binary, flags and matching history together.
 
-在[对应版本源码](https://github.com/sky-bai/opsagent/tree/v0.15.0)根目录运行离线示例。先读取虚构的末窗补证，最多核查三个方向，证据足够时提前停止。Run from the tagged source tree with Go 1.22+. Reuse one evidence export for up to three checks. The loop can stop early.
+在[对应版本源码](https://github.com/sky-bai/opsagent/tree/v0.16.0)根目录运行离线示例。先读取虚构的末窗补证，最多核查三个方向，证据足够时提前停止。Run from the tagged source tree with Go 1.22+. Reuse one evidence export for up to three checks. The loop can stop early.
 
 ```sh
 go run ./cmd/opsagent fleet --file examples/fleet/windows.json \

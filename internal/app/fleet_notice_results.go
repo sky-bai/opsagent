@@ -105,5 +105,5 @@ func (r fleetReport) assessResults(e noticeResultEvidence) *noticeDecision {
 	// separate suppression gate for a fully verified local cancellation.
 	summary := fmt.Sprintf("取消 %d 行，超时 %d 行，严重 %d 行。%s %s 关联 %d 组：成功 %d，失败 %d，取消 %d，未知 %d，传输失败 %d。未匹配 %d，多候选 %d，时间不符 %d，缺编号 %d 行。",
 		e.Canceled, e.Timeouts, e.Critical, scope, e.ResultService, e.Traces, v.Success, v.Failure, v.Cancelled, v.Unknown, v.TransportFailed, v.Missing, v.Ambiguous, v.TimeMismatch, v.Untraced)
-	return &noticeDecision{Service: e.Service, Reason: "correlated", Results: &v, Summary: summary}
+	return &noticeDecision{critical: e.Critical > 0, Service: e.Service, Reason: "correlated", Results: &v, Summary: summary}
 }

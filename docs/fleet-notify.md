@@ -12,7 +12,22 @@ go run ./cmd/opsagent fleet --file examples/fleet/notify.json --auto-review --no
 
 预览使用本地窗口，不读机器人凭据、不写投递状态、不联系钉钉。保留默认的 `--review off`，省略外部采集器和 `--notify-state`。预览没有已发告警的历史，实际发送时可能会去重。
 
-从最新源码构建后，可选参数 `--notice-evidence` 支持[逐服务核查零星取消](fleet-notice-evidence.md)。同窗多个服务可以共用一份汇总证据文件。只有完整证据才能跳过新告警，局部统计仅补充错误分类。群限流和恢复规则保持不变。
+从 v0.16.0 起，可选参数 `--notice-evidence` 支持[逐服务核查零星取消](fleet-notice-evidence.md)。同窗多个服务可以共用一份汇总证据文件。只有完整证据才能跳过新告警，局部统计仅补充错误分类。群限流和恢复规则保持不变。
+
+## 分级和独立复核
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/notice-batch-windows.json \
+  --auto-review --incident-review rules --notify preview \
+  --notice-evidence examples/fleet/notice-results.json \
+  --notice-advice examples/fleet/notice-advice.json
+```
+
+虚构样例中 `api` 的零星取消满足静音条件。`worker` 关联到一组网关业务失败，不能据此判断任务失败。群预览显示待核查和固定的流量对照建议。`--incident-review rules` 使用[本地等级](fleet-incident-review.md)，明确传输失败或严重日志优先处理，单独的非零业务码需要核查。等级不改变投递门槛、静音、限流和恢复。
+
+`--notice-advice` 适用于复核进程和通知进程分离的场景。要求 `--auto-review`、`--review off` 和通知模式。由可信复核进程在专用目录原子写入[格式 1 的单个 JSON 对象](../examples/fleet/notice-advice.json)，上限 4 KiB。只转交同窗 `source=model` 且信号为 `error_lines` 的有效选择。先在本地还原服务别名与数据源，填入窗口结束时间、分钟数、最后一窗三个计数和趋势。`source` 是数据源别名。`hypothesis`、`check` 和 `refute` 必须完整来自同一候选。文件不验证生产者身份，须限制写权限。禁止放入模型原文、密钥和实际请求编号。
+
+工具会用本地候选再次核对，匹配后仅在对应新告警中显示固定文案。过期、缺失或不匹配时仍按原有规则处理。单独运行的复核进程自行管理预算，通知重放不会额外调用模型，不会更改本轮 `proposal`。不使用 `--notice-advice` 时，原有同进程 `--review ollama-cloud` 仍需明确启用和独立的预算状态。业务复核 `--incident-review ollama-cloud` 不能与通知同用。
 
 ## 何时提醒
 
@@ -65,7 +80,9 @@ go test -count=1 -run 'TestFleetNoti|TestMessages' ./internal/app ./pkg/notify
 
 Available in v0.15.0. Use the first command for a local preview. In the native archive replace `go run ./cmd/opsagent` with `./opsagent`. The synthetic orders service produces one alert, while two errors on another service do not trigger a message. No credentials, network or state file are used. Preview starts with no open incidents. The tests exercise signed requests, delivery failures and recovery offline.
 
-In builds from the latest source, use [`--notice-evidence`](fleet-notice-evidence.md) for optional per-service checks. A single file can cover multiple services in the same window. Only complete evidence can suppress a new alert. Partial counts add context. Group limits and recovery rules still apply.
+Since v0.16.0, use [`--notice-evidence`](fleet-notice-evidence.md) for optional per-service checks. A single file can cover multiple services in the same window. Only complete evidence can suppress a new alert. Partial counts add context. Group limits and recovery rules still apply.
+
+The second command combines local priority with a simulated handoff. Expect one reviewed opening for `worker` and one suppression. A gateway failure alone cannot prove a worker failed. Priority changes neither eligibility nor recovery. The optional `--notice-advice` requires `--auto-review`, `--review off` and a notification mode. Only a trusted producer should atomically write the [single JSON object](../examples/fleet/notice-advice.json) in a protected directory (4 KiB maximum). Export only a validated model selection for `error_lines`. Resolve aliases locally. Bind source, service, end, duration, current counts, trend and the complete hypothesis/check/refutation tuple. This validates consistency, not producer identity. Stale or unavailable files leave ordinary alerts intact. Only fixed text can accompany the matching opening. A replay incurs no extra cloud calls and leaves the local proposal unchanged.
 
 Delivery is opt-in. For an authorized existing DingTalk group, inject both `OPSAGENT_NOTIFY_WEBHOOK` and `OPSAGENT_NOTIFY_SECRET` through a credential manager. The last command can send a real message. Use stable non-sensitive aliases and separate private state per stream and destination. Never include credentials in arguments. Run once per new window. External collectors and cloud preview cannot be combined with notifications.
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.16.0
+
+**业务结果补查、告警分级与钉钉排查建议 · Business outcomes, alert priorities and DingTalk guidance**
+
+在原生包解压目录运行虚构样例。Run this offline preview from an unpacked native archive.
+
+```sh
+./opsagent fleet --file examples/fleet/notice-batch-windows.json \
+  --terminal-evidence examples/fleet/terminal-evidence.json \
+  --incident-review rules --notify preview
+```
+
+两个服务各有 7 行错误。查看 `incident_review.grades`，`api` 有一组业务码命中系统异常规则，`worker` 的任务首次超时、重试成功。两者都标为 `urgent`。在 `notification.preview` 中核对两条新告警。示例无需凭据，不请求模型或发送群消息。
+
+Both services have seven error lines. In `incident_review.grades`, a fault code on `api` and a timeout followed by a successful retry on `worker` both warrant urgent attention. Inspect the two alerts in `notification.preview`. The demo needs no credentials and makes no model or robot calls.
+
+- [通知前核查 / Pre-alert checks](https://github.com/sky-bai/opsagent/blob/v0.16.0/docs/fleet-notice-evidence.md) · 按服务关联错误组与业务结果。只有满足完整成功证据和基线要求的零星取消才可静音。Group errors and check outcomes by service. Cross-service results alone cannot suppress an alert.
+- [业务结果与跨窗追踪 / Outcome tracking](https://github.com/sky-bai/opsagent/blob/v0.16.0/docs/fleet-terminal-evidence.md) · 按方法解释 RPC 返回码，跟踪设备回执与任务尝试，可关联前一至两个连续窗口。Apply method-specific response rules and match device receipts and job attempts across up to two prior windows.
+- [自动补查 / Collection](https://github.com/sky-bai/opsagent/blob/v0.16.0/docs/fleet-terminal-collector.md) · 可选的可信本地程序一次补查最多 11 个服务，缺失结果保留为未知。An optional trusted executable handles up to 11 services in one batch. Missing evidence remains unknown.
+- [复核与分级 / Incident review](https://github.com/sky-bai/opsagent/blob/v0.16.0/docs/fleet-incident-review.md) · 本地规则确定等级。显式选择 `--incident-review ollama-cloud` 后，每次运行最多发起一次付费请求。Local rules assign priority. Opt-in model review can incur one paid request per run. Invalid responses fall back to local guidance.
+- [钉钉 / DingTalk](https://github.com/sky-bai/opsagent/blob/v0.16.0/docs/fleet-notify.md) · 可附上等级，用 `--notice-advice` 复用独立复核选中的预设建议。群通知和付费复核均默认关闭。保留现有通知状态文件，告警与恢复仍合并限流。Messages can include priorities and validated, predefined checks from a separate review without another model request. Delivery and paid review remain opt-in. Keep the existing notification state file to preserve shared alert and recovery limits.
+
 ## v0.15.0
 
 **验证排障预测、定位 Go 变更与钉钉告警 · Forecast verification, Go change analysis and DingTalk alerts**

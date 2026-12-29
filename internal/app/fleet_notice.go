@@ -118,6 +118,50 @@ func writeNoticeState(path string, s fleetNoticeState) error {
 	return nil
 }
 
+// Render from local tables only. A model may select a check but cannot
+// supply a message, set the priority or change which services are notified.
+func (r fleetReport) noticeGrade(name string) (string, bool) {
+	if r.Incident == nil {
+		return "", false
+	}
+	for _, g := range r.Incident.Grades {
+		if g.Service != name {
+			continue
+		}
+		for _, rule := range incidentReasons {
+			if g.Level == rule.level && g.Reason == rule.reason {
+				label := map[string]string{"urgent": "紧急", "review": "待核查", "info": "信息"}[rule.level]
+				if label != "" {
+					return " · " + label + "\n" + rule.summary, rule.level == "urgent"
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+func (r fleetReport) noticeHint(name string, checked bool) string {
+	p := r.noticeAdvice
+	if p == nil {
+		p = r.Proposal
+	}
+	if p == nil || p.Service != name {
+		return ""
+	}
+	label := "待验证"
+	if p.Source == "model" && p.Fallback == "" {
+		label = "模型建议（待验证）"
+	} else if checked || p.Source != "rules" {
+		return ""
+	}
+	for _, o := range proposalOptions(p.Signal) {
+		if p.Hypothesis == o.Hypothesis && p.Check == o.Check && p.Refute == o.Refute {
+			return "\n" + name + " " + label + " · " + o.note
+		}
+	}
+	return ""
+}
+
 // Construct the outbound text from counters, approved aliases and local templates.
 // Do not forward the full report, source names, model replies or diagnostic errors.
 func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetNotice, string, error) {
@@ -127,8 +171,7 @@ func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetN
 		next.Active[name] = fleetNoticeActive{Source: a.Source}
 	}
 	adjacent := r.End.Sub(prev.End) == time.Duration(r.Minutes)*time.Minute
-	var lines []string
-	hint := ""
+	var lines, urgent []string
 	for i, t := range analyzeFleetTrends(r) {
 		name := t.Service
 		source := r.Services[i].Source
@@ -147,15 +190,18 @@ func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetN
 			}
 			next.Active[name] = fleetNoticeActive{Source: source}
 			result.Opened++
-			lines = append(lines, fmt.Sprintf("告警 %s · %d 行错误 / %d 行日志", name, t.Latest, t.Current.Lines))
+			grade, high := r.noticeGrade(name)
+			line := fmt.Sprintf("告警 %s · %d 行错误 / %d 行日志", name, t.Latest, t.Current.Lines) + grade
 			if d != nil {
-				lines[len(lines)-1] += "\n" + d.Summary
-			} else if p := r.Proposal; p != nil && p.Service == name {
-				for _, o := range proposalOptions(p.Signal) {
-					if p.Hypothesis == o.Hypothesis && p.Check == o.Check {
-						hint = name + " 待验证 · " + o.note
-					}
-				}
+				line += "\n" + d.Summary
+			}
+			// Keep the hint in the same bounded block as its opening. A
+			// truncated service must not leave behind an orphan suggestion.
+			line += r.noticeHint(name, d != nil)
+			if high {
+				urgent = append(urgent, line)
+			} else {
+				lines = append(lines, line)
 			}
 			continue
 		}
@@ -178,6 +224,7 @@ func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetN
 	if len(next.Active) > 256 {
 		return next, result, "", errFleetNoticeState
 	}
+	lines = append(urgent, lines...)
 	if len(lines) == 0 {
 		return next, result, "", nil
 	}
@@ -189,9 +236,6 @@ func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetN
 			break
 		}
 		b.WriteString(line + "\n")
-	}
-	if hint != "" {
-		b.WriteString(hint + "\n")
 	}
 	b.WriteString("请按请求核对业务结果，错误行数不代表失败请求数。")
 	return next, result, b.String(), nil
