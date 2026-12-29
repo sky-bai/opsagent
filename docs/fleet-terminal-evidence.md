@@ -9,7 +9,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/notice-batch-windows.json \
   --terminal-evidence examples/fleet/terminal-evidence.json --format text
 ```
 
-省略 `--format text` 可查看 JSON 的 `terminals`。也支持 `--format markdown`。新增结果仅供本地查看，不进入模型提示、群消息、自动静音和恢复决策。若同时指定其他功能，这些功能仍按各自配置运行。
+省略 `--format text` 可查看 JSON 的 `terminals`。也支持 `--format markdown`。原始记录留在本地。启用[业务复核](fleet-incident-review.md)后可使用汇总，启用分级通知时可显示本地等级与固定说明。终态证据不改变自动静音和恢复决策。若同时指定其他功能，这些功能仍按各自配置运行。
 
 ## 如何解读样例
 
@@ -66,7 +66,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/notice-batch-windows.json \
 
 ## English
 
-Run the command above from source. The optional local `terminals` output supports JSON, text and Markdown. It never changes notifications, suppression, recovery or model inputs. The fixture produces four RPC groups with three matches and one timing-only observation, two device attempts with one successful and one overdue, and a job that times out before a successful retry.
+Run the command above from source. The optional local `terminals` output supports JSON, text and Markdown. Raw records remain local. Optional incident review can use aggregates and a graded alert can show local priority and fixed guidance. Terminal records never authorize suppression or recovery. The fixture produces four RPC groups with three matches and one timing-only observation, two device attempts with one successful and one overdue, and a job that times out before a successful retry.
 
 Bind `schema: 1` and `start`/`end` to the final half-open window. Use 1–256 unique service/scope streams with observed service and source pairs. Limit the file to 256 KiB and each nested list to 2,048 records. Use window-local integer aliases (1–65,535) and relative microseconds. Never export real identifiers or raw messages. Do not treat truncated results as a complete stream.
 

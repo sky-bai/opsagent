@@ -68,6 +68,7 @@ type fleetReport struct {
 	Carry         []terminalCarry      `json:"terminal_carry,omitempty"`
 	Incident      *fleetIncidentReview `json:"incident_review,omitempty"`
 	Terminals     []terminalReport     `json:"terminals,omitempty"`
+	noticeAdvice  *fleetProposal
 	noticeCheck   *noticeDecision
 	noticeChecks  []*noticeDecision
 	Notification  *fleetNotice          `json:"notification,omitempty"`
@@ -279,6 +280,8 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("fleet", flag.ContinueOnError)
 	var noticeMode, noticePath, noticeEvidencePath, terminalPath string
 	var collectorPath, historyPath, incidentMode string
+	var noticeAdvicePath string
+	singleString(fs, &noticeAdvicePath, "notice-advice", "同窗已审核模型候选文件，仅配合 --notify、--auto-review 和 --review off")
 	singleString(fs, &collectorPath, "terminal-collector", "按末窗错误自动补查，指定可信本机程序绝对路径")
 	singleString(fs, &historyPath, "terminal-history", "连续前 1–2 窗未完成尝试，与 --terminal-evidence 配合")
 	singleString(fs, &incidentMode, "incident-review", "业务结果分级和根因候选：rules、preview、ollama-cloud")
@@ -382,6 +385,9 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if path == "" || format != "json" && format != "text" && format != "markdown" {
 		return errors.New("请指定 fleet --file 文件路径，可选 --format json、text 或 markdown")
 	}
+	if noticeAdvicePath != "" && (noticeMode == "" || review != "off" || !inputs.auto) {
+		return errors.New("--notice-advice 需配合 --notify、--auto-review 和 --review off")
+	}
 	if noticeEvidencePath != "" && noticeMode == "" {
 		return errors.New("--notice-evidence 需配合 --notify 使用")
 	}
@@ -437,6 +443,12 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if err := report.investigate(ctx, inputs, review, queryFleetCloud); err != nil {
 		return err
 	}
+	if noticeEvidencePath != "" {
+		report.assessNotices(noticeEvidencePath)
+	}
+	if noticeAdvicePath != "" {
+		report.applyNoticeAdvice(noticeAdvicePath)
+	}
 	// Raw terminal records never enter generic investigation or notifications.
 	terminals := doc.summaries
 	report.Collection, report.Carry = collection, carry
@@ -456,9 +468,6 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	}
 	var deliveryErr error
 	if noticeMode != "" {
-		if noticeEvidencePath != "" {
-			report.assessNotices(noticeEvidencePath)
-		}
 		n, e := report.deliverNotice(ctx, noticePath, send)
 		n.Check, n.Checks = report.noticeCheck, report.noticeChecks
 		if e != nil && n.Status == "" {

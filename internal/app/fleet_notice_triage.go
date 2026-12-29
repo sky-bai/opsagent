@@ -55,10 +55,11 @@ func (e noticeCounts) matches(r fleetReport, s fleetFinding, t fleetTrend) bool 
 }
 
 type noticeDecision struct {
-	Results *noticeResults `json:"results,omitempty"`
-	Service string         `json:"service"`
-	Reason  string         `json:"reason"`
-	Summary string         `json:"summary"`
+	critical bool
+	Results  *noticeResults `json:"results,omitempty"`
+	Service  string         `json:"service"`
+	Reason   string         `json:"reason"`
+	Summary  string         `json:"summary"`
 }
 
 type noticeBatch struct {
@@ -179,7 +180,7 @@ func (r fleetReport) assessEvidence(raw []byte, s fleetFinding, t fleetTrend, ba
 		if kind.Schema == 3 {
 			return r.assessResults(result)
 		}
-		return &noticeDecision{Service: s.Service, Reason: "partial", Summary: fmt.Sprintf(
+		return &noticeDecision{critical: p.Critical > 0, Service: s.Service, Reason: "partial", Summary: fmt.Sprintf(
 			"取消 %d 行，超时 %d 行，严重错误 %d 行，其他 %d 行。%d 行有跟踪编号，去重后 %d 个。业务结果未核实。",
 			p.Canceled, p.Timeouts, p.Critical, p.Errors-p.Canceled-p.Timeouts-p.Critical, p.Traced, p.Traces)}
 	}
@@ -192,7 +193,7 @@ func (r fleetReport) assessEvidence(raw []byte, s fleetFinding, t fleetTrend, ba
 		e.BaseErrors < 0 || e.BaseErrors > e.BaseLines || e.BaseP95 <= 0 || e.BaseP95 > 86400000 {
 		return nil
 	}
-	d := &noticeDecision{Service: s.Service, Reason: "keep"}
+	d := &noticeDecision{critical: e.Critical > 0, Service: s.Service, Reason: "keep"}
 	d.Summary = fmt.Sprintf("上下文取消 %d 行，关联 %d 个跟踪编号，HTTP 2xx %d 条。业务码非零 %d 条，未知 %d 条。", e.Canceled, e.Matched, e.HTTP2xx, e.Nonzero, e.Matched-e.Nonzero-e.Success)
 	if e.Nonzero > 0 {
 		d.Reason = "business_nonzero"

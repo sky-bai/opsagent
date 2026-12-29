@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "end": "2026-01-01T00:15:00Z",
+  "minutes": 5,
+  "service": "worker",
+  "source": "jobs",
+  "current": {"lines": 300000, "labeled": 300000, "errors": 7},
+  "trend": "spike",
+  "hypothesis": "workload_change",
+  "check": "compare_traffic",
+  "refute": "stable_traffic"
+}

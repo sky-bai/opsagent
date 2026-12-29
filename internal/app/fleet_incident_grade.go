@@ -21,6 +21,8 @@ var incidentReasons = []struct{ level, reason, summary string }{
 	{"urgent", "device_failed", "设备回执明确失败，核对指令执行结果及重试记录。"},
 	{"urgent", "job_failed", "任务尝试明确失败，核对执行步骤和后续重试。"},
 	{"urgent", "explicit_timeout", "存在明确的超时事件，核对截止时间和后续结果。"},
+	{"urgent", "critical_log", "出现严重错误记录，优先核查进程和依赖状态。"},
+	{"review", "result_failure", "关联结果含业务失败或非零返回码，核对结果归属和业务约定。"},
 	{"review", "conflict", "执行记录存在冲突，先核对尝试编号和事件顺序。"},
 	{"review", "overdue", "已过截止时间且尚无确认结果，继续核对后续窗口。"},
 	{"review", "orphan", "执行记录缺少起点，核对上一个窗口及采集完整性。"},
@@ -76,6 +78,17 @@ func (r fleetReport) gradeIncidents(items []terminalReport, carried []terminalCa
 		} else if current != nil && current.Errors > 0 {
 			// Device or job observations do not account for RPC error lines.
 			reasons["unverified_errors"] = true
+		}
+		if d := r.checkFor(s.Service); d != nil {
+			if d.critical {
+				reasons["critical_log"] = true
+			}
+			if d.Reason == "business_nonzero" || d.Results != nil && d.Results.Failure > 0 {
+				reasons["result_failure"] = true
+			}
+			if d.Results != nil && d.Results.TransportFailed > 0 {
+				reasons["transport_failed"] = true
+			}
 		}
 		// Evaluate each cohort independently. A previous attempt may also have a
 		// receipt in the final window, so summing the cohorts would double-count.
