@@ -20,6 +20,8 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) > 0 {
 		switch args[0] {
+		case "fleet":
+			return fleetCLI(ctx, args[1:], out)
 		case "casebook":
 			return casebookCLI(ctx, args[1:], out)
 		case "team":
@@ -89,6 +91,7 @@ func (reg *Registry) cli(ctx context.Context, args []string, out io.Writer) erro
 	flags.SetOutput(out)
 	flags.Usage = func() {
 		fmt.Fprintln(out, "ops-agent [选项] 或 ops-agent memory save|recall|search|rag -h（离线复盘）")
+		fmt.Fprintln(out, "opsagent fleet -h（离线对照多服务日志窗口与覆盖缺口）")
 		fmt.Fprintln(out, "opsagent casebook check|search|audit -h（校验、检索与巡检本地故障案例）")
 		fmt.Fprintln(out, "ops-agent chunk -h（离线文档分块）")
 		fmt.Fprintln(out, "ops-agent knowledge -h（离线元数据过滤）")

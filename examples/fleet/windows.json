@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:00:00Z",
+  "minutes": 5,
+  "services": [
+    {
+      "service": "catalog",
+      "source": "app",
+      "windows": [
+        {"lines": 90, "labeled": 90, "errors": 0},
+        {"lines": 85, "labeled": 85, "errors": 0},
+        {"lines": 95, "labeled": 95, "errors": 0}
+      ]
+    },
+    {
+      "service": "orders",
+      "source": "app",
+      "windows": [
+        {"lines": 100, "labeled": 100, "errors": 5},
+        {"lines": 96, "labeled": 96, "errors": 0},
+        {"lines": 80, "labeled": 80, "errors": 2}
+      ]
+    },
+    {
+      "service": "payments",
+      "source": "gateway",
+      "windows": [
+        {"lines": 100, "labeled": 100, "errors": 3},
+        null,
+        {"lines": 85, "labeled": 85, "errors": 8}
+      ]
+    },
+    {
+      "service": "shipping",
+      "source": "app",
+      "windows": [
+        {"lines": 99, "labeled": 99, "errors": 0},
+        {"lines": 100, "labeled": 100, "errors": 4},
+        {"lines": 20, "labeled": 20, "errors": 0}
+      ]
+    },
+    {
+      "service": "search",
+      "source": "gateway",
+      "windows": [
+        {"lines": 81, "labeled": 81, "errors": 1},
+        {"lines": 82, "labeled": 82, "errors": 0},
+        null
+      ]
+    },
+    {
+      "service": "mailer",
+      "source": "worker",
+      "windows": [
+        {"lines": 12, "labeled": 12, "errors": 0},
+        {"lines": 8, "labeled": 8, "errors": 0},
+        {"lines": 0, "labeled": 0, "errors": 0}
+      ]
+    },
+    {
+      "service": "exports",
+      "source": "worker",
+      "windows": [
+        {"lines": 17, "labeled": 17, "errors": 0},
+        {"lines": 12, "labeled": 12, "errors": 0},
+        {"lines": 16, "labeled": 11, "errors": 0}
+      ]
+    }
+  ]
+}

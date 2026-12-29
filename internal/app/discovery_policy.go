@@ -142,17 +142,22 @@ func (c *monitorConfig) loadDiscoveryPolicy() error {
 // Unlike the snapshot format, policy files allow arrays for routes and codes.
 // Reject null, duplicate keys and case aliases before decoding typed fields.
 func decodePolicy(raw []byte, dst any) error {
+	return decodeLocalDocument(raw, dst, 4, false)
+}
+
+// A caller permitting null must validate required fields in its typed schema.
+func decodeLocalDocument(raw []byte, dst any, maxDepth int, allowNull bool) error {
 	if !json.Valid(raw) || !utf8.Valid(raw) {
 		return errPolicy
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	var walk func(int) error
 	walk = func(depth int) error {
-		if depth > 4 {
+		if depth > maxDepth {
 			return errPolicy
 		}
 		t, err := d.Token()
-		if err != nil || t == nil {
+		if err != nil || t == nil && !allowNull {
 			return errPolicy
 		}
 		if t != json.Delim('{') && t != json.Delim('[') {
