@@ -42,7 +42,7 @@ func suggestFleetRepairs(r fleetReport) []fleetRepair {
 			if row.Errors == s.latestErrors() {
 				lines = row.matches(kind)
 			}
-			gaps := c.Unlinked + c.TimeMismatch + c.UnknownEvents
+			gaps := c.Unlinked + c.TimeMismatch + c.UnknownEvents + c.PrecisionLimitedInside
 			if c.FailedMatched == 0 && c.SuccessfulMatched == 0 && c.Keywords == 0 && gaps == 0 && lines == 0 {
 				continue
 			}
@@ -57,7 +57,7 @@ func suggestFleetRepairs(r fleetReport) []fleetRepair {
 				item.Evidence += fmt.Sprintf("请求内关键词事件 %d 条。", c.Keywords)
 			}
 			if gaps > 0 {
-				item.Evidence += fmt.Sprintf("另有 %d 条事件缺少请求、时间不符或业务结果未知。", gaps)
+				item.Evidence += fmt.Sprintf("另有 %d 条事件缺少请求、时间不符、精度不足或业务结果未知。", gaps)
 			}
 			if lines > 0 {
 				item.Evidence += fmt.Sprintf("末窗 %d 行错误提及该依赖，日志行数不代表失败请求数。", lines)
@@ -79,9 +79,11 @@ func suggestFleetRepairs(r fleetReport) []fleetRepair {
 			out = append(out, item)
 		}
 		app := checks[key{s.Service, "application"}]
-		if before == len(out) || app.InRequest > 0 {
+		if before == len(out) || app.InRequest > 0 || app.PrecisionLimited > 0 {
 			evidence := fmt.Sprintf("末窗 %d 行错误，缺少可归属的依赖异常。", s.latestErrors())
-			if app.InRequest > 0 {
+			if app.PrecisionLimited > 0 {
+				evidence = fmt.Sprintf("应用错误中 %d 条受时间精度限制，先核对时间戳来源和采集精度。", app.PrecisionLimited)
+			} else if app.InRequest > 0 {
 				evidence = fmt.Sprintf("请求区间内有 %d 条应用错误事件，不能据此判定请求失败。", app.InRequest)
 			}
 			out = append(out, fleetRepair{
@@ -92,6 +94,14 @@ func suggestFleetRepairs(r fleetReport) []fleetRepair {
 				Test:         "回放跨服务同名请求和缺失调用记录，确认不会串联或误报健康。",
 			})
 		}
+	}
+	// A quiet logger can still conceal a business failure. Keep the review
+	// separate from dependency hypotheses, which require logged errors.
+	for _, v := range r.Outcomes {
+		if v.BusinessFailures2xx == 0 {
+			continue
+		}
+		out = append(out, fleetRepair{Service: v.Service, Kind: "business", Status: "collect_evidence", Evidence: fmt.Sprintf("样本中 %d 次 HTTP 2xx 返回业务失败。", v.BusinessFailures2xx), Prerequisite: "确认成功码约定及是否属于预期业务拒绝。", Change: "用匿名请求编号核查业务分支，保留实际依赖结果。", Test: "回放成功、业务拒绝和缺失结果码三种响应，确认不会混淆。"})
 	}
 	return out
 }

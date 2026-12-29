@@ -73,6 +73,7 @@ func (v fleetEvidence) matches(kind string) int {
 }
 
 type fleetInputs struct {
+	inventory                                 string
 	deployments, requests                     string
 	repair                                    bool
 	evidenceFirst                             bool
@@ -101,8 +102,14 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 	if err != nil {
 		return err
 	}
+	if in.inventory != "" {
+		r.Inventory, err = inspectFleetInventory(*r, in.inventory)
+		if err != nil {
+			return err
+		}
+	}
 	if in.requests != "" {
-		r.RequestChecks, err = verifyFleetRequests(*r, in.requests)
+		r.RequestChecks, err = readFleetSamples(*r, in.requests, &r.Outcomes)
 		if err != nil {
 			return err
 		}

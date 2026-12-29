@@ -147,3 +147,83 @@ func TestFleetRequestsApplicationEvents(t *testing.T) {
 		}
 	}
 }
+
+func TestFleetRequestsPrecision(t *testing.T) {
+	r := diagnosisFixture(t, fleetServiceInput("a", fleetCleanWindow, fleetErrorWindow))
+	const req = `{"service":"a","id":"r","start_ms":100,"end_ms":200,"precision_ms":10,"outcome":"failed"}`
+	const atEnd = `{"service":"a","id":"r","start_ms":200,"end_ms":200,"kind":"mysql","signal":"error"}`
+	const inside = `{"service":"a","id":"r","start_ms":190,"end_ms":199,"kind":"mysql","signal":"slow"}`
+	rows := []string{
+		atEnd, atEnd,
+		strings.Replace(atEnd, `"r"`, `"missing"`, 1),
+		strings.ReplaceAll(atEnd, ":200", ":100"),
+		strings.ReplaceAll(atEnd, ":200", ":91"),
+		strings.ReplaceAll(atEnd, ":200", ":90"),
+		inside,
+		strings.Replace(inside, ":199", ":210", 1),
+	}
+	got, err := verifyFleetRequests(r, fleetFile(t, fleetRequestInput(req, strings.Join(rows, ","))))
+	want := fleetRequestCheck{Service: "a", Kind: "mysql", Failed: 1, InRequest: 2, TimeMismatch: 4,
+		AtRequestEnd: 1, PrecisionLimited: 4, PrecisionLimitedInside: 2, DuplicateEvents: 1, Unlinked: 1, Status: "no_linked_signal"}
+	if err != nil || len(got) != 3 || got[0] != want {
+		t.Fatal(err, got)
+	}
+	r.RequestChecks = got
+	for _, suggestion := range suggestFleetRepairs(r) {
+		if suggestion.Status == "candidate" {
+			t.Fatal("uncertain timing promoted a dependency", suggestion)
+		}
+	}
+	for _, precision := range []string{"", `,"precision_ms":0`, `,"precision_ms":1`} {
+		exact := strings.Replace(req, `,"precision_ms":10`, precision, 1)
+		got, err = verifyFleetRequests(r, fleetFile(t, fleetRequestInput(exact, strings.Join(rows, ","))))
+		if err != nil || got[0].PrecisionLimited != 0 || got[0].PrecisionLimitedInside != 0 || got[0].FailedMatched != 1 || got[0].Errors != 1 || got[0].Slow != 1 || got[0].AtRequestEnd != 1 || got[0].TimeMismatch != 4 {
+			t.Fatal(precision, err, got)
+		}
+	}
+}
+
+func TestFleetRequestsPrecisionBothSources(t *testing.T) {
+	r := diagnosisFixture(t, fleetServiceInput("a", fleetCleanWindow, fleetErrorWindow))
+	const req = `{"service":"a","id":"r","start_ms":0,"end_ms":1000,"precision_ms":10,"outcome":"failed"}`
+	const span = `{"service":"a","id":"r","start_ms":108,"end_ms":892,"precision_ms":100,"kind":"redis","signal":"error"}`
+	// The combined margin is 108 ms. A duration may end at the contracted
+	// boundary, but a point event there falls outside the contracted interval.
+	control := strings.NewReplacer(`"r"`, `"c"`, `"failed"`, `"ok"`).Replace(req)
+	point := strings.Replace(span, ":108", ":892", 1)
+	rows := []string{
+		span, point,
+		strings.Replace(span, ":108", ":107", 1),
+		strings.Replace(span, ":892", ":893", 1),
+		strings.Replace(point, `"r"`, `"c"`, 1),
+		strings.NewReplacer(`"redis"`, `"application"`, `"precision_ms":100`, `"precision_ms":1000`).Replace(span),
+	}
+	got, err := verifyFleetRequests(r, fleetFile(t, fleetRequestInput(req+","+control, strings.Join(rows, ","))))
+	want := fleetRequestCheck{Service: "a", Kind: "redis", Failed: 1, Successful: 1, InRequest: 5, PrecisionLimited: 4, PrecisionLimitedInside: 4, FailedMatched: 1, Errors: 1, Status: "compared"}
+	if err != nil || len(got) != 4 || got[1] != want || got[3].Kind != "application" || got[3].PrecisionLimitedInside != 1 || got[3].Errors != 0 {
+		t.Fatal(err, got)
+	}
+}
+
+func TestFleetRequestsPrecisionInput(t *testing.T) {
+	r := diagnosisFixture(t, fleetServiceInput("a", fleetCleanWindow, fleetErrorWindow))
+	const req = `{"service":"a","id":"r","start_ms":0,"end_ms":20,"outcome":"failed"}`
+	const event = `{"service":"a","id":"r","start_ms":20,"end_ms":20,"kind":"mq","signal":"error","precision_ms":10}`
+	got, err := verifyFleetRequests(r, fleetFile(t, fleetRequestInput(req, event)))
+	if err != nil || got[2].PrecisionLimited != 1 || got[2].PrecisionLimitedInside != 0 || got[2].AtRequestEnd != 1 {
+		t.Fatal(err, got)
+	}
+	bad := []string{
+		fleetRequestInput(req+","+strings.Replace(req, "{", `{"precision_ms":10,`, 1), event),
+		fleetRequestInput(req, event+","+strings.Replace(event, ":10", ":100", 1)),
+		fleetRequestInput(strings.Replace(req, "{", `{"precision_ms":-1,`, 1), event),
+	}
+	for _, v := range []string{"-1", "1001", "1.2", "null", `"10"`, `1,"precision_ms":10`} {
+		bad = append(bad, fleetRequestInput(req, strings.Replace(event, ":10", ":"+v, 1)))
+	}
+	for i, raw := range bad {
+		if v, err := verifyFleetRequests(r, fleetFile(t, raw)); err == nil || v != nil {
+			t.Fatalf("accepted invalid precision sample %d", i)
+		}
+	}
+}

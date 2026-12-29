@@ -40,6 +40,8 @@ Alternatively, [download v0.10.0](https://github.com/sky-bai/opsagent/releases/t
 
 **Source preview** · [Fleet triage](docs/fleet.md#english) groups errors by window, ranks services and suggests checks for [seven fictional services](examples/fleet/windows.json). Run offline by default. Optionally [collect evidence](docs/fleet-investigation.md#english) and [investigate in rounds](docs/fleet-loop.md#english) with dependency discovery, Go frame lookup and reviewed history. [Check deployed revisions and request spans](docs/fleet-repair.md#english) before reviewing conditional fixes and regression tests.
 
+[Measure log coverage by ready identity](docs/fleet-inventory.md#english) · [Detect business failures in 2xx responses](docs/fleet-outcomes.md#english) · [Check timestamp precision](docs/fleet-precision.md)
+
 **Route diagnosis** · [Inspect route evidence and next checks](docs/rca-acceptance.md#english). Add `--discovery-rca` to [discovery](docs/discovery.md#english) with a fresh history file. Cloud review is opt-in.
 
 **Multi-route monitoring** · [Monitor 2–8 CRI routes in one pass](docs/cri-follow.md#multi-route-monitoring) with independent alerts and recovery.

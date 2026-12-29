@@ -2,6 +2,8 @@
 
 [English](#english) · [窗口格式](fleet.md) · [栈帧与多轮核查](fleet-loop.md) · [补证协议](fleet-investigation.md)
 
+[业务结果 / Outcomes](fleet-outcomes.md) · [时间精度 / Precision](fleet-precision.md) · [日志覆盖 / Coverage](fleet-inventory.md)
+
 ## 本地复现
 
 在源码仓库根目录执行。命令使用[虚构窗口](../examples/fleet/windows.json)、[部署清单](../examples/fleet/deployments.json)和[请求样本](../examples/fleet/requests.json)。默认离线，不改代码、不执行修复。去掉 `--format text` 可查看 JSON。
@@ -40,9 +42,9 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 
 ## 核对请求和依赖调用
 
-`--requests` 可以单独使用。`requests` 和 `events` 都要提供，允许空数组，上限分别为 1,024 和 2,048。仅收录末窗报错服务。两类记录均填写 `service`、该服务内的匿名 `id`、相对末窗起点的毫秒偏移 `start_ms` 和 `end_ms`。
+`--requests` 可以单独使用。`requests` 和 `events` 都要提供，允许空数组，上限分别为 1,024 和 2,048。手填结果和事件仅收录末窗报错服务。末窗有日志的来源均可提供带 HTTP 状态的样本。两类记录均填写 `service`、该服务内的匿名 `id`、相对末窗起点的毫秒偏移 `start_ms` 和 `end_ms`。
 
-- 请求时长必须为正。`outcome` 取 `failed`、`ok` 或 `unknown`。同服务同编号的重复请求须完全一致，否则拒绝文件。
+- 参与关联的请求时长必须为正。`outcome` 取 `failed`、`ok` 或 `unknown`。同服务同编号的重复请求须完全一致，否则拒绝文件。
 - 事件填写 `kind`（`mysql`、`redis`、`mq`）和 `signal`（`error`、`slow`、`keyword`）。使用已确认的信号类型。事件须完整落在同服务同编号的请求区间内。允许零时长事件，请求结束时刻的点不计入。
 - 应用错误日志可用 `kind=application`、`signal=error` 记录。`in_request` 统计去重后落入对应请求区间的事件数，包括业务结果未知的请求。同一请求可以有多个事件。`at_request_end` 是 `time_mismatch` 的子集，单列时间戳恰好等于请求结束时刻的点事件。先核对时间精度与时间戳来源，不能把应用错误当成依赖错误。
 - 在 `request_checks` 分别查看失败和成功请求的关联数量。完全重复的事件去重。同一请求同一类别的异常或慢调用只增加一次关联请求数。`errors` 和 `slow` 统计失败请求内的调用事件。各类别共享请求分母，不要跨类别相加。
@@ -60,6 +62,8 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json \
 
 预览不调用模型。查看 `investigation.hypothesis.preview` 中的 `request_sample`。只有提供请求样本和补证源（`--evidence` 或 `--collector`）并显式开启 `--review ollama-cloud` 的假设选择，才可能发送这组统计。按依赖类别汇总失败、成功、未知请求数及失败和成功中的关联数。仅开启 `--repair` 不会发起模型调用。代码、标签、摘要、提交号、服务别名、请求编号及逐条时间区间均留在本地。完整本地报告可能含定位信息，分享前另行检查。云端请求可能计费，参见[轮次预算](fleet-loop.md#核查轮次)。
 
+启用云端核查前，请先在同一份静态输入上预览。`observations` 只包括可选的就绪和覆盖身份数、总样本数、未知数、2xx 业务失败数和精度受限事件数。它涵盖无错误日志的 HTTP 样本，`request_sample` 仅汇总有错误日志且可核对区间的请求。两者有重叠，不能相加。原始业务码、服务映射、时间戳和请求明细都不发送。即使模型停止核查，`--repair` 仍会为观察到的 2xx 业务失败生成核查项。
+
 ## English
 
 Run the first command from the repository root with the fictional fixtures. Default execution is offline. Omit `--format text` for JSON. The orders sample has one failed request with both a Redis error and a slow call. It contributes one linked failure and produces a `candidate`. For payments, only the successful request has a slow MySQL call. The failed request has a keyword, so the result is `collect_evidence`. The two services reuse `r1` without sharing a request. Root cause stays unknown.
@@ -74,10 +78,12 @@ Use regular files up to 256 KiB with schema 1 and the exact final window, start 
 
 ### Request checks and human review
 
-[Request samples](../examples/fleet/requests.json) require both arrays, with at most 1,024 requests and 2,048 events. Use only services with final-window errors. Match by service and anonymous ID, with millisecond offsets from the final window start. Requests have positive duration and outcome `failed`, `ok` or `unknown`. Conflicting duplicates fail validation. Events use `mysql`, `redis` or `mq` and signal `error`, `slow` or `keyword`. Require full containment. A point at request end falls outside.
+[Request samples](../examples/fleet/requests.json) require both arrays, with at most 1,024 requests and 2,048 events. Manual outcomes and events require final-window errors. HTTP samples only require observed logs. Match by service and anonymous ID, with millisecond offsets from the final window start. Correlated requests have positive duration. Manual samples specify outcome `failed`, `ok` or `unknown`. Conflicting duplicates fail validation. Events use `mysql`, `redis` or `mq` and signal `error`, `slow` or `keyword`. Require full containment. A point at request end falls outside.
 
 An application error can be recorded as `kind=application` with `signal=error` only. `in_request` counts distinct events inside the matching interval even when the business outcome is unknown. `at_request_end` is the subset of `time_mismatch` consisting of point events exactly at the exclusive end. Check timestamp precision before interpreting those counts. These events stay local and never establish a dependency failure.
 
 Read `request_checks` within each family. Deduplicated errors and slow calls link a request at most once per family. Shared denominators must not be added across families. Distinguish unlinked events, time mismatches, keywords and unknown outcomes from negative results. `--repair` generates local review checklists in `repairs`. Only a dependency error inside a failed request supports a candidate. Verify the deployed version and error path before applying any change. No patches or tests are executed.
 
 The second command previews locally. When request samples and an evidence source are both present, only explicit cloud hypothesis selection can transmit `request_sample`. It contains per-family counts of failed, successful and unknown requests plus linked failures and successes. Service and request IDs, exact intervals, source and build metadata stay local. Check local output before sharing. Review [model costs and limits](fleet-loop.md#english) before opting in.
+
+Preview the same static inputs before opting in. The optional `observations` object contains only counts of ready and covered identities, samples, unknown outcomes, 2xx business failures and precision-limited events. It includes HTTP samples from quiet sources. Do not add it to the overlapping `request_sample` counts. Raw outcome codes, source mappings and intervals remain local. A model stop cannot suppress a local business check.

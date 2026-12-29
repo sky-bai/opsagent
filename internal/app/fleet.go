@@ -64,24 +64,26 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
-	Versions      []fleetVersion      `json:"versions,omitempty"`
-	RequestChecks []fleetRequestCheck `json:"request_checks,omitempty"`
-	Repairs       []fleetRepair       `json:"repairs,omitempty"`
-	Discovered    []fleetEdge         `json:"discovered,omitempty"`
-	Locations     []fleetLocation     `json:"locations,omitempty"`
-	History       []fleetRecall       `json:"history,omitempty"`
-	Topology      []fleetDependency   `json:"topology,omitempty"`
-	Investigation *fleetInvestigation `json:"investigation,omitempty"`
-	Correlations  []fleetCorrelation  `json:"correlations"`
-	Priorities    []fleetPriority     `json:"priorities"`
-	Diagnosis     fleetDiagnosis      `json:"diagnosis"`
-	Coverage      []fleetCoverage     `json:"coverage"`
-	Start         time.Time           `json:"start"`
-	End           time.Time           `json:"end"`
-	Minutes       int                 `json:"minutes"`
-	RootCause     string              `json:"root_cause"`
-	Counts        map[string]int      `json:"counts"`
-	Services      []fleetFinding      `json:"services"`
+	Inventory     *fleetInventoryReport `json:"inventory,omitempty"`
+	Outcomes      []fleetOutcomeSummary `json:"outcomes,omitempty"`
+	Versions      []fleetVersion        `json:"versions,omitempty"`
+	RequestChecks []fleetRequestCheck   `json:"request_checks,omitempty"`
+	Repairs       []fleetRepair         `json:"repairs,omitempty"`
+	Discovered    []fleetEdge           `json:"discovered,omitempty"`
+	Locations     []fleetLocation       `json:"locations,omitempty"`
+	History       []fleetRecall         `json:"history,omitempty"`
+	Topology      []fleetDependency     `json:"topology,omitempty"`
+	Investigation *fleetInvestigation   `json:"investigation,omitempty"`
+	Correlations  []fleetCorrelation    `json:"correlations"`
+	Priorities    []fleetPriority       `json:"priorities"`
+	Diagnosis     fleetDiagnosis        `json:"diagnosis"`
+	Coverage      []fleetCoverage       `json:"coverage"`
+	Start         time.Time             `json:"start"`
+	End           time.Time             `json:"end"`
+	Minutes       int                   `json:"minutes"`
+	RootCause     string                `json:"root_cause"`
+	Counts        map[string]int        `json:"counts"`
+	Services      []fleetFinding        `json:"services"`
 }
 
 func readFleet(r io.Reader) (fleetExport, error) {
@@ -195,6 +197,9 @@ func (r fleetReport) text(out io.Writer) error {
 	fmt.Fprintf(&b, "%s → %s  每窗 %d 分钟，共 %d 个服务，根因待核实。\n", r.Start.Format(time.RFC3339), r.End.Format(time.RFC3339), r.Minutes, len(r.Services))
 	latest := r.Coverage[len(r.Coverage)-1]
 	fmt.Fprintf(&b, "末窗有观测 %d 个，有日志 %d 个，级别完整 %d 个，有错误 %d 个。\n", latest.Reported, latest.Nonempty, latest.Full, latest.WithErrors)
+	if r.Inventory != nil {
+		r.Inventory.writeText(&b)
+	}
 	r.writeDiagnosis(&b)
 	r.writeInvestigation(&b)
 	r.writeRepairReview(&b)
@@ -224,6 +229,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	review := "off"
 	var inputs fleetInputs
 	singleString(fs, &inputs.deployments, "deployments", "末窗镜像和可选构建映射 JSON，与 --repo 一起使用")
+	singleString(fs, &inputs.inventory, "inventory", "本地就绪身份与日志来源映射 JSON")
 	singleString(fs, &inputs.requests, "requests", "末窗匿名请求与依赖事件 JSON")
 	fs.BoolVar(&inputs.repair, "repair", false, "生成仅供人工审核的修改建议和回归测试，不写代码")
 	rounds := "1"
