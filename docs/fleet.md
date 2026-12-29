@@ -2,7 +2,7 @@
 
 [English](#english) · [虚构窗口数据](../examples/fleet/windows.json)
 
-这是 v0.10.0 之后的源码功能。`fleet` 离线读取一份预先整理好的服务日志统计，按核查优先级排列服务。它不连接日志平台，不调用模型，也不执行修复。输入是日志行数，同一个请求可能产生多条日志。
+这是 v0.10.0 之后的源码功能。`fleet` 读取一份预先整理好的服务日志统计，默认离线生成核查报告。它不连接日志平台，不执行修复。可选用 Ollama Cloud 调整核查建议的顺序。输入是日志行数，同一个请求可能产生多条日志。
 
 ## 先运行示例
 
@@ -15,7 +15,7 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json --format text
 
 示例有三个相邻的五分钟窗口，首窗从 UTC 00:00 开始，末窗覆盖 00:10 到 00:15。输出 `services` 中每项含 `service`、`source`、`state`、`next_check` 和 `windows`。顶层 `counts` 按状态统计服务数。文本版每窗依次显示错误行数、带级别的行数和总行数，`—` 表示缺少观测。顶层 `root_cause` 保持 `unknown`。
 
-| 优先级从高到低 | 示例服务 | 判断依据 |
+| 状态匹配顺序 | 示例服务 | 判断依据 |
 | --- | --- | --- |
 | `recurring` | orders | 先有错误，至少一个非空、级别完整的窗口零错误，末窗重新出现错误。两次错误之间不能出现空窗、缺窗或缺级别，两个错误窗也须完整标级。 |
 | `errors` | payments | 末窗有错误。中间窗缺失，不能判为再次出现。 |
@@ -29,6 +29,30 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json --format text
 
 `counts` 统计各状态的服务数。`coverage` 按窗口从早到晚统计有观测的服务数（`reported`，含零行）、有日志的服务数（`nonempty`）、非空且级别完整的服务数（`fully_labeled`）和至少一行错误的服务数（`with_errors`）。级别不完整时仍可能观察到错误。
 
+## 读懂分诊报告
+
+- `correlations` 按时间列出至少两个服务报错的窗口。`window` 从 1 开始，`services` 包含所有观测到错误的服务。`started` 仅收录紧邻前窗完整无错、本窗完整有错的服务，两窗都要非空。示例第 3 窗中 `orders` 和 `payments` 同时段报错，只有 `orders` 满足转换条件。同窗报错无法证明先后顺序或共同根因。
+- `diagnosis.prior_overlap` 从旧到新分别计算各历史窗与末窗都观测到错误的服务数。示例为 `[2, 0]`，第 1 窗和第 3 窗都有 `orders` 和 `payments` 报错。第 2 窗的 0 表示没有观测到交集，`payments` 恰好缺窗，不能据此判定恢复。
+- `priorities` 是独立的服务核查队列。先查连续至少两窗有错或错误复发的服务（`first`），再查其余末窗有错的服务（`next`），随后核实观测缺口或日志量骤降（`verify`），最后观察完整无错的服务（`observe`）。`level` 仅表示核查顺序，业务影响仍待查证。
+- `reasons` 列出判断依据。`streak` 从末窗向前数连续有错的窗口，部分标级但有错也计入，缺窗或未见错误即中断。同级依次按连续窗数降序、末窗错误行数降序、上表状态顺序、服务名升序排列。`latest_errors` 只在有错误时输出，判断缺窗要看 `windows`。
+- `diagnosis.summary` 概述末窗，`diagnosis.checks` 列出核查方向 `id`、涉及的服务 `services` 和建议 `action`。示例依次建议对照调用链（`compare_traces`）、核实 `orders` 的业务结果（`inspect_service`）、检查四个服务的采集与流量（`verify_coverage`）。末窗至少两个服务满足 `started` 时还建议核对变更（`compare_changes`）。没有异常或覆盖缺口时仅建议核对业务基线（`check_baseline`，`services` 为 `[]`）。
+
+## 可选的模型复核
+
+先预览准备发出的消息。确认统计数据获准外发、可接受费用，并通过环境变量 `OLLAMA_API_KEY` 安全提供凭据后，再单独运行第二条命令。
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/windows.json --review preview
+```
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/windows.json --review ollama-cloud
+```
+
+- `--review off` 为默认值，`preview` 在 `diagnosis.preview` 显示模型消息。两者均不读取密钥、不发请求。预览中可核对服务总数 `service_count`、各窗 `coverage`、逐窗交集 `prior_overlap`、末窗状态计数 `latest_states`、首位服务连续有错窗数 `leading_error_streak` 和候选 `options`。其中 `options[].services` 是数量。仅有一个候选时，预览和云端模式都跳过复核，`diagnosis.fallback` 为 `single_check`。
+- `ollama-cloud` 最多向 `https://ollama.com/api/chat` 发送一次可能计费的请求。使用 `deepseek-v4.1-flash:1214`，思考档位 `max`，超时 60 秒，生成上限 8,192 个词元（含思考），不重试。消息仅含固定提示、汇总统计和候选编号。服务名、来源、时间戳、文件路径和逐服务明细均留在本地。完整报告含服务别名，分享前应另行检查。
+- `diagnosis.source` 默认为 `rules`。模型必须返回两个不同的候选编号，经校验后才改为 `model`，将两项移至队首，其余核查项保持原顺序。服务队列、证据和建议文本始终由本地生成。认证失败、超时或无效回答会保留规则顺序并记录 `fallback`。有可用用量数据时，`diagnosis.usage` 列出 `prompt_tokens`、`completion_tokens` 和 `total_tokens`。缺少用量不代表没有费用。
+
 ## 准备自己的文件
 
 - 使用非空普通 JSON 文件，最大 256 KiB，拒绝符号链接、重复键和未知字段。只保留统计数值以及非敏感的服务与来源别名。
@@ -38,11 +62,11 @@ go run ./cmd/opsagent fleet --file examples/fleet/windows.json --format text
 
 ## English
 
-This source feature comes after v0.10.0. Run the two commands above from the repository root for JSON (default) or text. The fictional file contains three consecutive five-minute windows starting at 00:00 UTC. The command reads local aggregates only. It makes no network or model calls and performs no remediation. One request can produce multiple log lines.
+This source feature comes after v0.10.0. Run the two commands above from the repository root for JSON (default) or text. The fictional file contains three consecutive five-minute windows starting at 00:00 UTC. The command reads a local file and runs offline by default. It never queries a log platform or performs remediation. Optional cloud review can reorder checks. One request can produce multiple log lines.
 
 The output lists `service`, `source`, `state`, `next_check` and `windows` under `services`. Top-level `counts` groups services by state. Text mode shows errors, labeled lines and total lines in that order. A dash indicates a missing observation. The first applicable state wins. Within a state, rows sort by descending final error count, then ascending service name.
 
-| Priority | Fictional service | Interpretation |
+| State precedence | Fictional service | Interpretation |
 | --- | --- | --- |
 | `recurring` | orders | Errors returned in the final window after earlier errors and at least one nonempty, fully labeled window with zero errors. Any missing or empty window or incomplete labels break the sequence. |
 | `errors` | payments | Errors in the last window. The missing middle window prevents a recurrence claim. |
@@ -59,3 +83,27 @@ Use a nonempty regular JSON file up to 256 KiB. Symlinks, duplicate keys and unk
 Provide the same 2–12 adjacent windows per service, oldest first. Preserve each unavailable slot as `null`. Every measured window requires integer counts for all lines, lines with recognized levels and errors, with `0 <= errors <= labeled <= lines <= 1000000000`.
 
 `counts` groups services by final state. Each `coverage` entry counts services for one window, oldest first. `reported` includes observed zero-row windows. `nonempty` requires some logs and `fully_labeled` requires a nonempty window with every severity known. `with_errors` includes any observed errors, even with partial severity coverage.
+
+### Read the report
+
+- `correlations` lists windows with errors in at least two services. Each one-based `window` lists all affected `services`. A service joins `started` only when the previous window showed zero errors and the current one shows errors, both nonempty and fully labeled. In window 3, `orders` and `payments` have errors but only `orders` meets that condition. Co-occurrence establishes neither event order nor a shared cause.
+- `diagnosis.prior_overlap` counts services with errors observed in both each earlier window and the final window, oldest first. Here `[2, 0]` captures `orders` and `payments` in windows 1 and 3. The zero for window 2 does not prove recovery because `payments` is missing there.
+- `priorities` ranks the investigation independently of the state table. The `level` order is `first` (at least two consecutive error windows or recurring errors), `next` (other current errors), `verify` (coverage or volume concerns), then `observe` (quiet). Business impact remains unknown.
+- `reasons` explains each decision. The trailing `streak` counts windows with observed errors, including partially labeled windows. A gap or a window with no observed errors breaks the streak. Within a level, sort by descending streak and final error count, then state precedence and ascending name. Only positive `latest_errors` values appear. Check `windows` for missing observations.
+- `diagnosis.summary` describes the final window. Each entry in `diagnosis.checks` has an `id`, `services` and an `action`. The example suggests `compare_traces`, `inspect_service` for `orders`, then `verify_coverage` for four services. At least two transitions in the final `started` list also trigger `compare_changes`. If every service is quiet, the only check is `check_baseline` with `services` set to `[]`.
+
+### Optional model review
+
+Run the preview first. Only run the second command if the aggregates are approved for sharing, costs are acceptable and `OLLAMA_API_KEY` has been supplied securely through the environment.
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/windows.json --review preview
+```
+
+```sh
+go run ./cmd/opsagent fleet --file examples/fleet/windows.json --review ollama-cloud
+```
+
+- Both `--review off` (default) and `preview` skip credentials and network access. Preview shows the messages under `diagnosis.preview`. Inspect `service_count`, window `coverage`, `prior_overlap`, `latest_states`, the top service’s `leading_error_streak` and `options`. Each `options[].services` value is a count. With one candidate, both preview and cloud modes skip review and set `diagnosis.fallback` to `single_check`.
+- `ollama-cloud` makes at most one potentially billable request to `https://ollama.com/api/chat` with `deepseek-v4.1-flash:1214`, `max` thinking, a 60-second timeout, an 8,192-token generation limit including thinking, and no retries. Messages carry fixed instructions, aggregate counts and candidate IDs. Names, sources, timestamps, file paths and individual service histories stay local. Review the full report before sharing it as it contains service aliases.
+- `diagnosis.source` changes from `rules` to `model` only after validating two distinct candidate IDs. These checks move to the front. Remaining checks keep their order. Service ranking, evidence and displayed advice stay local. Authentication failures, timeouts and invalid selections keep rule order and record a `fallback` reason. When available, `diagnosis.usage` includes `prompt_tokens`, `completion_tokens` and `total_tokens`. Charges may apply even if usage is unavailable.

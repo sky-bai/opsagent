@@ -38,7 +38,7 @@ go run github.com/sky-bai/opsagent/cmd/opsagent@v0.10.0 -case slow
 
 **v0.10.0 新增**　[从人工复盘中检索历史故障](examples/casebook) · 用虚构数据校验案例库，按服务、环境和证据给出本地核查建议。[查看离线验收与指标口径](docs/casebook-acceptance.md)。
 
-**源码预览**　[多服务日志对照](docs/fleet.md) · 用相邻窗口识别错误复发、日志量骤降和采集缺口。[运行七个虚构服务的示例](examples/fleet/windows.json)。
+**源码预览**　[多服务日志分诊](docs/fleet.md) · 用[七个虚构服务](examples/fleet/windows.json)查看同窗报错、服务核查队列和诊断报告。默认离线，可预览发给 Ollama Cloud 的统计，再选择是否让模型调整核查顺序。
 
 **接口初诊**　[接口诊断与证据面板](docs/rca-acceptance.md) · 在[接口发现](docs/discovery.md)中加 `--discovery-rca` 并使用新历史库。默认本地分析，云端复核需另行开启。
 
