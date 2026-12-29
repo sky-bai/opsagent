@@ -1,6 +1,6 @@
 # 多服务排查循环 · Fleet investigation loop
 
-[English](#english) · [窗口格式](fleet.md) · [补证协议](fleet-investigation.md) · [案例库](../examples/casebook/README.md)
+[English](#english) · [窗口格式](fleet.md) · [补证协议](fleet-investigation.md) · [案例库](../examples/casebook/README.md) · [部署与请求核对](fleet-repair.md) · [Repair review](fleet-repair.md#english)
 
 ## 用虚构数据运行
 

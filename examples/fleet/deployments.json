@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "start": "2026-01-01T00:10:00Z",
+  "end": "2026-01-01T00:15:00Z",
+  "deployments": [
+    {"service":"orders","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"service":"payments","tag":"demo-payments-a"},
+    {"service":"payments","tag":"demo-payments-b"}
+  ],
+  "builds": [
+    {"digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","revision":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+  ]
+}

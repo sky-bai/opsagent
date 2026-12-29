@@ -73,6 +73,8 @@ func (v fleetEvidence) matches(kind string) int {
 }
 
 type fleetInputs struct {
+	deployments, requests                     string
+	repair                                    bool
 	evidenceFirst                             bool
 	topology, file, collector                 string
 	metadata, frames, repo, book, environment string
@@ -99,8 +101,24 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 	if err != nil {
 		return err
 	}
+	if in.requests != "" {
+		r.RequestChecks, err = verifyFleetRequests(*r, in.requests)
+		if err != nil {
+			return err
+		}
+	}
+	if in.deployments != "" {
+		r.Versions, err = resolveFleetVersions(ctx, *r, in.deployments, in.repo)
+		if err != nil {
+			return err
+		}
+	}
 	if in.frames != "" {
-		r.Locations, err = locateFleetCode(ctx, *r, in.frames, in.repo)
+		if in.deployments != "" {
+			r.Locations, err = locateVersionedFleetCode(ctx, *r, in.frames, in.repo, r.Versions)
+		} else {
+			r.Locations, err = locateFleetCode(ctx, *r, in.frames, in.repo)
+		}
 		if err != nil {
 			return err
 		}
@@ -120,6 +138,9 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 	}
 	if book != nil {
 		r.History = matchFleetCases(*r, book, in.environment)
+	}
+	if in.repair {
+		r.Repairs = suggestFleetRepairs(*r)
 	}
 	return ctx.Err()
 }

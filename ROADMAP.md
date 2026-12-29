@@ -11,6 +11,7 @@ This is a development preview. Plans describe intended work and may change with 
 - [Automatic local incident reports](docs/incident-report.md) · 汇总告警影响、证据和下一步。可独立开启，无需模型。选用多项核查时默认生成报告。
 
 - [Fleet investigation loop](docs/fleet-loop.md#english) · 从脱敏元数据发现依赖，复用一次补证，按需核查最多三个方向。支持 Go 行级定位与人工确认后的案例检索。
+- [Fleet repair review](docs/fleet-repair.md#english) · 通过构建清单匹配部署版本，核对失败与成功请求内的依赖事件，生成附带复现前提的人工审核清单。
 
 - [Fleet triage and optional cloud review](docs/fleet.md#english) · 离线关联同窗错误、排列服务核查顺序并生成报告。可选用 Ollama Cloud 调整核查建议或[选择待补证的依赖方向](docs/fleet-investigation.md)。
 
