@@ -1,0 +1,77 @@
+[
+  {
+    "schema": 3,
+    "service": "worker",
+    "source": "jobs",
+    "end": "2026-01-01T00:15:00Z",
+    "minutes": 5,
+    "lines": 300000,
+    "errors": 7,
+    "canceled": 7,
+    "critical": 0,
+    "timeouts": 0,
+    "traced": 6,
+    "traces": 5,
+    "result_service": "api",
+    "result_source": "app",
+    "scope": "gateway",
+    "groups": [
+      {
+        "lines": 2,
+        "candidates": 1,
+        "before_us": 800,
+        "after_us": 200,
+        "transport": "ok",
+        "outcome": "success"
+      },
+      {
+        "lines": 1,
+        "candidates": 1,
+        "before_us": 1500,
+        "after_us": 600,
+        "transport": "ok",
+        "outcome": "failure"
+      },
+      {
+        "lines": 1,
+        "candidates": 0
+      },
+      {
+        "lines": 1,
+        "candidates": 2
+      },
+      {
+        "lines": 1,
+        "candidates": 1,
+        "before_us": 750,
+        "after_us": -200,
+        "transport": "ok",
+        "outcome": "success"
+      }
+    ]
+  },
+  {
+    "schema": 1,
+    "service": "api",
+    "source": "app",
+    "end": "2026-01-01T00:15:00Z",
+    "minutes": 5,
+    "lines": 300000,
+    "errors": 7,
+    "canceled": 7,
+    "traces": 5,
+    "matched": 5,
+    "http_2xx": 5,
+    "business_ok": 5,
+    "business_nonzero": 0,
+    "slow": 0,
+    "critical": 0,
+    "requests": 100000,
+    "http_5xx": 0,
+    "p95_ms": 50,
+    "baseline_windows": 12,
+    "baseline_errors": 24,
+    "baseline_lines": 3600000,
+    "baseline_p95_ms": 47
+  }
+]
