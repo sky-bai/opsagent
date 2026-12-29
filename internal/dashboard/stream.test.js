@@ -154,6 +154,49 @@ test("preserve open aliases on a refresh and remove route rows on legacy input",
   assert.doesNotMatch(container.textContent, /checkout|lookup/);
 });
 
+test("review separates first rejection, repair and final outcome from process totals", () => {
+  for (const [status, result, expected] of [
+    ["recovered", {ai_status: "selected"}, /已采用.*首次校验.*历史引用无效.*第二次回答通过校验.*不能确认根因/],
+    ["failed", {ai_status: "fallback", ai_reason: "timeout"}, /已回退到规则.*请求超时.*历史引用无效.*纠正请求失败/],
+    ["budget", {ai_status: "fallback", ai_reason: "invalid", ai_validation: "history"}, /历史引用无效.*预算不足，未发送纠正请求/],
+    ["cancelled", {ai_status: "fallback", ai_reason: "invalid", ai_validation: "history"}, /历史引用无效.*已取消，未发送纠正请求/]
+  ]) {
+    const record = {...result, ai_repair: {first_validation: "history", status},
+      ai_budget: {limit: 8, attempts: 8, remaining: 0}, usage: {total_tokens: 17}};
+    dashboard.showLatest(record);
+    dashboard.showDetail(record);
+    for (const id of ["evidence", "detail"]) {
+      const panel = getElementById(id);
+      assert.match(panel.textContent, expected);
+      assert.match(panel.textContent, /已尝试 8 次/);
+      if (status === "recovered") assert.doesNotMatch(panel.textContent, /已回退|最终校验/);
+    }
+    assert.match(getElementById("detail").textContent, /最后一次模型请求用量.*17 Token/);
+  }
+});
+
+test("review uses local explanations and clears missing fields on both surfaces", () => {
+  for (const [record, expected] of [
+    [{ai_status: "fallback", ai_reason: "invalid", ai_validation: "evidence",
+      ai_repair: {first_validation: "json", status: "failed"}}, /最终校验.*证据引用无效.*首次校验.*JSON 格式错误/],
+    [{ai_status: "raw", ai_reason: "__proto__", ai_validation: "constructor",
+      ai_repair: {first_validation: "raw", status: "<raw>"}}, /未知.*未知.*未知/],
+    [{ai_status: "fallback", ai_reason: "auth", ai_budget: {limit: 3, attempts: 2}}, /认证失败/],
+    [{ai_status: "skipped", ai_reason: "evidence"}, /已跳过.*本地证据不足/],
+    [{}, /没有可用的采样指标/]
+  ]) {
+    dashboard.showLatest(record);
+    dashboard.showDetail({id: "sample", ...record});
+    for (const id of ["evidence", "detail"]) {
+      const text = getElementById(id).textContent;
+      assert.match(text, expected);
+      assert.doesNotMatch(text, /raw|__proto__|constructor|undefined/);
+      if (!record.ai_repair) assert.doesNotMatch(text, /纠正|第二次|首次校验|最终校验/);
+      if (!record.ai_status) assert.doesNotMatch(text, /AI 复核|本地证据不足/);
+    }
+  }
+});
+
 test("budget snapshots remain cumulative across refreshes and separate from request usage", () => {
   const ai_budget = {limit: 3, attempts: 1, remaining: 2, prompt_tokens: 90,
     completion_tokens: 30, total_tokens: 120, unknown_requests: 0};
