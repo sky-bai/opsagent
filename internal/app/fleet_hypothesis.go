@@ -66,15 +66,17 @@ func chooseFleetHypothesis(ctx context.Context, r fleetReport, deps []fleetDepen
 		return h, nil
 	}
 	h.Model = fleetCloudModel
+	observations := r.observationCounts()
 	raw, _ := json.Marshal(struct {
-		Services int                          `json:"services"`
-		Linked   map[string]fleetLinkedCounts `json:"request_sample,omitempty"`
-		Signals  map[string]int               `json:"matched_services,omitempty"`
-		Coverage []fleetCoverage              `json:"coverage"`
-		Peak     map[string]int               `json:"peak_affected"`
-		Missed   []string                     `json:"no_match,omitempty"`
-		Allowed  []string                     `json:"allowed"`
-	}{len(r.Services), linked, signals, r.Coverage, peak, missed, append(allowed, "stop")})
+		Observations *fleetObservationCounts      `json:"observations,omitempty"`
+		Services     int                          `json:"services"`
+		Linked       map[string]fleetLinkedCounts `json:"request_sample,omitempty"`
+		Signals      map[string]int               `json:"matched_services,omitempty"`
+		Coverage     []fleetCoverage              `json:"coverage"`
+		Peak         map[string]int               `json:"peak_affected"`
+		Missed       []string                     `json:"no_match,omitempty"`
+		Allowed      []string                     `json:"allowed"`
+	}{observations, len(r.Services), linked, signals, r.Coverage, peak, missed, append(allowed, "stop")})
 	messages := []chatMessage{
 		{Role: "system", Content: `选择一个末窗报错日志的关键词核查方向。coverage 由旧到新，with_errors 是有错误的服务数。peak_affected 是每类依赖中同一个已配置目标所关联的末窗报错服务数最大值，0 表示缺少该类关联证据。优先核查覆盖较多报错服务的方向。no_match 是已经完整检查但没有命中关键词的类别，不能重复。没有配置时可探索尚未核查的类别，证据不足可 stop。仅从 allowed 选择一项。只输出 JSON 对象，唯一字段 kind，值为所选字符串。不要推断根因。`},
 		{Role: "user", Content: string(raw)},
@@ -84,6 +86,9 @@ func chooseFleetHypothesis(ctx context.Context, r fleetReport, deps []fleetDepen
 	}
 	if linked != nil {
 		messages[0].Content += " request_sample 是同请求区间的样本统计，按依赖类别分别对照 failed_linked/failed 与 successful_linked/successful。关联只含异常或慢调用，不含关键词。样本量为零表示缺观测，类别间不得相加，优先核查有关联的方向。"
+	}
+	if observations != nil {
+		messages[0].Content += " observations 只包含汇总。ready 和 covered_any 按就绪身份去重，来源数不能当成服务数。sampled 和 business_failures_2xx 包括没有错误日志的请求样本，precision_limited 是因时间精度无法关联的事件数。这些计数不能证明依赖故障，零可能表示没有相应观测。"
 	}
 	if mode == "preview" {
 		h.Preview = messages

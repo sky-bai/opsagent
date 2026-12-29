@@ -40,6 +40,8 @@ go run github.com/sky-bai/opsagent/cmd/opsagent@v0.10.0 -case slow
 
 **源码预览**　[多服务日志分诊](docs/fleet.md) · 用[七个虚构服务](examples/fleet/windows.json)查看同窗报错、服务核查队列和诊断报告。默认离线。可选[自动补证](docs/fleet-investigation.md)和[多轮核查](docs/fleet-loop.md)，从部署键名和链路中发现依赖，关联 Go 调用位置和已确认的历史案例。 通过[部署版本和同请求核对](docs/fleet-repair.md)生成供人工审核的修复建议与回归测试。
 
+[按就绪身份计算日志覆盖率](docs/fleet-inventory.md) · [识别 HTTP 2xx 业务失败](docs/fleet-outcomes.md) · [处理请求时间精度](docs/fleet-precision.md)
+
 **接口初诊**　[接口诊断与证据面板](docs/rca-acceptance.md) · 在[接口发现](docs/discovery.md)中加 `--discovery-rca` 并使用新历史库。默认本地分析，云端复核需另行开启。
 
 **多接口监控**　[同一份日志监控 2 至 8 个接口](docs/cri-follow.md#同一份日志监控多个接口)，分别查看延迟、错误率、告警与恢复。
