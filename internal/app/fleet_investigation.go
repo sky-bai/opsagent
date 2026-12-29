@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -73,6 +74,8 @@ func (v fleetEvidence) matches(kind string) int {
 }
 
 type fleetInputs struct {
+	signals, state                            string
+	trends, propose, auto                     bool
 	sites, confidence, bug                    bool
 	events, followFile, followCollector       string
 	depth                                     int
@@ -176,8 +179,31 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 			return err
 		}
 	}
-	if err := r.runFleetChecks(ctx, in, mode, query); err != nil {
+	if in.signals != "" {
+		r.Patterns, err = analyzeFleetPatterns(*r, in.signals)
+		if err != nil {
+			return err
+		}
+	}
+	if in.trends || in.propose {
+		r.Trends = analyzeFleetTrends(*r)
+	}
+	checksMode := mode
+	// One paid path per invocation. Preserve preview semantics for collectors.
+	if in.propose {
+		if mode == "preview" && in.collector != "" {
+			return errors.New("预览业务假设时请使用本地 --evidence 文件")
+		}
+		checksMode = "off"
+	}
+	if err := r.runFleetChecks(ctx, in, checksMode, query); err != nil {
 		return err
+	}
+	if in.propose {
+		r.Proposal, err = proposeFleet(ctx, *r, in, mode, query, time.Now().UTC())
+		if err != nil {
+			return err
+		}
 	}
 	if book != nil {
 		r.History = matchFleetCases(*r, book, in.environment)

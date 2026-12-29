@@ -49,6 +49,8 @@ Two services log errors in the final window. Start with `orders`, where Redis ev
 - [Check HTTP 2xx outcomes](docs/fleet-outcomes.md#english), [distinguish expected rejections from faults](docs/fleet-business.md#english) with reviewed codes and [trace failed requests across services](docs/fleet-trace.md#english). Account for [timestamp precision](docs/fleet-precision.md).
 - [Collect scoped evidence](docs/fleet-investigation.md#english) and [check dependencies, Go locations and reviewed history](docs/fleet-loop.md#english) over multiple rounds. Cloud review is opt-in.
 
+**v0.13.0 source preview** · [Error classes, scheduled jobs and retries](docs/fleet-patterns.md#english) · [Trends](docs/fleet-trends.md#english) · [Hypotheses and anomaly triggers](docs/fleet-hypotheses.md#english) · [Daily reports](docs/fleet-daily.md#english)
+
 **New in v0.12.0** · [Locate candidate Go return sites](docs/fleet-sites.md#english), [follow calls across services](docs/fleet-follow.md#english) and [cluster anonymous events](docs/fleet-clusters.md#english). [Review evidence for each hypothesis](docs/fleet-confidence.md) and [draft a local Markdown bug report](docs/fleet-bug.md).
 
 **Incident knowledge base** · [Search cases, explain misses and check expiration](examples/casebook#english) · [Offline evaluation](docs/casebook-acceptance.md#english) · [Local incident reports](docs/incident-report.md#english)

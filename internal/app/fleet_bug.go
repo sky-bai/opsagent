@@ -18,6 +18,10 @@ func renderFleetBug(r fleetReport) string {
 	if r.Investigation != nil {
 		fmt.Fprintf(&b, "依赖核查 %s，停止原因 %s。\n", r.Investigation.Status, r.Investigation.Stop)
 	}
+	if r.Proposal != nil || len(r.Patterns)+len(r.Trends) > 0 {
+		b.WriteString("\n## 业务异常与待核查假设\n\n")
+		r.writeBusinessAnalysis(&b)
+	}
 	if r.Follow != nil {
 		fmt.Fprintf(&b, "\n## 跨服务核查\n\n停止原因 %s，未核查的失败服务 %d 个。\n", r.Follow.Stop, r.Follow.UnvisitedFailures)
 		for _, s := range r.Follow.Steps {
