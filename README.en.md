@@ -38,7 +38,7 @@ Alternatively, [download v0.10.0](https://github.com/sky-bai/opsagent/releases/t
 
 **New in v0.10.0** · [Retrieve reviewed incidents locally](examples/casebook#english) by service, environment and current evidence. [Offline evaluation and metrics](docs/casebook-acceptance.md#english).
 
-**Source preview** · [Fleet triage](docs/fleet.md#english) groups errors by window, ranks services and suggests checks for [seven fictional services](examples/fleet/windows.json). Run offline by default. Preview the aggregate data before opting into Ollama Cloud to reorder checks.
+**Source preview** · [Fleet triage](docs/fleet.md#english) groups errors by window, ranks services and suggests checks for [seven fictional services](examples/fleet/windows.json). Run offline by default. Optionally [map dependencies and collect evidence](docs/fleet-investigation.md#english) to test a model-selected hypothesis.
 
 **Route diagnosis** · [Inspect route evidence and next checks](docs/rca-acceptance.md#english). Add `--discovery-rca` to [discovery](docs/discovery.md#english) with a fresh history file. Cloud review is opt-in.
 
