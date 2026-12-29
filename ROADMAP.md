@@ -1,16 +1,18 @@
 # OpsAgent roadmap · 开发路线
 
-This is a development preview. Plans describe intended work and may change with feedback. Dates and release numbers are not commitments.
+Released features are grouped by version. Future plans may change as we learn from users.
 
 ## v0.13.0 · 业务故障核查 / Business investigation
 
-**v0.13.0 源码预览**　[业务分类、定时任务与重试](docs/fleet-patterns.md) · [跨窗趋势](docs/fleet-trends.md) · [动态假设和异常触发](docs/fleet-hypotheses.md) · [故障日报](docs/fleet-daily.md)
+[下载与离线验收 / Download and verify v0.13.0](RELEASING.md)
 
-**v0.13.0 source preview** · [Error classes, scheduled jobs and retries](docs/fleet-patterns.md#english) · [Trends](docs/fleet-trends.md#english) · [Hypotheses and anomaly triggers](docs/fleet-hypotheses.md#english) · [Daily reports](docs/fleet-daily.md#english)
+[业务分类、定时任务与重试](docs/fleet-patterns.md) · [跨窗趋势](docs/fleet-trends.md) · [动态假设和异常触发](docs/fleet-hypotheses.md) · [故障日报](docs/fleet-daily.md)
+
+[Error classes, scheduled jobs and retries](docs/fleet-patterns.md#english) · [Trends](docs/fleet-trends.md#english) · [Hypotheses and anomaly triggers](docs/fleet-hypotheses.md#english) · [Daily reports](docs/fleet-daily.md#english)
 
 ## v0.12.0 · Failure investigation / 故障核查
 
-[下载与离线验收 / Download and verify v0.12.0](RELEASING.md)
+[v0.12.0](https://github.com/sky-bai/opsagent/releases/tag/v0.12.0)
 
 - [Go response sites](docs/fleet-sites.md) · `--sites` 从已核对的业务码常量定位候选返回分支。
 - [Cross-service follow-up](docs/fleet-follow.md) · `--follow-depth` 限定补查深度，入口计为第一层，最多四层。

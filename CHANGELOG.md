@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.13.0
+
+**业务异常核查与故障日报 · Business investigation and daily reports**
+
+从原生压缩包解压目录运行虚构样例。Run this synthetic example from the unpacked native archive.
+
+```sh
+./opsagent fleet --file examples/fleet/windows.json \
+  --signals examples/fleet/signals.json --auto-review --format markdown
+```
+
+示例中，`payments` 的两个独立操作共重试 6 次，`shipping` 有一次任务未启动、一次启动后失败。程序建议检查重试是否放大了故障，根因仍待确认。
+
+The example shows six retries across two payment operations, one missed shipping job and one failed run. Check whether retries amplified the failure. The root cause remains unconfirmed.
+
+- [业务分类 / Error classes](https://github.com/sky-bai/opsagent/blob/v0.13.0/docs/fleet-patterns.md) · 根据 HTTP、gRPC 状态码或互斥计数区分参数、超时、拒绝与未分类信号。Classify error lines using status groups or disjoint counters.
+- [任务与重试 / Jobs and retries](https://github.com/sky-bai/opsagent/blob/v0.13.0/docs/fleet-patterns.md#english) · 依据独立调度和尝试计数识别任务异常与重试风暴。Detect missed starts, failed runs and retry storms using explicit counters.
+- [跨窗趋势 / Trends](https://github.com/sky-bai/opsagent/blob/v0.13.0/docs/fleet-trends.md) · 对比相邻窗口的错误数和占比，标记缺窗和小样本。Track spikes, sustained errors, declines and signs of recovery with coverage checks.
+- [业务假设 / Hypotheses](https://github.com/sky-bai/opsagent/blob/v0.13.0/docs/fleet-hypotheses.md) · 为假设列出核查动作和反证。Validate model predictions against the observations and allowed actions.
+- [异常触发 / Review gates](https://github.com/sky-bai/opsagent/blob/v0.13.0/docs/fleet-hypotheses.md#english) · 同一状态路径下重复窗口跳过，冷却 15 分钟，每个 UTC 日最多预占 8 次。Automatic review reserves before calling the provider. Manual review uses a separate path without this budget.
+- [故障日报 / Daily reports](https://github.com/sky-bai/opsagent/blob/v0.13.0/docs/fleet-daily.md) · 按指定日期和时区去重，展示覆盖缺口。Summarize local exports as Markdown or JSON and flag incomplete days.
+
+`--auto-review` 默认离线。自动付费复核须显式设置 `--review ollama-cloud`、`--review-state` 并提供密钥。`fleet daily` 从本地窗口导出目录生成日报，需要定时运行时请配置外部调度器。
+
+`--auto-review` stays offline by default. Paid automatic review requires `--review ollama-cloud`, `--review-state` and a key. Run `fleet daily` on local window exports, using an external scheduler for recurring reports.
+
 ## v0.12.0
 
 **从失败请求到本地核查报告 · From failed requests to a local investigation report**

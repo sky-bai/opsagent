@@ -85,6 +85,20 @@ done
       [.clusters[] | [.count,.duplicates]] == [[2,1],[1,0]] and
       any(.confidence[]; .service == "orders" and .kind == "redis" and .level == "moderate") and
       (.bug_report | startswith("# ") and contains("回归测试"))'
+  test -s docs/fleet-hypotheses.md
+  ./opsagent fleet --file examples/fleet/windows.json --signals examples/fleet/signals.json \
+    --trends --auto-review --review preview |
+    jq -e '.proposal.gate == "preview" and (.proposal.preview | length == 2) and
+      .proposal.signal == "retry_storm" and .proposal.usage == null and
+      any(.patterns[]; .service == "shipping" and .kind == "job_anomaly" and .count == 2) and
+      any(.trends[]; .service == "payments" and .kind == "missing")'
+  test -s docs/fleet-daily.md
+  mkdir "$work/daily"
+  cp examples/fleet/windows.json "$work/daily/first.json"
+  cp examples/fleet/windows.json "$work/daily/repeated.json"
+  ./opsagent fleet daily --dir "$work/daily" --date 2026-01-01 --format json |
+    jq -e '.status == "partial" and .errors == 23 and .duplicate_windows == 19 and
+      (.sources | length == 7) and .sources[0].service == "payments"'
   test -s examples/casebook/README.md
   ./opsagent casebook search --file examples/casebook/orders.json \
     --env lab --service orders-api --as-of 2026-01-01T00:00:00Z --signals latency,http |
