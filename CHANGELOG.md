@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.17.0
+
+**从短时延迟突增追查到业务环节 · Investigate latency bursts down to business stages**
+
+- `fleet investigate` 支持按事件补查、聚合证据、请求与父子调用关联、影响评估和恢复报告。可在本地对比两次排查结果。
+- `fleet` 可按 5 秒分桶，定位最集中的 30 秒，区分单个或多个接口变慢，并按请求核对依赖超时和数据库信号。可选本地 Git 映射会区分标签候选与已核实的构建提交。
+- 已审核的串行调用可以继续核对共享超时预算和分段耗时。只有同一批请求的完整计时才能用于排名。缺少计时保留未知。请核对数据源、字段语义与版本，再启用主动补查。
+- 钉钉预览优先展示受影响的接口和恢复情况。北京时间每日最多六次尝试，最后一次预留给紧急事件，同群仍有 30 分钟冷却。保留原通知状态文件，升级不重置已用额度。
+
+Run this synthetic replay in an unpacked native archive. It uses no model, log backend or messaging credentials. 在原生压缩包解压目录运行以下离线示例。
+
+```sh
+d=examples/fleet/burst
+./opsagent fleet --file "$d/window.json" --auto-review \
+  --burst-config "$d/config.json" --burst-file "$d/replay.json" \
+  --notify preview --format text
+```
+
+Expect two affected paths and 37 of 105 slow `/orders` requests matching a timeout at one log site. The root cause remains unknown. New evidence collection is opt-in. An approved path, a trusted local collector and matching telemetry are required for live analysis. Stage ranking compares aligned requests only. Private source locations stay out of notifications. The last of six daily delivery attempts is reserved for urgent incidents.
+
 ## v0.16.0
 
 **业务结果补查、告警分级与钉钉排查建议 · Business outcomes, alert priorities and DingTalk guidance**

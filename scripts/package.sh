@@ -31,7 +31,8 @@ cp scripts/{check-discovery,review-quality,check-casebook,test_casebook,test_rev
 sed -i "s|(monitor-ai.md|(https://github.com/sky-bai/opsagent/blob/$version/docs/monitor-ai.md|g" "$stage/docs/"{discovery,review-quality}.md
 # Keep the walkthrough usable offline, with links back to the tagged reference.
 sed -i "s|(monitor.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/monitor.md)|g; s|(resources/rotation-recovery.md)|(https://github.com/sky-bai/opsagent/blob/$version/docs/resources/rotation-recovery.md)|g" "$stage/docs/cri-follow.md"
-mkdir -p "$stage/examples/fleet"
+mkdir -p "$stage/examples/fleet/burst"
+cp examples/fleet/burst/{README.md,config.json,replay.json,window.json} "$stage/examples/fleet/burst/"
 cp examples/fleet/*.json examples/fleet/terminal-collector.sh "$stage/examples/fleet/"
 # Only the synthetic replay belongs in a public archive.
 mkdir -p "$stage/examples/fleet-verify/"{windows,reviews}
@@ -82,6 +83,14 @@ done
   test -s docs/casebook-acceptance.md
   test -s docs/fleet-rank.md
   test -s docs/fleet-investigate-probe.md
+  test -s docs/fleet-stages.md
+  d=examples/fleet/burst
+  ./opsagent fleet --file "$d/window.json" --auto-review \
+    --burst-config "$d/config.json" --burst-file "$d/replay.json" --notify preview |
+    jq -e '.burst.status == "complete" and .burst.reads == 6 and
+      .burst.routes.scope == "multiple" and .burst.code.status == "matched" and
+      .burst.code.sites[0].matches[0].traces == 37 and .root_cause == "unknown" and
+      (.notification.preview | contains(".go:") | not)'
   ./opsagent fleet collect --mode plan --config examples/fleet/collect-clusters.json |
     jq -e 'length == 3 and (.[0].query | contains("as p12"))'
   ./opsagent fleet collect --mode plan --config examples/fleet/collect.json |
