@@ -632,3 +632,60 @@ test("disabled, omitted, old, malformed and abstaining casebook reports are dist
     assert.doesNotMatch(panel.textContent, /KB-0003|ignored|undefined|NaN/);
   }
 });
+
+function casebookHistory(rows, query = "") {
+  getElementById("query").value = query;
+  vm.runInContext("rows => { historyRows = rows; render(); }", dashboard)(rows);
+  getElementById("query").value = "";
+  return getElementById("casebook-summary");
+}
+
+test("casebook summary counts each route once per filtered incident and replaces stale totals", () => {
+  const ref = {id: "KB-0001", revision: 1, matched_signals: ["http"], cited: true, next_check: "检查状态码"};
+  const match = (id, references) => ({id, rca: {review: {primary: "http"}, case_recall: {status: "matched", references}}});
+  const event = (id, routes) => ({id, service: "demo", discovery: {state: "ready", routes}});
+  const first = event("first", [match("orders", [ref, {...ref, id: "KB-0002", cited: false}]),
+    {id: "billing", rca: {case_recall: {status: "no_match"}}}]);
+  const second = event("second", [match("orders", [{...ref, cited: false}]),
+    {id: "lookup", rca: {case_recall: {status: "insufficient"}}}]);
+  const rows = [first, second];
+  dashboard.showLatest(first);
+  const summary = casebookHistory(rows);
+  assert.equal(summary.hidden, false);
+  assert.match(summary.textContent, /案例命中.*2\/3.*AI 采用.*1\/2.*证据不足 1/);
+  assert.doesNotMatch(summary.textContent, /召回率|准确率|KB-0001|检查状态码/);
+  // A route search selects the entire incident, including its other routes.
+  assert.match(casebookHistory(rows, "billing").textContent, /案例命中.*1\/2.*AI 采用.*1\/1/);
+  assert.match(casebookHistory([second]).textContent, /案例命中.*1\/1.*AI 采用.*0\/1/);
+  const refreshed = summary.textContent;
+  assert.equal(casebookHistory([second]).textContent, refreshed);
+  casebookHistory(rows, "absent");
+  assert.equal(summary.hidden, true);
+  assert.equal(summary.textContent, "");
+});
+
+test("casebook summary separates exclusions and undefined denominators", () => {
+  const event = (id, status, rca) => ({id, service: "demo", discovery: {
+    state: "ready", casebook_status: status, routes: [{id: "orders", rca}]}});
+  const stale = {case_recall: {status: "matched"}};
+  const summary = casebookHistory([event("a", "disabled", stale), event("b", "omitted", stale),
+    event("c", "enabled", {case_recall: {status: "insufficient"}}), event("d"), event("e", "enabled", {})]);
+  assert.match(summary.textContent, /案例命中.*不可计算.*AI 采用.*不可计算/);
+  assert.match(summary.textContent, /证据不足 1.*未启用 1.*空间省略 1.*未记录 2/);
+  casebookHistory([event("f", "enabled", {case_recall: {status: "no_match"}})]);
+  assert.match(summary.textContent, /案例命中.*0\/1.*AI 采用.*不可计算/);
+  assert.doesNotMatch(summary.textContent, /\/0|NaN|Infinity|未记录 2/);
+  assert.equal(casebookHistory([{id: "g", service: "demo"}]).hidden, true);
+});
+
+test("casebook adoption requires a valid citation matching the review, even for legacy hits", () => {
+  const ref = {id: "KB-0001", revision: 1, matched_signals: ["http"], cited: true, next_check: "核查"};
+  const route = (id, references, primary = "http") => ({id, rca: {
+    review: {primary}, case_recall: {status: "matched", references}}});
+  const routes = [route("a", [ref, {...ref, id: "KB-0002"}]), route("a", [ref]),
+    route("b", [ref], "latency"), route("c", [null, {...ref, id: "bad"}, {...ref, cited: "true"}, ref]),
+    route("d", [{...ref, revision: 0}, {...ref, next_check: " "}, {...ref, matched_signals: ["http", "invalid"]}]),
+    route("e", undefined)];
+  const summary = casebookHistory([{id: "legacy", service: "demo", discovery: {state: "ready", routes}}]);
+  assert.match(summary.textContent, /案例命中.*5\/5.*AI 采用.*1\/5/);
+});

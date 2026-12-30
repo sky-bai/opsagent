@@ -496,6 +496,28 @@ function sampleSummary(sample, link) {
   return parts.join(" · ");
 }
 
+function casebookResult(a, status) {
+  if (status === "disabled" || status === "omitted") return status;
+  const result = a?.case_recall?.status;
+  return ["matched", "no_match", "insufficient"].includes(result) ? result : "unrecorded";
+}
+
+function caseReferences(a) {
+  const refs = a.case_recall?.references;
+  if (!Array.isArray(refs)) return [];
+  return refs.slice(0, 3).filter(ref =>
+    typeof ref?.id === "string" && /^KB-[0-9]{4,10}$/.test(ref.id) &&
+    Number.isSafeInteger(ref.revision) && ref.revision > 0 && ref.revision <= 999999 &&
+    Array.isArray(ref.matched_signals) && ref.matched_signals.length > 0 &&
+    ref.matched_signals.length <= Object.keys(reviewNames).length &&
+    ref.matched_signals.every(key => typeof key === "string" && Object.hasOwn(reviewNames, key)) &&
+    typeof ref.next_check === "string" && ref.next_check.trim());
+}
+
+function caseCited(ref, review) {
+  return ref.cited === true && ref.matched_signals.includes(review?.primary);
+}
+
 function casebookPanel(a, status) {
   const section = node("section", null, "casebook");
   section.append(node("strong", "历史参考 · 仅供核查"));
@@ -503,27 +525,18 @@ function casebookPanel(a, status) {
     section.append(node("small", text, "muted"));
     return section;
   }
-  if (status === "disabled") return note("本次未启用案例库。");
-  if (status === "omitted") return note("报告空间不足，历史参考已省略。");
-  const recall = a.case_recall;
-  if (recall?.status === "insufficient") return note("当前证据不足，未检索案例。");
-  if (recall?.status === "no_match") return note("没有符合当前范围和信号的历史案例。");
-  // Older reports can have a route-level result without a report-level flag.
-  if (recall?.status !== "matched" || !Array.isArray(recall.references)) {
-    return note("此报告未记录案例检索结果。");
-  }
-  const refs = recall.references.slice(0, 3).filter(ref =>
-    typeof ref?.id === "string" && /^KB-[0-9]{4,10}$/.test(ref.id) &&
-    Number.isSafeInteger(ref.revision) && ref.revision > 0 && ref.revision <= 999999 &&
-    Array.isArray(ref.matched_signals) && ref.matched_signals.length > 0 &&
-    ref.matched_signals.length <= Object.keys(reviewNames).length &&
-    ref.matched_signals.every(key => typeof key === "string" && Object.hasOwn(reviewNames, key)) &&
-    typeof ref.next_check === "string" && ref.next_check.trim());
+  const result = casebookResult(a, status);
+  if (result === "disabled") return note("本次未启用案例库。");
+  if (result === "omitted") return note("报告空间不足，历史参考已省略。");
+  if (result === "insufficient") return note("当前证据不足，未检索案例。");
+  if (result === "no_match") return note("没有符合当前范围和信号的历史案例。");
+  if (result === "unrecorded") return note("此报告未记录案例检索结果。");
+  const refs = caseReferences(a);
   if (!refs.length) return note("历史引用不完整，无法展示。");
   note("命中信号相似，仍需用当前请求验证，不能据此确认根因。");
   for (const ref of refs) {
     const item = node("div", null, "casebook-item");
-    const cited = ref.cited === true && ref.matched_signals.includes(a.review?.primary);
+    const cited = caseCited(ref, a.review);
     item.append(node("strong", ref.id + " · 修订 " + ref.revision + (cited ? " · AI 已引用" : "")),
       node("span", "命中信号 · " + ref.matched_signals.map(reviewName).join("、")),
       node("span", "只读核查 · " + ref.next_check));
@@ -971,6 +984,40 @@ function matchesEvent(row, term, status) {
     (general || routeName(route).toLowerCase().includes(term)));
 }
 
+function showCasebookSummary(rows) {
+  const counts = {matched: 0, no_match: 0, insufficient: 0, disabled: 0, omitted: 0, unrecorded: 0};
+  let cited = 0;
+  for (const row of rows) {
+    const seen = new Set();
+    for (const {id, rca} of discoveredRoutes(row.discovery)) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const result = casebookResult(rca, row.discovery.casebook_status);
+      counts[result]++;
+      if (result === "matched" && caseReferences(rca).some(ref => caseCited(ref, rca.review))) cited++;
+    }
+  }
+  const panel = byID("casebook-summary");
+  panel.replaceChildren();
+  panel.hidden = !Object.values(counts).some(n => n > 0);
+  if (panel.hidden) return;
+  const metrics = node("dl");
+  for (const [label, value, total] of [
+    ["案例命中 / 有效检索", counts.matched, counts.matched + counts.no_match],
+    ["AI 采用 / 命中", cited, counts.matched]
+  ]) {
+    const pair = node("div");
+    pair.append(node("dt", label), node("dd", total ? value + "/" + total : "不可计算", total ? "ok" : "muted"));
+    metrics.append(pair);
+  }
+  const excluded = node("div", null, "casebook-excluded");
+  for (const [label, value] of [["证据不足", counts.insufficient], ["未启用", counts.disabled],
+    ["空间省略", counts.omitted], ["未记录", counts.unrecorded]]) {
+    excluded.append(node("span", label + " " + value));
+  }
+  panel.append(node("small", "筛选后，每条事件内各接口计一次。"), metrics, excluded);
+}
+
 function render() {
   const term = query.value.trim().toLowerCase();
   const rows = historyRows.filter(row =>
@@ -980,6 +1027,7 @@ function render() {
   const current = rows.find(row => row.id === selectedID) || rows[0];
   selectedID = current?.id;
   byID("count").textContent = rows.length + " / " + historyRows.length + " 条";
+  showCasebookSummary(rows);
   byID("empty").hidden = historyRows.length !== 0;
   document.querySelector(".workspace").hidden = historyRows.length === 0;
   reset.hidden = rows.length !== 0;
