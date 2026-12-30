@@ -35,20 +35,21 @@ func (c burstConfig) validChain() bool {
 }
 
 type chainReport struct {
-	Stop    string      `json:"stop_reason,omitempty"`
-	Path    string      `json:"path"`
-	First   string      `json:"first_site"`
-	Second  string      `json:"second_site"`
-	Service string      `json:"rpc_service"`
-	Method  string      `json:"rpc_method"`
-	Status  string      `json:"status"`
-	Steps   []string    `json:"steps"`
-	Budget  int         `json:"budget_ms"`
-	Pair    *pairTiming `json:"pair,omitempty"`
-	RPC     *rpcTiming  `json:"first_rpc,omitempty"`
-	DB      *chainDB    `json:"database,omitempty"`
-	Finding string      `json:"finding,omitempty"`
-	Change  string      `json:"change,omitempty"`
+	Stages  *stageReport `json:"business_stages,omitempty"`
+	Stop    string       `json:"stop_reason,omitempty"`
+	Path    string       `json:"path"`
+	First   string       `json:"first_site"`
+	Second  string       `json:"second_site"`
+	Service string       `json:"rpc_service"`
+	Method  string       `json:"rpc_method"`
+	Status  string       `json:"status"`
+	Steps   []string     `json:"steps"`
+	Budget  int          `json:"budget_ms"`
+	Pair    *pairTiming  `json:"pair,omitempty"`
+	RPC     *rpcTiming   `json:"first_rpc,omitempty"`
+	DB      *chainDB     `json:"database,omitempty"`
+	Finding string       `json:"finding,omitempty"`
+	Change  string       `json:"change,omitempty"`
 }
 type pairTiming struct {
 	Both      int `json:"both"`
@@ -175,6 +176,7 @@ func (b *burstReport) deepen(ctx context.Context, c burstConfig, read burstRead)
 	if min(first, second) == 0 {
 		return true
 	}
+	parent := ctx
 	d := &chainReport{Path: p.Path, First: p.First, Second: p.Second, Service: p.RPCService, Method: p.Method, Budget: p.Budget, Status: "partial"}
 	b.Chain = d
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -244,7 +246,7 @@ func (b *burstReport) deepen(ctx context.Context, c burstConfig, read burstRead)
 	if d.DB.Lock+d.DB.Pool == 0 {
 		d.Change += "拆分取连接、事务开始、语句执行和提交耗时，暂不据此扩池。"
 	}
-	return true
+	return b.probeStages(parent, c, read)
 }
 
 func (d *chainReport) text() string {
@@ -272,5 +274,6 @@ func (d *chainReport) text() string {
 	if d.Finding != "" {
 		fmt.Fprintf(&s, "%s\n修改方案 · %s\n", d.Finding, d.Change)
 	}
+	s.WriteString(d.stageText())
 	return s.String()
 }

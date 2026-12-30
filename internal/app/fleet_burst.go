@@ -14,6 +14,7 @@ import (
 var errBurst = errors.New("请核对短窗授权、来源、末窗、服务与按序完整的聚合响应")
 
 type burstConfig struct {
+	Stages        []stageSpec       `json:"business_stages,omitempty"`
 	Chain         *deadlineChain    `json:"deadline_chain,omitempty"`
 	Purposes      []burstPurpose    `json:"function_purposes,omitempty"`
 	SourcePaths   []burstSourcePath `json:"source_paths,omitempty"`
@@ -106,7 +107,7 @@ func parseBurstLinks(raw []byte, slow int) *burstLinks {
 func (r *fleetReport) runBurst(ctx context.Context, config, file, collector string) error {
 	c, err := readExport(config, readCollection[burstConfig])
 	names := append([]string{c.Service}, c.Dependencies...)
-	if err != nil || c.Schema != 1 || !validBurstPaths(c.RoutePaths) || !c.validChain() || r.Minutes > 5 || len(names) < 2 || len(names) > 5 || burstDependencyScope(names) == nil || r.End.After(time.Now()) {
+	if err != nil || c.Schema != 1 || !validBurstPaths(c.RoutePaths) || !c.validChain() || !c.validStages() || r.Minutes > 5 || len(names) < 2 || len(names) > 5 || burstDependencyScope(names) == nil || r.End.After(time.Now()) {
 		return errBurst
 	}
 	paths, ok := c.sourceMap(names)
@@ -141,7 +142,7 @@ func (r *fleetReport) runBurst(ctx context.Context, config, file, collector stri
 	var rows []burstResponse
 	if file != "" {
 		rows, err = readExport(file, readCollection[[]burstResponse])
-		if err != nil || len(rows) == 0 || len(rows) > 9 {
+		if err != nil || len(rows) == 0 || len(rows) > 11 {
 			return errBurst
 		}
 	}

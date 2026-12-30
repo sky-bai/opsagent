@@ -127,6 +127,10 @@ go run ./cmd/opsagent fleet --file "$WINDOW" --burst-config "$ALLOWLIST" \
 
 结果在本地 `burst.deadline_chain` 和文本报告中展示，群消息不带这些明细。达到读数上限、出错或超时后不继续扩查。实时读取失败保留已有证据并标记 `partial`。离线响应只接受绑定来源、服务序列、时间与查询配置的步骤。采集器应原样保存请求里的 `kind`（含查询与配置的摘要），不能自行缩写。额外三次读取各只接收一行有换行结尾的聚合，最多 1024 字节。详见 [分支与回放测试](../internal/app/fleet_burst_chain_test.go)。
 
+## 下一步定位业务环节
+
+若连续超时核查完成，可配置[业务分段计时与对照](fleet-stages.md)。该功能按同一追踪比较业务环节，仅在本地报告中输出。选择最慢候选后，自动比较该环节在另一组慢请求中的耗时。没有完整分段时，若存在提交超时则追加查询提交错误语句的计时，不用它代替完整业务阶段。
+
 ## 采集器和边界
 
 `--burst-file` 和 `--burst-collector` 二选一。仅配合 `--review off` 和本地业务分级，不能同时指定其他外部采集器。通知预览只接受离线文件，离线文件禁止真实投递。首次验证真实采集器时省略通知参数。
@@ -136,7 +140,7 @@ go run ./cmd/opsagent fleet --file "$WINDOW" --burst-config "$ALLOWLIST" \
   --burst-collector "$TRUSTED_COLLECTOR" --format json
 ```
 
-可信采集器是用户指定的本机可执行普通文件，路径须为绝对路径。每次从标准输入接收一条 JSON，字段为 `source`、`kind`、`start`、`end`、`limit` 和 `query`。按获准来源绑定固定的只读 VictoriaLogs 实例，在 `/select/logsql/query` 执行生成的固定 LogsQL。仅允许已授权来源、范围和查询。时间区间左闭右开。禁止部分响应、重定向和原文投影。建议服务端查询超时 7 秒。响应须为完整、每行以换行符结束的 NDJSON，标准输出只含该响应，失败返回非零。单次最多 256 KiB，默认最多三次，启用接口范围后最多四次，同时启用接口和位置关联最多六次，共用 25 秒。可选连续超时补查另有 15 秒和三次上限，总计最多九次。`limit` 多留一行用于识别截断，达到上限即拒绝。凭据由采集端独立管理。调用程序会限制传入的环境变量，不能隔离采集器的系统权限。
+可信采集器是用户指定的本机可执行普通文件，路径须为绝对路径。每次从标准输入接收一条 JSON，字段为 `source`、`kind`、`start`、`end`、`limit` 和 `query`。按获准来源绑定固定的只读 VictoriaLogs 实例，在 `/select/logsql/query` 执行生成的固定 LogsQL。仅允许已授权来源、范围和查询。时间区间左闭右开。禁止部分响应、重定向和原文投影。建议服务端查询超时 7 秒。响应须为完整、每行以换行符结束的 NDJSON，标准输出只含该响应，失败返回非零。单次最多 256 KiB，默认最多三次，启用接口范围后最多四次，同时启用接口和位置关联最多六次，共用 25 秒。可选连续超时补查另有 15 秒和三次上限，至此最多九次。开启业务分段后可再读两次，共用额外 12 秒，合计最多十一次。`limit` 多留一行用于识别截断，达到上限即拒绝。凭据由采集端独立管理。调用程序会限制传入的环境变量，不能隔离采集器的系统权限。
 
 离线文件按[响应样例](../examples/fleet/burst/replay.json)顺序提供。`services` 按入口、依赖的配置顺序排列。起止时间、来源、步骤和完整标志必须匹配。离线文件仅供受信任的导出流程使用，无来源认证。不要提交实际导出。
 
@@ -144,4 +148,4 @@ go run ./cmd/opsagent fleet --file "$WINDOW" --burst-config "$ALLOWLIST" \
 
 ## English
 
-Use the first command for offline replay. With an approved source and up to four dependencies, a qualifying error window starts a five-second latency breakdown. A concentrated 30-second interval can trigger two bounded aggregate reads and an optional fourth read for per-path scope. With `code_locations` enabled, up to two more aggregate reads locate Go log sites and match them to slow requests on approved paths. With an explicitly reviewed `deadline_chain`, up to three additional queries compare paired errors, RPC timings and database signals. Missing evidence stops the investigation. Trace keys stay inside VictoriaLogs. Only a matching build digest and unique committed source location can confirm a function. For shortened or ambiguous Go paths, `source_paths` binds a service and logged path to an exact file at the selected commit. Missing mapped files never fall back to suffix matching. A logged operation alone cannot identify the cause. Shared traces suggest where to investigate and do not establish causality. The probe uses local rules and no paid model. A live collector must implement the trusted stdin/stdout contract above. Preview accepts only offline data. Only urgent alerts can consume the sixth daily attempt.
+Use the first command for offline replay. With an approved source and up to four dependencies, a qualifying error window starts a five-second latency breakdown. A concentrated 30-second interval can trigger two bounded aggregate reads and an optional fourth read for per-path scope. With `code_locations` enabled, up to two more aggregate reads locate Go log sites and match them to slow requests on approved paths. With an explicitly reviewed `deadline_chain`, up to three additional queries compare paired errors, RPC timings and database signals. Missing evidence stops the investigation. Optional [stage analysis](fleet-stages.md) adds up to two aggregate reads. Trace keys stay inside VictoriaLogs. Only a matching build digest and unique committed source location can confirm a function. For shortened or ambiguous Go paths, `source_paths` binds a service and logged path to an exact file at the selected commit. Missing mapped files never fall back to suffix matching. A logged operation alone cannot identify the cause. Shared traces suggest where to investigate and do not establish causality. The probe uses local rules and no paid model. A live collector must implement the trusted stdin/stdout contract above. Preview accepts only offline data. Only urgent alerts can consume the sixth daily attempt.

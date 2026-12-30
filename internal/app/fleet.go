@@ -301,7 +301,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	var burstConfigPath, burstFile, burstCollector string
 	singleString(fs, &burstConfigPath, "burst-config", "短时延迟分析入口及同源依赖白名单")
 	singleString(fs, &burstFile, "burst-file", "短窗离线聚合响应，与实时采集器互斥")
-	singleString(fs, &burstCollector, "burst-collector", "可信 LogsQL 聚合采集器绝对路径，默认三次以内，启用接口及代码位置时最多六次，连续超时核查最多再读三次")
+	singleString(fs, &burstCollector, "burst-collector", "可信 LogsQL 聚合采集器绝对路径，默认三次以内，启用接口及代码位置时最多六次，连续超时最多再读三次，业务分段最多再读两次")
 	singleString(fs, &auditDir, "audit-dir", "可选的逐窗投递审计，需 --notify dingtalk 和已有的专用私有目录")
 	singleString(fs, &noticeAdvicePath, "notice-advice", "同窗已审核模型候选文件，仅配合 --notify、--auto-review 和 --review off")
 	singleString(fs, &collectorPath, "terminal-collector", "按末窗错误自动补查，指定可信本机程序绝对路径")
@@ -494,6 +494,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	}
 	if report.Burst != nil {
 		report.Burst.Code.resolve(ctx, inputs.repo, report.Versions)
+		report.Burst.Chain.resolveStages(ctx, inputs.repo, report.Versions, report.Burst.Service, report.Burst.Code)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
