@@ -741,6 +741,46 @@ function discoveryBlock(d, heading, aiStatus, expanded = new Set()) {
 }
 
 // Each event already contains the process totals at that instant.
+const aiReasons = {
+  evidence: "本地证据不足", invalid: "复核校验未通过", auth: "认证失败", balance: "账户余额不足",
+  rate_limit: "请求受限", not_found: "接口或模型不存在", bad_request: "请求参数有误",
+  unavailable: "模型服务不可用", timeout: "请求超时", cancelled: "请求已取消",
+  duplicate: "重复请求", budget: "请求预算不足"
+};
+const aiValidations = {
+  config: "本地配置无效", request: "请求构造失败", response_size: "响应过长",
+  envelope: "响应结构无效", tool_call: "回答包含工具调用", output_limit: "输出 Token 超限",
+  truncated: "回答被截断", answer_size: "回答正文过长", empty: "回答为空",
+  json: "JSON 格式错误", fields: "回答字段或类型无效", primary: "首选方向无效",
+  alternative: "备选方向无效", evidence: "证据引用无效", counter: "反证引用无效", history: "历史引用无效"
+};
+const repairResults = {
+  recovered: "第二次回答通过校验，仍不能确认根因。", failed: "纠正请求失败。",
+  budget: "预算不足，未发送纠正请求。", cancelled: "已取消，未发送纠正请求。",
+  duplicate: "请求重复，未发送纠正请求。", invalid: "请求无效，未发送纠正请求。"
+};
+
+function showReview(container, record) {
+  const repair = record.ai_repair;
+  if (!record.ai_status && !record.ai_reason && !record.ai_validation && !repair) return;
+  const explain = (map, code) => typeof code === "string" && Object.hasOwn(map, code) ? map[code] : "未知";
+  const panel = node("section", null, "ai-review");
+  const result = node("div", null, "line");
+  result.append(node("strong", "AI 复核 · " + explain(aiStates, record.ai_status)));
+  if (record.ai_reason) result.append(node("span", explain(aiReasons, record.ai_reason)));
+  panel.append(result);
+  // Without a second attempt the final validation still refers to the first answer.
+  const sameRejection = record.ai_validation === repair?.first_validation && repair?.status !== "failed";
+  if (record.ai_validation && !sameRejection) {
+    panel.append(node("p", "最终校验　" + explain(aiValidations, record.ai_validation)));
+  }
+  if (repair) {
+    if (repair.first_validation) panel.append(node("p", "首次校验　" + explain(aiValidations, repair.first_validation)));
+    panel.append(node("p", "自动纠正　" + explain(repairResults, repair.status)));
+  }
+  container.append(panel);
+}
+
 function showBudget(container, record, title) {
   const budget = record.ai_budget;
   if (!budget || record.ai_status === "disabled" || !validCount(budget.limit) || !budget.limit) return;
@@ -805,6 +845,7 @@ function showLatest(latest) {
     instant(latest.at), node("span", "本轮采样", "toggle"));
   showSignals(evidence, latest);
   const hasSignals = evidence.children.length > 0;
+  showReview(evidence, latest);
   showBudget(evidence, latest, "当前进程的 AI 请求预算");
   if (routes.length) {
     for (const route of routes) {
@@ -929,13 +970,13 @@ function showDetail(record) {
   const summary = node("div", null, "meta");
   summary.append(
     node("span", sourceNames(record.sources) || "未记录来源"),
-    node("span", "AI 排序　" + label(aiStates, record.ai_status)),
     node("span", (tailHint(record) ? "本轮通知汇总　" : "通知　") + label(notifyStates, record.notify_status),
       record.notify_status === "failed" ? "alert" : "")
   );
   detail.append(title, meta, summary);
   if (record.pending) detail.append(node("p", "事件发生时仍在冷却期，已暂缓处理。", "missing"));
   showSignals(detail, record);
+  showReview(detail, record);
   showBudget(detail, record, "事件发生时的 AI 请求预算");
   const routes = routesOf(record);
   if (routes.length) detail.append(routePanels(record, routes, "h3"));

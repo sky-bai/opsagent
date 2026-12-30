@@ -317,9 +317,9 @@ h3 { margin-bottom: 12px; }
 .finding + .finding, .sample + .sample { margin-top: 20px; }
 .finding strong { color: var(--mint); margin-right: 12px; }
 .ranking p + p, .ranking small, .finding p + p, .finding small { display: block; margin-top: 6px; }
-.ai-budget { margin-bottom: 18px; }
-.ai-budget .line { flex-wrap: wrap; justify-content: flex-start; gap: 4px 20px; }
-.ai-budget p { margin-top: 6px; font-size: 14px; }
+.ai-review, .ai-budget { margin-bottom: 18px; }
+.ai-review .line, .ai-budget .line { flex-wrap: wrap; justify-content: flex-start; gap: 4px 20px; }
+.ai-review p, .ai-budget p { margin-top: 6px; font-size: 14px; }
 h4 { font-size: 16px; }
 .sample .line { flex-wrap: wrap; gap: 4px 12px; }
 dl {

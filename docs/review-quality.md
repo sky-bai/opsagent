@@ -32,6 +32,8 @@
 
 ### 纠正结果
 
+在桌面控制台展开「最近检查」或选择历史事件，查看「AI 复核」。例如首次历史引用无效、第二次回答通过校验时，最终状态为「已采用」。如果预算不足，面板会说明未发送纠正请求。没有纠正记录时，不能从进程累计次数推断本轮发生过纠正。
+
 常规排序和发现复核仅在首次拒绝码为 `empty`、`json`、`fields`、`answer_size`、`truncated`、`primary`、`alternative`、`evidence`、`counter` 或 `history` 时考虑纠正。剩余预算允许时最多再请求一次。网络和 HTTP 错误、`envelope`、`tool_call`、`response_size`、`output_limit` 均不重试。
 
 - `ai_repair.first_validation` 保留首次拒绝码，仅当确实发起第二次请求且首次用量可信时，`ai_repair.first_usage` 才会出现。预算不足时仍从 `usage` 读取首次用量。
@@ -85,6 +87,8 @@ Enable discovery triage and a business policy for exact per-route `overlap` coun
 For a final invalid reply, `ai_validation` identifies the failure without retaining model text. In v0.10.0, ranking and discovery can request one correction if budget remains. Only `empty`, `json`, `fields`, `answer_size`, `truncated`, `primary`, `alternative`, `evidence`, `counter` and `history` qualify. Network and HTTP errors, `envelope`, `tool_call`, `response_size` and `output_limit` never qualify.
 
 Check `ai_repair.first_validation` and optional `ai_repair.first_usage`. The field `ai_repair.status` reports `recovered` (second answer validated), `failed`, `budget` (no slot left) or `cancelled`. When known, `usage` covers the last attempted request. Process totals in `ai_budget` already include all attempts.
+
+Expand the latest check or select a past incident on the dashboard to see the final review and any recorded correction. A successful correction means the answer passed validation. It does not establish the root cause.
 
 Accepted reviews include a local `assessment`. It compares only latency versus business with complete outcomes and at least five slow requests. At least 80% successful slow requests favor latency. At least 80% failed slow requests favor business when their failure rate is at least twice that of five or more faster controls. Otherwise the rule abstains. This measures agreement with a heuristic, not root-cause accuracy.
 
