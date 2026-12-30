@@ -81,6 +81,9 @@ done
   test -s docs/review-quality.md
   test -s docs/casebook-acceptance.md
   test -s docs/fleet-rank.md
+  test -s docs/fleet-investigate-probe.md
+  ./opsagent fleet collect --mode plan --config examples/fleet/collect-clusters.json |
+    jq -e 'length == 3 and (.[0].query | contains("as p12"))'
   ./opsagent fleet collect --mode plan --config examples/fleet/collect.json |
     jq -e 'length == 3 and .[0].source == "edge" and (.[0].query | contains("as p3"))'
   OPSAGENT_COMPARE_BINARY="$PWD/opsagent" python3 scripts/test_compare_investigations.py

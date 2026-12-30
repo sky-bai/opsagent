@@ -24,13 +24,14 @@ type toolStep struct {
 }
 
 type toolRun struct {
-	Steps        []toolStep    `json:"steps"`
-	Requests     int           `json:"requests"`
-	Valid        int           `json:"valid"`
-	UnknownUsage int           `json:"unknown_usage"`
-	Tokens       int64         `json:"known_tokens"`
-	Stop         string        `json:"stop"`
-	Preview      []chatMessage `json:"preview,omitempty"`
+	LocalBaseline bool          `json:"local_baseline,omitempty"`
+	Steps         []toolStep    `json:"steps"`
+	Requests      int           `json:"requests"`
+	Valid         int           `json:"valid"`
+	UnknownUsage  int           `json:"unknown_usage"`
+	Tokens        int64         `json:"known_tokens"`
+	Stop          string        `json:"stop"`
+	Preview       []chatMessage `json:"preview,omitempty"`
 }
 
 type toolPrompt struct {
@@ -104,6 +105,10 @@ func (obs toolObservation) valid() bool {
 // proposed prompt. An optional "signal" callback provides the initial anonymous
 // event counts once, before preview or billing. It is never a selectable tool.
 func investigateTools(ctx context.Context, mode string, budget int, tools map[string]func() toolObservation, query fleetQuery) toolRun {
+	return investigateWithProbe(ctx, mode, budget, tools, query, nil)
+}
+
+func investigateWithProbe(ctx context.Context, mode string, budget int, tools map[string]func() toolObservation, query fleetQuery, probe *caseProbe) toolRun {
 	run := toolRun{Steps: []toolStep{}}
 	if budget < 0 || budget > maxToolRounds || mode != "rules" && mode != "preview" && mode != "ollama-cloud" {
 		run.Stop = "invalid_config"
@@ -129,6 +134,13 @@ func investigateTools(ctx context.Context, mode string, budget int, tools map[st
 		}
 		signal = &v
 	}
+	prompt := func(left int) []chatMessage {
+		m := toolMessages(left, available, run.Steps, signal)
+		if probe != nil {
+			m[0].Content += " Requests can retrieve bounded entry results for the latest error window. Matched entries unlock dependency checks. Baseline uses existing windows. Prefer new evidence. Do not treat a missing result as a known outcome."
+		}
+		return m
+	}
 	for {
 		if run.interrupted(ctx) {
 			return run
@@ -144,10 +156,14 @@ func investigateTools(ctx context.Context, mode string, budget int, tools map[st
 		name := available[0]
 		switch mode {
 		case "preview":
-			run.Preview = toolMessages(budget, available, run.Steps, signal)
+			run.Preview = prompt(budget)
 			run.Stop = "preview"
 			return run
 		case "ollama-cloud":
+			if probe != nil && len(available) == 1 && name == "baseline" {
+				run.LocalBaseline = true
+				break
+			}
 			if run.Requests >= budget {
 				run.Stop = "budget"
 				return run
@@ -156,7 +172,7 @@ func investigateTools(ctx context.Context, mode string, budget int, tools map[st
 				run.Stop = "unavailable"
 				return run
 			}
-			reply, usage, reason := query(ctx, toolMessages(budget-run.Requests, available, run.Steps, signal))
+			reply, usage, reason := query(ctx, prompt(budget-run.Requests))
 			if countToolRequest(reason) {
 				run.charge(usage)
 			}
@@ -181,7 +197,12 @@ func investigateTools(ctx context.Context, mode string, budget int, tools map[st
 			}
 			name = choice.Tool
 		}
-		obs := tools[name]()
+		var obs toolObservation
+		if probe != nil && (name == "requests" || name == "dependencies") {
+			obs = probe.lookup(ctx, name)
+		} else {
+			obs = tools[name]()
+		}
 		if run.interrupted(ctx) {
 			return run
 		}
@@ -192,5 +213,8 @@ func investigateTools(ctx context.Context, mode string, budget int, tools map[st
 		run.Steps = append(run.Steps, toolStep{Tool: name, Observation: obs})
 		i := slices.Index(available, name)
 		available = slices.Delete(available, i, i+1)
+		if probe != nil && name == "requests" && len(probe.ids) > 0 {
+			available = append([]string{"dependencies"}, available...)
+		}
 	}
 }

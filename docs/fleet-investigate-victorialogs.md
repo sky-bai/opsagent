@@ -1,5 +1,7 @@
 # 从 VictoriaLogs 聚合故障指纹 / VictoriaLogs pattern counts
 
+[按需只读补查 / On-demand evidence](fleet-investigate-probe.md) · [错误分类 / Clustering](fleet-investigate-clusters.md)
+
 [事件调查](fleet-investigate.md) · [指纹和恢复](fleet-investigate-episodes.md) · [English](#english)
 
 ## 从源码采集
@@ -18,7 +20,7 @@ go run ./cmd/opsagent fleet collect --mode read --config "$CONFIG" > "$EXPORT" &
 go run ./cmd/opsagent fleet investigate --file "$EXPORT" --notify preview --format markdown
 ```
 
-每次限定 1–8 个唯一来源、1–12 窗、每窗 1–60 分钟。按来源和时间顺序串行读取，总计最多 24 次，整体上限 90 秒。最多 1,024 个来源、服务与指纹组合。任一请求失败、结果不完整或整批没有观测时退出，不输出部分事件文件。缺少某个服务时保留缺口，不补零。采集对象是日志窗口，入口请求、调用关系和人工确认须另行关联。请保留固定起点和分类规则，在滚动窗口场景先拼接在途事件历史，再考虑通知或付费。
+每次限定 1–8 个唯一来源、1–12 窗、每窗 1–60 分钟。按来源和时间顺序串行读取，总计最多 24 次，整体上限 90 秒。最多 1,024 个来源、服务与指纹组合。任一请求失败、结果不完整或整批没有观测时退出，不输出部分事件文件。缺少某个服务时保留缺口，不补零。采集对象是日志窗口，可通过按需补查关联入口和调用，人工确认须另行提供。请保留固定起点和分类规则，在滚动窗口场景先拼接在途事件历史，再考虑通知或付费。
 
 **没有模式字段时**，可像样例一样设置 `classify_errors: true`。这与显式模式字段互斥。固定条件只在日志平台内匹配错误行的消息，依次识别上下文或客户端取消、超时、连接异常、运行时异常，剩余归入 `other`。按首个命中计数，避免一行重复触发。分类只表示文字特征，不能据此自动静音或确定业务根因。此选项增加平台匹配工作量，请先用小窗口。原文和具体匹配内容不随响应返回。
 

@@ -22,7 +22,8 @@ var fleetProfile = regexp.MustCompile("^[A-Z][A-Z0-9_]{0,31}$")
 
 type patternSource struct {
 	victorialogs.PatternConfig
-	Profile string `json:"profile"`
+	Profile  string `json:"profile"`
+	Clusters bool   `json:"clusters,omitempty"`
 }
 
 type collectionConfig struct {
@@ -70,14 +71,22 @@ func (c collectionConfig) plan() ([]aggregateQuery, error) {
 			return nil, errCollectConfig
 		}
 		seen[s.Source] = true
-		groups += len(s.Services) * s.PatternCount()
+		n := s.PatternCount()
+		if s.Clusters {
+			n = s.ClusterCount()
+		}
+		groups += len(s.Services) * n
 		if groups > 1024 {
 			return nil, errCollectConfig
 		}
 		for j := c.Windows - 1; j >= 0; j-- {
 			end := c.End.UTC().Add(-time.Duration(j) * interval)
 			start := end.Add(-interval)
-			q, err := s.Query(start, end)
+			query := s.Query
+			if s.Clusters {
+				query = s.ClusterQuery
+			}
+			q, err := query(start, end)
 			if err != nil {
 				return nil, errCollectConfig
 			}
@@ -107,13 +116,21 @@ func (c collectionConfig) collect(ctx context.Context, plan []aggregateQuery, im
 		var rows []victorialogs.PatternWindow
 		var err error
 		if imported == nil {
-			rows, err = s.Read(ctx, q.Start, q.End)
+			read := s.Read
+			if s.Clusters {
+				read = s.ReadClusters
+			}
+			rows, err = read(ctx, q.Start, q.End)
 		} else {
 			a := imported[i]
 			if a.ID != q.ID || !a.Complete {
 				return empty, errCollectRead
 			}
-			rows, err = s.Parse([]byte(a.Body))
+			parse := s.Parse
+			if s.Clusters {
+				parse = s.ParseClusters
+			}
+			rows, err = parse([]byte(a.Body))
 		}
 		if err != nil {
 			return empty, errCollectRead

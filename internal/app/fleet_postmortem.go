@@ -162,6 +162,9 @@ func (r investigationReport) markdown(out io.Writer) error {
 		e, v := c.Episode, c.Impact
 		fmt.Fprintf(&b, "## %s / %s / %s\n\n事件编号 %s。共 %d 行错误，按入口去重 %d 个请求，成功 %d，失败 %d，未知 %d。失败率 %s。\n\n", e.Service, e.Source, e.Fingerprint, c.ID, e.Errors, v.Requests, v.Success, v.Failed, v.Unknown, pctInvestigation(v.FailureRate))
 		fmt.Fprintf(&b, "关联 %d 个服务，%d 个入口接口，其中 %d 个出现失败。调用证据缺口 %d 组。\n\n", v.Services, v.Routes, v.FailedRoutes, v.Gaps)
+		if c.Probe != nil {
+			fmt.Fprintf(&b, "%s\n\n", c.Probe.text())
+		}
 		for _, a := range v.Affected {
 			fmt.Fprintf(&b, "- 入口 %s，接口代号 %s，明确失败 %d 个请求\n", a.Entry, a.Endpoint, a.Failed)
 		}

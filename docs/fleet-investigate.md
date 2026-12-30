@@ -1,5 +1,7 @@
 # 按事件自主调查 / Incident investigation
 
+[按需只读补查 / On-demand evidence](fleet-investigate-probe.md) · [错误分类 / Clustering](fleet-investigate-clusters.md)
+
 [English](#english) · [指纹与恶化判定](fleet-investigate-episodes.md) · [传播与影响](fleet-investigate-impact.md) · [工具、预算与审计](fleet-investigate-tools.md) · [虚构样例](../examples/fleet/investigate.json)
 
 [VictoriaLogs 指纹采集](fleet-investigate-victorialogs.md) · [钉钉事件摘要](fleet-investigate-notify.md) · [同窗离线对照](fleet-investigate-compare.md)
@@ -25,7 +27,7 @@ go run ./cmd/opsagent fleet investigate --file examples/fleet/investigate.json -
 
 ## 接入自己的匿名导出
 
-- 输入为单份 `schema: 1` JSON，最多 8 MiB、2,048 个事件。先由可信采集方生成稳定别名和完整的连续窗口。`minutes` 表示采样间隔，`series` 按来源、服务、匿名指纹分组。缺窗直接留空，不能伪造零值。`fleet investigate` 不连接线上日志平台。如需先采集可使用独立命令 `fleet collect`。
+- 输入为单份 `schema: 1` JSON，最多 8 MiB、2,048 个事件。先由可信采集方生成稳定别名和完整的连续窗口。`minutes` 表示采样间隔，`series` 按来源、服务、匿名指纹分组。缺窗直接留空，不能伪造零值。`fleet investigate` 默认不连接线上日志平台。如需先采集可使用独立命令 `fleet collect`。
 - 可先只传 `series` 生成时间线。追加 `cases` 时，同步传入 `service`、`source`、`fingerprint`、`start`、`end`，严格匹配输出中的 `episode`。起止均为窗口结束时刻，分别取首次见错和最新一步（含确认恢复的窗口）。每次事件只接收一份 `evidence` 和可选 `feedback`。过期、重复或无对应事件的附件会拒绝整份输入。
 - `id` 由上述三种别名、首次见错时刻和采样间隔决定。每次重放应保留在途事件的首窗和必要历史。截掉首窗、改变采样间隔或更换别名可能重置身份，产生重复提醒或再次付费。文件、输出和审计目录都应按内部数据保护。
 - 观察 `cases[].impact` 的请求、失败、未知、`affected` 和证据缺口。`investigation.steps` 是实际读取的本地统计。传播图和影响统计来自全部输入，模型只选择调查顺序，无权执行任意查询、发送消息或修改业务。
@@ -47,10 +49,10 @@ go run ./cmd/opsagent fleet investigate --file examples/fleet/investigate.json -
 
 ## English
 
-Run the two source commands above for an offline Markdown replay and a model input preview. The v0.16.0 binary predates this command. A trusted adapter supplies anonymous, aligned windows in a schema 1 JSON file (8 MiB and 2,048 incidents maximum). Keep each active incident's first error window, cadence and aliases stable across exports. Optional evidence and feedback must match the episode's service, source, fingerprint and both window end timestamps exactly. The CLI does not collect production logs.
+Run the two source commands above for an offline Markdown replay and a model input preview. The v0.16.0 binary predates this command. A trusted adapter supplies anonymous, aligned windows in a schema 1 JSON file (8 MiB and 2,048 incidents maximum). Keep each active incident's first error window, cadence and aliases stable across exports. Optional evidence and feedback must match the episode's service, source, fingerprint and both window end timestamps exactly. The default investigation reads local exports. Explicit probing can retrieve bounded projections.
 
 The sample shows an opening, one escalation and a recovery alongside a new fingerprint. Fifty error rows correspond to three failures among four verified requests. A second incident has an unknown outcome and a null failure rate. Do not sum overlapping populations. Read the [episode rules](fleet-investigate-episodes.md#english), [impact model](fleet-investigate-impact.md#english) and [bounded investigation tools](fleet-investigate-tools.md#english).
 
-Rules are offline. Cloud mode requires one explicit case, a persistent private claim directory and a budget of up to three calls. The model may select a local aggregate or stop. It cannot send notifications. Live delivery is a separate rules-only option requiring a current completed window, signed DingTalk configuration, shared state and a private audit directory. Keep one sender per group. Simulated decisions use event time. Real delivery uses wall time and records its own status. At most one message per 30 minutes and six per UTC+8 day are allowed. Omitted lines are excluded from state transitions.
+Rules are offline unless explicitly configured to probe. Cloud mode requires one explicit case, a persistent private claim directory and a budget of up to three calls. The model may select a local aggregate or stop. It cannot send notifications. Live delivery is a separate rules-only option requiring a current completed window, signed DingTalk configuration, shared state and a private audit directory. Keep one sender per group. Simulated decisions use event time. Real delivery uses wall time and records its own status. At most one message per 30 minutes and six per UTC+8 day are allowed. Omitted lines are excluded from state transitions.
 
 Only rated cases contribute to the respective false-positive and advice adoption metrics. Choice validity counts validated decisions per model request. Completeness counts observed checks per tool read. Coverage and confirmation use all incidents. Empty denominators are null. Missing token usage stays separate. Only newly started cloud runs contribute to mean elapsed time. Recovery reports include the confirmation period and flag gaps. Confirmed causes come from human feedback only. Knowledge candidates require separate approval before ingestion.
