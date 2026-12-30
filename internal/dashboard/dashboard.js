@@ -532,6 +532,16 @@ function casebookPanel(a, status) {
   return section;
 }
 
+const reviewBases = {
+  mostly_successful_slow: "慢请求大多成功，需核实业务成功时耗时仍然较长的原因。",
+  failures_concentrated_in_slow: "业务失败集中在慢请求中，慢请求的失败率明显高于较快请求。",
+  no_overlap_data: "缺少慢请求与业务失败的交集数据。",
+  other_candidates: "候选方向并非只有请求耗时和业务失败两项，无法直接对比。",
+  unknown_outcomes: "窗口内有请求的业务结果未知。",
+  few_slow_requests: "慢请求样本过少。",
+  mixed_evidence: "信号混杂或对照不足，无法确定优先方向。"
+};
+
 function diagnosisPanel(r, expanded, casebookStatus) {
   const a = r.rca;
   const samples = Array.isArray(a.samples) ? a.samples.slice(0, 3) : [];
@@ -550,8 +560,10 @@ function diagnosisPanel(r, expanded, casebookStatus) {
   const o = r.overlap;
   if (o && [o.threshold_ms, o.slow, o.slow_failed, o.slow_unknown, r.requests].every(validCount) &&
       o.threshold_ms > 0 && o.slow <= r.requests && o.slow_failed + o.slow_unknown <= o.slow) {
-    line("整窗交集", "≥ " + o.threshold_ms + " ms 的 " + o.slow + " 次请求中，业务失败 " +
-      o.slow_failed + " 次，结果未知 " + o.slow_unknown + " 次。");
+    const successful = o.slow - o.slow_failed - o.slow_unknown;
+    line("整窗交集", o.slow === 0 ? "没有耗时 ≥ " + o.threshold_ms + " ms 的请求。" :
+      "耗时 ≥ " + o.threshold_ms + " ms 的慢请求中，业务失败 " + o.slow_failed + "/" + o.slow +
+      "，结果未知 " + o.slow_unknown + " 次，成功 " + successful + " 次。");
   }
   for (const f of Array.isArray(a.findings) ? a.findings : []) {
     const index = f?.sample_index;
@@ -573,9 +585,14 @@ function diagnosisPanel(r, expanded, casebookStatus) {
     if (Object.hasOwn(refs, v.evidence)) line("引用证据", refs[v.evidence]);
     if (v.counter) line("相反信号", "样本与窗口信号有差异，请分别核实。", "incomplete");
     line("下一步", v.next_check, "check-label");
-    const status = v.assessment?.status;
-    const verdict = {aligned: "与本地优先级一致", disagrees: "与本地优先级不一致，请复核交集", inconclusive: "证据不足，无法比较优先级"};
-    if (Object.hasOwn(verdict, status)) line("规则对照", verdict[status] + "。此对照不能确认根因。", status === "disagrees" ? "incomplete" : "");
+    const {status, expected, basis} = v.assessment || {};
+    const verdict = {aligned: "模型与本地优先级一致", disagrees: "模型与本地优先级不一致，请复核交集", inconclusive: "证据不足，无法比较优先级"};
+    if (Object.hasOwn(verdict, status)) {
+      const directions = status !== "inconclusive" && expected ?
+        "模型首选" + reviewName(v.primary) + "，规则优先核实" + reviewName(expected) + "。" : "";
+      line("规则对照", directions + verdict[status] + "。此对照不能确认根因。", status === "disagrees" ? "incomplete" : "");
+      if (Object.hasOwn(reviewBases, basis)) line("判断依据", reviewBases[basis]);
+    }
   }
   panel.append(casebookPanel(a, casebookStatus));
   return panel;

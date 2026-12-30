@@ -40,6 +40,8 @@
 
 ## 本地评估优先级
 
+在桌面控制台的最近检查或历史事件详情中，展开接口的「排查证据」。例如 10 次慢请求中业务失败 1 次、结果未知 0 次、成功 9 次，若模型首选业务失败而规则优先核实耗时，「规则对照」会并列显示两个方向，「判断依据」会说明慢请求大多成功。没有 `assessment` 的旧报告仍展示原有建议，不补算规则结论。
+
 `rca.review.assessment` 只评估通过校验的建议，按“先排查能覆盖大多数慢请求的方向”比较。下列规则是可复现的启发式选择，不能用来认定根因或计算真实准确率。评分不影响告警、模型原选项或调用预算。
 
 1. 仅比较候选恰好为延迟和业务失败、所有业务结果已知、至少有 5 次慢请求的窗口。
@@ -87,6 +89,8 @@ For a final invalid reply, `ai_validation` identifies the failure without retain
 Check `ai_repair.first_validation` and optional `ai_repair.first_usage`. The field `ai_repair.status` reports `recovered` (second answer validated), `failed`, `budget` (no slot left) or `cancelled`. When known, `usage` covers the last attempted request. Process totals in `ai_budget` already include all attempts.
 
 Accepted reviews include a local `assessment`. It compares only latency versus business with complete outcomes and at least five slow requests. At least 80% successful slow requests favor latency. At least 80% failed slow requests favor business when their failure rate is at least twice that of five or more faster controls. Otherwise the rule abstains. This measures agreement with a heuristic, not root-cause accuracy.
+
+In the latest check or a past incident, expand a route’s evidence to compare the model’s first choice with the recorded local priority and its basis. The dashboard keeps the original advice when older reports lack an assessment.
 
 Run `python3 scripts/review-quality.py < discovery.jsonl` offline on one discovery report per line. The script counts all records without deduplication. Only aligned and disagreeing assessments enter the agreement denominator. Empty denominators yield `null`. Older accepted reviews count as inconclusive. Rejections, skips, disabled runs and budget exhaustion are tracked separately. If any record has `ai_repair`, the summary adds `first_pass_selected` and counts by `repair` status. First usage is separated only when a second attempt actually ran.
 

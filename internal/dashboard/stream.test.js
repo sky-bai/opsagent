@@ -563,7 +563,7 @@ test("diagnosis separates window, samples, missing evidence and review on both s
     assert.match(panel.textContent, /2 个告警或观察接口缺少诊断样本/);
     const details = panel.querySelectorAll(".route-diagnosis")[0];
     assert.equal(details.open, false);
-    assert.match(details.textContent, /根因待确认.*1500 ms.*业务失败 0 次，结果未知 2 次.*观察 · 样本 1.*核对分段耗时/);
+    assert.match(details.textContent, /根因待确认.*1500 ms.*业务失败 0\/8，结果未知 2 次，成功 6 次.*观察 · 样本 1.*核对分段耗时/);
     assert.match(details.textContent, /2100 ms.*HTTP 200.*业务成功.*Redis 最长等待 1234 ms.*不一致.*缺少完整调用链/);
     assert.match(details.textContent, /优先核实业务失败.*备选为请求耗时.*引用证据.*业务失败数.*核对业务码.*与本地优先级不一致/);
     details.open = true;
@@ -577,6 +577,46 @@ test("diagnosis separates window, samples, missing evidence and review on both s
   delete route.rca;
   dashboard.showLatest({discovery});
   assert.equal(refreshed.querySelectorAll(".route-diagnosis").length, 0);
+});
+
+test("triage compares recorded priorities on both surfaces and clears them on legacy reports", () => {
+  const review = {primary: "business", next_check: "核对业务码",
+    assessment: {status: "disagrees", expected: "latency", basis: "mostly_successful_slow"}};
+  const route = {id: "example", status: "alert", requests: 40, slow_requests: 13, rca: {review},
+    overlap: {threshold_ms: 1500, slow: 10, slow_failed: 1, slow_unknown: 0, failed: 9, unknown: 0}};
+  const record = {discovery: {source: "cri", state: "ready", routes: [route]}};
+  for (const legacy of [false, true]) {
+    if (legacy) delete review.assessment;
+    dashboard.showLatest(record);
+    dashboard.showDetail(record);
+    for (const id of ["stream", "detail"]) {
+      const text = getElementById(id).querySelectorAll(".route-diagnosis")[0].textContent;
+      assert.match(text, /业务失败 1\/10，结果未知 0 次，成功 9 次.*优先核实业务失败.*核对业务码/);
+      if (legacy) assert.doesNotMatch(text, /规则对照|规则优先|大多成功/);
+      else assert.match(text, /模型首选业务失败，规则优先核实请求耗时.*与本地优先级不一致.*不能确认根因.*慢请求大多成功/);
+    }
+  }
+});
+
+test("triage explains recorded agreement and abstention without inferring a direction", () => {
+  const render = (assessment, overlap) => dashboard.diagnosisPanel({id: "demo", requests: 20, overlap,
+    rca: {review: {primary: "business", assessment}}}, false).textContent;
+  const aligned = render({status: "aligned", expected: "business", basis: "failures_concentrated_in_slow"});
+  assert.match(aligned, /模型首选业务失败，规则优先核实业务失败.*与本地优先级一致.*业务失败集中在慢请求/);
+  for (const [basis, reason] of [
+    ["no_overlap_data", /缺少.*交集/], ["other_candidates", /候选方向/],
+    ["unknown_outcomes", /业务结果未知/], ["few_slow_requests", /慢请求样本过少/],
+    ["mixed_evidence", /信号混杂/]
+  ]) {
+    const overlap = basis === "few_slow_requests" ? {threshold_ms: 200, slow: 0, slow_failed: 0, slow_unknown: 0} : undefined;
+    const text = render({status: "inconclusive", basis}, overlap);
+    assert.match(text, /证据不足，无法比较优先级/);
+    assert.match(text, reason);
+    assert.doesNotMatch(text, /规则优先|\/0|NaN|Infinity/);
+  }
+  const unknown = render({status: "disagrees", expected: "<raw>", basis: "__proto__"},
+    {threshold_ms: 200, slow: 5, slow_failed: 1});
+  assert.doesNotMatch(unknown, /<raw>|__proto__|整窗交集|成功 \d|undefined/);
 });
 
 test("unknown evidence stays unknown, markup is text, stale references are ignored", () => {
