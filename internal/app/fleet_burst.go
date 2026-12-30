@@ -14,6 +14,7 @@ import (
 var errBurst = errors.New("请核对短窗授权、来源、末窗、服务与按序完整的聚合响应")
 
 type burstConfig struct {
+	Chain         *deadlineChain    `json:"deadline_chain,omitempty"`
 	Purposes      []burstPurpose    `json:"function_purposes,omitempty"`
 	SourcePaths   []burstSourcePath `json:"source_paths,omitempty"`
 	CodeLocations bool              `json:"code_locations"`
@@ -44,6 +45,7 @@ type burstLinks struct {
 }
 
 type burstReport struct {
+	Chain        *chainReport      `json:"deadline_chain,omitempty"`
 	Code         *burstCallers     `json:"code,omitempty"`
 	DatabasePlan *burstDBPlan      `json:"database_plan,omitempty"`
 	Routes       *burstRoutes      `json:"routes,omitempty"`
@@ -104,7 +106,7 @@ func parseBurstLinks(raw []byte, slow int) *burstLinks {
 func (r *fleetReport) runBurst(ctx context.Context, config, file, collector string) error {
 	c, err := readExport(config, readCollection[burstConfig])
 	names := append([]string{c.Service}, c.Dependencies...)
-	if err != nil || c.Schema != 1 || !validBurstPaths(c.RoutePaths) || r.Minutes > 5 || len(names) < 2 || len(names) > 5 || burstDependencyScope(names) == nil || r.End.After(time.Now()) {
+	if err != nil || c.Schema != 1 || !validBurstPaths(c.RoutePaths) || !c.validChain() || r.Minutes > 5 || len(names) < 2 || len(names) > 5 || burstDependencyScope(names) == nil || r.End.After(time.Now()) {
 		return errBurst
 	}
 	paths, ok := c.sourceMap(names)
@@ -139,7 +141,7 @@ func (r *fleetReport) runBurst(ctx context.Context, config, file, collector stri
 	var rows []burstResponse
 	if file != "" {
 		rows, err = readExport(file, readCollection[[]burstResponse])
-		if err != nil || len(rows) == 0 || len(rows) > 6 {
+		if err != nil || len(rows) == 0 || len(rows) > 9 {
 			return errBurst
 		}
 	}
@@ -184,7 +186,7 @@ func (r *fleetReport) runBurst(ctx context.Context, config, file, collector stri
 		complete := b.probeCallers(child, c.Source, names, read)
 		b.Code.paths = paths
 		b.Code.purposes = purposes
-		if !complete {
+		if !complete || !b.deepen(ctx, c, read) {
 			if file != "" {
 				return errBurst
 			}

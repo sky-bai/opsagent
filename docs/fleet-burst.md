@@ -102,6 +102,31 @@ go run ./cmd/opsagent fleet --file "$WINDOW" --burst-config "$ALLOWLIST" \
 
 开启 `code_locations`，将经过核实的用途绑定到服务、仓库相对路径、完整提交号和函数名。每条中文说明最多 96 个字符，最多 256 条。若同一文件中多个接收者有同名方法且职责不同，请不要为该名称配置说明。没有匹配时不猜测用途。标签候选显示为“候选函数 List（查询用户的订单列表）”，保留原有版本可信度。说明出现在本地文本、Markdown 和 JSON 的 `burst.code.sites[].purpose_zh` 中，群通知不带此字段。真实业务说明请保存在私有配置中。
 
+## 连续超时的自主补查
+
+`deadline_chain` 是可选的规则配置。它适用于两个已知串行调用共用一次请求截止时间的场景。先核对部署版本、两个报错位置的语义和执行顺序，以及入口预算、第一步 RPC 服务端方法与日志单位。上线新版本时重新核对。下面的配置片段来自虚构订单示例，须同时启用 `code_locations`，将路径列入 `route_paths`、服务列入 `dependencies`。
+
+```json
+{
+  "deadline_chain": {
+    "path": "/orders",
+    "first_site": "handlers/orders.go:13",
+    "second_site": "handlers/orders.go:42",
+    "rpc_service": "worker",
+    "rpc_method": "/shop.Inventory/Reserve",
+    "budget_ms": 2000
+  }
+}
+```
+
+只有同一路径在两个配置位置都有超时匹配时才会进入以下流程。每次只能读取已识别的 30 秒区间。控制流程根据每步证据决定继续或停止，无需把生产数据交给模型。
+
+1. `pair` 在日志平台按有效追踪编号关联唯一慢入口。分别统计两处均超时、各出现一次、两条报错相隔约 1 毫秒以内以及仅第二处超时的追踪数。用入口总耗时减去首次报错到完成日志之间的时间，估算首次报错是否在预算前后 10 毫秒内。日志时间精度、写入延迟、跨窗口缺失都可能影响估算。若没有每处各一条的匹配，返回 `no_unique_pair`。
+2. `rpc` 要求同一追踪中该服务的完整方法名匹配，并恰有一条 `GRPC request` 和一条 `GRPC response`，响应的 `duration` 单位为毫秒。比较两处均超时与只在第二处报超时的请求。对照组也来自慢请求。无耗时返回 `no_rpc_timing`，没有样本达到预算减 10 毫秒则返回 `budget_not_reproduced`。
+3. `database` 只有上一步发现接近或超过预算的样本时才执行。统计整个双超时且每处仅一次的追踪集合中，第一步服务的查询失败、耗时字段缺失、提交超时、慢查询、获取连接超时和锁错误。各类可重叠，不直接归因。`checked` 表示完成了聚合验证，仍缺第一步内部各阶段计时及第二步开始时的实际剩余预算。
+
+结果在本地 `burst.deadline_chain` 和文本报告中展示，群消息不带这些明细。达到读数上限、出错或超时后不继续扩查。实时读取失败保留已有证据并标记 `partial`。离线响应只接受绑定来源、服务序列、时间与查询配置的步骤。采集器应原样保存请求里的 `kind`（含查询与配置的摘要），不能自行缩写。额外三次读取各只接收一行有换行结尾的聚合，最多 1024 字节。详见 [分支与回放测试](../internal/app/fleet_burst_chain_test.go)。
+
 ## 采集器和边界
 
 `--burst-file` 和 `--burst-collector` 二选一。仅配合 `--review off` 和本地业务分级，不能同时指定其他外部采集器。通知预览只接受离线文件，离线文件禁止真实投递。首次验证真实采集器时省略通知参数。
@@ -111,7 +136,7 @@ go run ./cmd/opsagent fleet --file "$WINDOW" --burst-config "$ALLOWLIST" \
   --burst-collector "$TRUSTED_COLLECTOR" --format json
 ```
 
-可信采集器是用户指定的本机可执行普通文件，路径须为绝对路径。每次从标准输入接收一条 JSON，字段为 `source`、`kind`、`start`、`end`、`limit` 和 `query`。按获准来源绑定固定的只读 VictoriaLogs 实例，在 `/select/logsql/query` 执行生成的固定 LogsQL。仅允许已授权来源、范围和查询。时间区间左闭右开。禁止部分响应、重定向和原文投影。建议服务端查询超时 7 秒。响应须为完整、每行以换行符结束的 NDJSON，标准输出只含该响应，失败返回非零。单次最多 256 KiB，默认最多三次，启用接口范围后最多四次，同时启用接口和位置关联最多六次，共用 25 秒。`limit` 多留一行用于识别截断，达到上限即拒绝。凭据由采集端独立管理。调用程序会限制传入的环境变量，不能隔离采集器的系统权限。
+可信采集器是用户指定的本机可执行普通文件，路径须为绝对路径。每次从标准输入接收一条 JSON，字段为 `source`、`kind`、`start`、`end`、`limit` 和 `query`。按获准来源绑定固定的只读 VictoriaLogs 实例，在 `/select/logsql/query` 执行生成的固定 LogsQL。仅允许已授权来源、范围和查询。时间区间左闭右开。禁止部分响应、重定向和原文投影。建议服务端查询超时 7 秒。响应须为完整、每行以换行符结束的 NDJSON，标准输出只含该响应，失败返回非零。单次最多 256 KiB，默认最多三次，启用接口范围后最多四次，同时启用接口和位置关联最多六次，共用 25 秒。可选连续超时补查另有 15 秒和三次上限，总计最多九次。`limit` 多留一行用于识别截断，达到上限即拒绝。凭据由采集端独立管理。调用程序会限制传入的环境变量，不能隔离采集器的系统权限。
 
 离线文件按[响应样例](../examples/fleet/burst/replay.json)顺序提供。`services` 按入口、依赖的配置顺序排列。起止时间、来源、步骤和完整标志必须匹配。离线文件仅供受信任的导出流程使用，无来源认证。不要提交实际导出。
 
@@ -119,4 +144,4 @@ go run ./cmd/opsagent fleet --file "$WINDOW" --burst-config "$ALLOWLIST" \
 
 ## English
 
-Use the first command for offline replay. With an approved source and up to four dependencies, a qualifying error window starts a five-second latency breakdown. A concentrated 30-second interval can trigger two bounded aggregate reads and an optional fourth read for per-path scope. With `code_locations` enabled, up to two more aggregate reads locate Go log sites and match them to slow requests on approved paths. Trace keys stay inside VictoriaLogs. Only a matching build digest and unique committed source location can confirm a function. For shortened or ambiguous Go paths, `source_paths` binds a service and logged path to an exact file at the selected commit. Missing mapped files never fall back to suffix matching. A logged operation alone cannot identify the cause. Shared traces suggest where to investigate and do not establish causality. The probe uses local rules and no paid model. A live collector must implement the trusted stdin/stdout contract above. Preview accepts only offline data. Only urgent alerts can consume the sixth daily attempt.
+Use the first command for offline replay. With an approved source and up to four dependencies, a qualifying error window starts a five-second latency breakdown. A concentrated 30-second interval can trigger two bounded aggregate reads and an optional fourth read for per-path scope. With `code_locations` enabled, up to two more aggregate reads locate Go log sites and match them to slow requests on approved paths. With an explicitly reviewed `deadline_chain`, up to three additional queries compare paired errors, RPC timings and database signals. Missing evidence stops the investigation. Trace keys stay inside VictoriaLogs. Only a matching build digest and unique committed source location can confirm a function. For shortened or ambiguous Go paths, `source_paths` binds a service and logged path to an exact file at the selected commit. Missing mapped files never fall back to suffix matching. A logged operation alone cannot identify the cause. Shared traces suggest where to investigate and do not establish causality. The probe uses local rules and no paid model. A live collector must implement the trusted stdin/stdout contract above. Preview accepts only offline data. Only urgent alerts can consume the sixth daily attempt.

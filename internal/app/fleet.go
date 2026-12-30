@@ -229,6 +229,7 @@ func (r fleetReport) text(out io.Writer) error {
 		fmt.Fprintf(&b, "证据范围 · %s\n验收 · %s\n", v.DatabasePlan.Coverage, v.DatabasePlan.Verify)
 	}
 	if r.Burst != nil {
+		b.WriteString(r.Burst.Chain.text())
 		b.WriteString(r.Burst.Code.text())
 	}
 	writeTerminalReports(&b, r.Terminals)
@@ -300,7 +301,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	var burstConfigPath, burstFile, burstCollector string
 	singleString(fs, &burstConfigPath, "burst-config", "短时延迟分析入口及同源依赖白名单")
 	singleString(fs, &burstFile, "burst-file", "短窗离线聚合响应，与实时采集器互斥")
-	singleString(fs, &burstCollector, "burst-collector", "可信 LogsQL 聚合采集器绝对路径，默认三次以内，启用接口及代码位置时最多六次只读查询")
+	singleString(fs, &burstCollector, "burst-collector", "可信 LogsQL 聚合采集器绝对路径，默认三次以内，启用接口及代码位置时最多六次，连续超时核查最多再读三次")
 	singleString(fs, &auditDir, "audit-dir", "可选的逐窗投递审计，需 --notify dingtalk 和已有的专用私有目录")
 	singleString(fs, &noticeAdvicePath, "notice-advice", "同窗已审核模型候选文件，仅配合 --notify、--auto-review 和 --review off")
 	singleString(fs, &collectorPath, "terminal-collector", "按末窗错误自动补查，指定可信本机程序绝对路径")
@@ -522,7 +523,7 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 			summary += "\n证据范围 · " + v.Coverage + "\n验收 · " + v.Verify
 		}
 		if b.Code != nil {
-			summary += "\n" + b.Code.text()
+			summary += "\n" + b.Chain.text() + b.Code.text()
 		}
 		report.BugReport += "\n\n## 短窗分析（北京时间）\n\n" + b.Service + " · " + strings.ReplaceAll(summary, "\n", "  \n") + "\n"
 	}
