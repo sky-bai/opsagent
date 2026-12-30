@@ -14,6 +14,7 @@ import (
 var errBurst = errors.New("请核对短窗授权、来源、末窗、服务与按序完整的聚合响应")
 
 type burstConfig struct {
+	Purposes      []burstPurpose    `json:"function_purposes,omitempty"`
 	SourcePaths   []burstSourcePath `json:"source_paths,omitempty"`
 	CodeLocations bool              `json:"code_locations"`
 	RoutePaths    []string          `json:"route_paths"`
@@ -110,6 +111,10 @@ func (r *fleetReport) runBurst(ctx context.Context, config, file, collector stri
 	if !ok {
 		return errBurst
 	}
+	purposes, ok := c.purposeMap(names)
+	if !ok {
+		return errBurst
+	}
 	allowed := map[string]bool{}
 	trigger := false
 	for _, t := range analyzeFleetTrends(*r) {
@@ -178,6 +183,7 @@ func (r *fleetReport) runBurst(ctx context.Context, config, file, collector stri
 	if c.CodeLocations && b.Peak != nil && b.Status != "invalid" {
 		complete := b.probeCallers(child, c.Source, names, read)
 		b.Code.paths = paths
+		b.Code.purposes = purposes
 		if !complete {
 			if file != "" {
 				return errBurst

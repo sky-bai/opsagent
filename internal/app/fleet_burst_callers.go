@@ -23,6 +23,7 @@ const (
 var callerOperation = regexp.MustCompile(`^[A-Z][a-zA-Z0-9_]{1,47}$`)
 
 type burstCaller struct {
+	Purpose        string        `json:"purpose_zh,omitempty"`
 	Location       fleetLocation `json:"location"`
 	Caller         string        `json:"caller"`
 	Operation      string        `json:"logged_operation,omitempty"`
@@ -40,11 +41,12 @@ type callerMatch struct {
 	Linked int    `json:"with_query_timeout"`
 }
 type burstCallers struct {
-	paths  map[burstPathKey]string
-	Change string        `json:"change,omitempty"`
-	Verify string        `json:"verify,omitempty"`
-	Status string        `json:"status"`
-	Sites  []burstCaller `json:"sites,omitempty"`
+	purposes burstPurposes
+	paths    map[burstPathKey]string
+	Change   string        `json:"change,omitempty"`
+	Verify   string        `json:"verify,omitempty"`
+	Status   string        `json:"status"`
+	Sites    []burstCaller `json:"sites,omitempty"`
 }
 
 func callerScope(names []string) string {
@@ -284,6 +286,7 @@ func (c *burstCallers) resolve(ctx context.Context, repo string, versions []flee
 	}
 	for i, l := range resolveBurstFrames(ctx, frames, repo, versions, c.paths) {
 		c.Sites[i].Location = l
+		c.Sites[i].Purpose = c.purposes.lookup(l)
 	}
 }
 
@@ -306,6 +309,9 @@ func (c *burstCallers) text() string {
 				fmt.Fprintf(&s, " 候选函数 %s", v.Location.Function)
 			} else {
 				fmt.Fprintf(&s, " 函数 %s", v.Location.Function)
+			}
+			if v.Purpose != "" {
+				fmt.Fprintf(&s, "（%s）", v.Purpose)
 			}
 		}
 		fmt.Fprintf(&s, " · %d 条相关记录，%d 条超时\n", v.Events, v.Deadlines)

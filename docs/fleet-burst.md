@@ -82,6 +82,26 @@ go run ./cmd/opsagent fleet --file "$WINDOW" --burst-config "$ALLOWLIST" \
   --burst-file "$AGGREGATES" --deployments "$DEPLOYMENTS" --repo "$REPO" --format json
 ```
 
+### 在函数名旁显示中文用途
+
+可在本地 `--burst-config` 中加入 `function_purposes`。下面的订单服务、提交和说明均为虚构示例。
+
+```json
+{
+  "function_purposes": [
+    {
+      "service": "api",
+      "file": "orders/query.go",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "function": "List",
+      "purpose_zh": "查询用户的订单列表"
+    }
+  ]
+}
+```
+
+开启 `code_locations`，将经过核实的用途绑定到服务、仓库相对路径、完整提交号和函数名。每条中文说明最多 96 个字符，最多 256 条。若同一文件中多个接收者有同名方法且职责不同，请不要为该名称配置说明。没有匹配时不猜测用途。标签候选显示为“候选函数 List（查询用户的订单列表）”，保留原有版本可信度。说明出现在本地文本、Markdown 和 JSON 的 `burst.code.sites[].purpose_zh` 中，群通知不带此字段。真实业务说明请保存在私有配置中。
+
 ## 采集器和边界
 
 `--burst-file` 和 `--burst-collector` 二选一。仅配合 `--review off` 和本地业务分级，不能同时指定其他外部采集器。通知预览只接受离线文件，离线文件禁止真实投递。首次验证真实采集器时省略通知参数。
