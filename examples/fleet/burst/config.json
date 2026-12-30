@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "source": "edge",
+  "service": "api",
+  "dependencies": [
+    "worker"
+  ],
+  "route_paths": [
+    "/orders",
+    "/items",
+    "/search"
+  ],
+  "code_locations": true
+}

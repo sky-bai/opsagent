@@ -41,15 +41,15 @@ func noticeRateStep(t *testing.T, path string, slot int, name string, prev, curr
 func TestFleetNoticeRateDailySharedBudget(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	start := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	for i := 0; i < 6; i++ {
+	for i := 0; i < 5; i++ {
 		status := "sent"
 		if i == 2 {
 			status = "failed"
 		}
 		noticeRateStep(t, path, i, fmt.Sprintf("svc%d", i), 25, 25, start.Add(time.Duration(i)*30*time.Minute), status)
 	}
-	// The sixth attempt is at 22:30 in Beijing. Both limits apply until 23:00.
-	noticeRateStep(t, path, 6, "other", 25, 25, start.Add(3*time.Hour-time.Second), "cooldown")
+	// The fifth attempt is at 22:00 in Beijing. Only urgent traffic may use the last slot.
+	noticeRateStep(t, path, 6, "other", 25, 25, start.Add(150*time.Minute-time.Second), "cooldown")
 	noticeRateStep(t, path, 7, "other", 25, 25, start.Add(3*time.Hour), "daily_limit")
 	noticeRateStep(t, path, 8, "other", 25, 25, start.Add(4*time.Hour-time.Second), "daily_limit")
 	noticeRateStep(t, path, 9, "other", 25, 25, start.Add(4*time.Hour), "sent")

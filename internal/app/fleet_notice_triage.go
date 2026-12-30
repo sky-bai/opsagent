@@ -181,8 +181,8 @@ func (r fleetReport) assessEvidence(raw []byte, s fleetFinding, t fleetTrend, ba
 			return r.assessResults(result)
 		}
 		return &noticeDecision{critical: p.Critical > 0, Service: s.Service, Reason: "partial", Summary: fmt.Sprintf(
-			"取消 %d 行，超时 %d 行，严重错误 %d 行，其他 %d 行。%d 行有跟踪编号，去重后 %d 个。业务结果未核实。",
-			p.Canceled, p.Timeouts, p.Critical, p.Errors-p.Canceled-p.Timeouts-p.Critical, p.Traced, p.Traces)}
+			"业务结果未核实。%d 行可追踪，涉及 %d 个不同编号。\n分类 · 取消 %d 行，超时 %d 行，严重错误 %d 行，其他 %d 行。",
+			p.Traced, p.Traces, p.Canceled, p.Timeouts, p.Critical, p.Errors-p.Canceled-p.Timeouts-p.Critical)}
 	}
 	e := noticeEvidence{noticeCounts: counts, Slow: -1, HTTP5xx: -1, P95: -1, HTTP2xx: -1, Nonzero: -1, Success: -1, BaseErrors: -1}
 	if decodePolicy(raw, &e) != nil || e.Schema != 1 || !e.matches(r, s, t) ||
@@ -194,10 +194,9 @@ func (r fleetReport) assessEvidence(raw []byte, s fleetFinding, t fleetTrend, ba
 		return nil
 	}
 	d := &noticeDecision{critical: e.Critical > 0, Service: s.Service, Reason: "keep"}
-	d.Summary = fmt.Sprintf("上下文取消 %d 行，关联 %d 个跟踪编号，HTTP 2xx %d 条。业务码非零 %d 条，未知 %d 条。", e.Canceled, e.Matched, e.HTTP2xx, e.Nonzero, e.Matched-e.Nonzero-e.Success)
+	d.Summary = fmt.Sprintf("已关联 %d 条结果，业务码非零 %d 条，未知 %d 条。\n线索 · 上下文取消 %d 行，HTTP 2xx 共 %d 条。", e.Matched, e.Nonzero, e.Matched-e.Nonzero-e.Success, e.Canceled, e.HTTP2xx)
 	if e.Nonzero > 0 {
 		d.Reason = "business_nonzero"
-		d.Summary += "请核对业务返回码与取消来源。"
 		return d
 	}
 	if t.Kind != "spike" || len(s.Windows) < 3 || e.Errors < 5 || e.Errors > 9 || int64(e.Errors)*1_000_000 > 30*int64(e.Lines) ||

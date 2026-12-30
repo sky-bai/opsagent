@@ -1,0 +1,13 @@
+{
+  "schema": 1, "minutes": 5, "start": "2026-01-01T00:00:00Z",
+  "services": [
+    {"source":"edge", "service":"api", "windows":[
+      {"lines":25000,"labeled":25000,"errors":3},
+      {"lines":25000,"labeled":25000,"errors":82}
+    ]},
+    {"source":"edge","service":"worker","windows":[
+      {"lines":6000,"labeled":6000,"errors":0},
+      {"lines":6000,"labeled":6000,"errors":8}
+    ]}
+  ]
+}

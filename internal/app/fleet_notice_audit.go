@@ -45,6 +45,7 @@ func writeNoticeAudit(dir string, end time.Time, minutes int, summary any) error
 }
 
 type noticeAuditSummary struct {
+	Escalated       int    `json:"escalated,omitempty"`
 	Status          string `json:"status"`
 	Opened          int    `json:"opened"`
 	Recovered       int    `json:"recovered"`
@@ -84,6 +85,7 @@ func (a noticeAuditSummary) save(dir string, r fleetReport) error {
 	default:
 		return errNoticeAudit
 	}
+	a.Escalated = n.Escalated
 	a.Opened, a.Recovered, a.Suppressed = n.Opened, n.Recovered, n.Suppressed
 	a.AdviceAvailable = r.noticeAdvice != nil || r.Proposal != nil && r.Proposal.Source == "model" && r.Proposal.Service != "" && r.Proposal.Fallback == ""
 	for _, s := range r.Services {

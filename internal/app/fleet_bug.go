@@ -80,6 +80,15 @@ func renderFleetBug(r fleetReport) string {
 						found = true
 					}
 				}
+				if !found && r.Burst != nil && r.Burst.Code != nil {
+					for _, site := range r.Burst.Code.Sites {
+						if site.Location.Service == service {
+							fmt.Fprintln(&b, "\n已取得日志记录位置。请求关联和源码匹配状态见短窗分析或 JSON 详情。")
+							found = true
+							break
+						}
+					}
+				}
 				if !found && !r.hasChangeCandidates(service) {
 					fmt.Fprintln(&b, "\n代码位置未定位。先补充构建记录、业务码和请求入口。")
 				}
