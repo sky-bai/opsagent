@@ -172,6 +172,8 @@ go run ./cmd/opsagent monitor --live --once --victorialogs --service orders-api 
 
 - **历史参考**　在 `--discovery-rca` 下同时配置 `--casebook` 和 `--casebook-env` 可启用本地检索。桌面面板在最新窗口和事件详情中单独展示 `case_recall` 的命中信号、编号、修订和只读核查。未启用、证据不足、无匹配和旧版未记录会分别提示。只有额外启用 `--ai-case-references` 才会给模型提供临时引用与历史信号。详见[模型边界](monitor-ai.md)。
 
+- **案例统计**　事件历史只统计筛选后各事件中列出的接口，每个接口在同一事件内计一次，不另计最近检查。假设两个接口命中案例，一个未命中，另一个证据不足，面板显示命中 2/3。若只有一个命中接口的有效引用被 AI 采用，即使它引用了多个案例，仍显示采用 1/2。证据不足、未启用、空间省略和未记录都单列。分母为零时显示「不可计算」。这些统计只描述检索与引用情况，不能衡量根因判断是否正确。
+
 在仓库根目录运行以下离线测试。测试使用虚构数据和模拟模型响应。
 
 ```sh
@@ -261,6 +263,8 @@ A `ready` window must have active alerts and a changed or pending alert set that
 Only one route is reviewed per eligible change. In standard review, an [eligible rejection](review-quality.md#english) can trigger one more call for that same route if budget remains. Both calls count toward `ai_budget`. Check `ai_repair` for the outcome. Use `--ai-budget 1` for one call per process.
 
 With `--casebook` and `--casebook-env`, the desktop evidence panel separates historical matches from current observations and gaps. Only approved counts, timing aggregates and fixed terms reach the model by default. The extra `--ai-case-references` opt-in adds historical signal names and temporary handles for matching routes only. The prompt asks the model to choose from supplied leads and cite evidence for its primary choice. Stable identifiers, templates, timestamps, user text and raw samples stay out. Validated `discovery.routes[].rca.review` includes `primary`, `alternative`, `evidence` and a locally mapped `next_check`. Conflicting request and window signals for the primary dependency require a `counter` reference. Alerts and notifications stay unchanged and `root_cause` remains `unknown`. Run `go test -count=1 -run '^TestDiscoveryAI' ./internal/app` offline with synthetic data and mock responses.
+
+The dashboard counts each listed route once per filtered incident, without adding the latest check. Hits are divided by completed searches (`matched` plus `no_match`). AI adoption counts hits with at least one valid citation supporting the primary choice, divided by all hits. Insufficient evidence, disabled retrieval, omitted data and missing results are shown separately. A zero denominator leaves the ratio undefined. These figures describe usage only.
 
 <a id="model-led-checks-source-builds-after-v0100"></a>
 

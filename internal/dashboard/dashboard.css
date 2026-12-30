@@ -258,6 +258,12 @@ h1, h3 { font-size: 18px; }
 .search { position: relative; grid-column: 1 / -1; }
 .search svg { position: absolute; left: 12px; top: 11px; color: var(--muted); }
 .search input { width: 100%; padding-left: 38px; }
+#casebook-summary { margin: 0 18px 14px; }
+#casebook-summary dl, .casebook-excluded { grid-template-columns: 55% 1fr; }
+#casebook-summary dl > div { padding: 7px 10px; background: var(--bg); }
+#casebook-summary dt, #casebook-summary small, .casebook-excluded { font-size: 13px; color: var(--muted); }
+.casebook-excluded { display: grid; margin-top: 7px; }
+.casebook-excluded span { padding-left: 10px; }
 #events { overflow: auto; position: relative; }
 #events h2 {
   color: var(--muted);
@@ -383,6 +389,7 @@ dd { font-size: 18px; font-weight: 600; }
   .stream .state { flex-shrink: 1; }
   .triage > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .filters { padding: 12px; }
+  #casebook-summary { margin-inline: 12px; }
   select { padding-inline: 6px; }
 }
 @media (max-height: 430px) {
