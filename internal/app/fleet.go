@@ -64,6 +64,7 @@ type fleetCoverage struct {
 }
 
 type fleetReport struct {
+	Burst         *burstReport         `json:"burst,omitempty"`
 	Collection    *terminalCollection  `json:"terminal_collection,omitempty"`
 	Carry         []terminalCarry      `json:"terminal_carry,omitempty"`
 	Incident      *fleetIncidentReview `json:"incident_review,omitempty"`
@@ -221,6 +222,15 @@ func (r fleetReport) text(out io.Writer) error {
 	if r.Inventory != nil {
 		r.Inventory.writeText(&b)
 	}
+	if v := r.Burst; v != nil {
+		fmt.Fprintf(&b, "短窗分析（北京时间）%s · %s %s\n", v.Service, v.Status, v.Summary)
+	}
+	if v := r.Burst; v != nil && v.DatabasePlan != nil {
+		fmt.Fprintf(&b, "证据范围 · %s\n验收 · %s\n", v.DatabasePlan.Coverage, v.DatabasePlan.Verify)
+	}
+	if r.Burst != nil {
+		b.WriteString(r.Burst.Code.text())
+	}
 	writeTerminalReports(&b, r.Terminals)
 	r.writeIncident(&b)
 	r.writeDiagnosis(&b)
@@ -287,6 +297,10 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	var noticeMode, noticePath, noticeEvidencePath, terminalPath string
 	var collectorPath, historyPath, incidentMode string
 	var noticeAdvicePath, auditDir string
+	var burstConfigPath, burstFile, burstCollector string
+	singleString(fs, &burstConfigPath, "burst-config", "短时延迟分析入口及同源依赖白名单")
+	singleString(fs, &burstFile, "burst-file", "短窗离线聚合响应，与实时采集器互斥")
+	singleString(fs, &burstCollector, "burst-collector", "可信 LogsQL 聚合采集器绝对路径，默认三次以内，启用接口及代码位置时最多六次只读查询")
 	singleString(fs, &auditDir, "audit-dir", "可选的逐窗投递审计，需 --notify dingtalk 和已有的专用私有目录")
 	singleString(fs, &noticeAdvicePath, "notice-advice", "同窗已审核模型候选文件，仅配合 --notify、--auto-review 和 --review off")
 	singleString(fs, &collectorPath, "terminal-collector", "按末窗错误自动补查，指定可信本机程序绝对路径")
@@ -428,6 +442,25 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	report := data.analyze()
+	if burstConfigPath != "" || burstFile != "" || burstCollector != "" {
+		if burstConfigPath == "" || (burstFile == "") == (burstCollector == "") || review != "off" || incidentMode != "" && incidentMode != "rules" {
+			return errBurst
+		}
+		// Preview is offline. Never allow an old replay to page a real group.
+		external := collectorPath != "" || inputs.collector != "" || inputs.followCollector != ""
+		if external || burstCollector != "" && (!validFleetCollector(burstCollector) || noticeMode == "preview") || burstFile != "" && noticeMode == "dingtalk" {
+			return errBurst
+		}
+		if noticeMode == "dingtalk" && time.Since(report.End) >= time.Duration(report.Minutes)*time.Minute {
+			return errBurst
+		}
+		if err := report.runBurst(ctx, burstConfigPath, burstFile, burstCollector); err != nil {
+			return err
+		}
+		if incidentMode == "" {
+			incidentMode = "rules"
+		}
+	}
 	var doc terminalDocument
 	var carry []terminalCarry
 	var collection *terminalCollection
@@ -458,6 +491,12 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 	if err := report.investigate(ctx, inputs, review, query); err != nil {
 		return err
 	}
+	if report.Burst != nil {
+		report.Burst.Code.resolve(ctx, inputs.repo, report.Versions)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+	}
 	if noticeEvidencePath != "" {
 		report.assessNotices(noticeEvidencePath)
 	}
@@ -474,6 +513,19 @@ func fleetCLI(ctx context.Context, args []string, out io.Writer) error {
 		}
 	}
 	report.Terminals = terminals
+	if b := report.Burst; b != nil && format == "markdown" {
+		summary := b.Summary
+		if summary == "" {
+			summary = map[string]string{"unavailable": "耗时统计不足，无法判断。", "no_burst": "未达到短时突发阈值。", "not_triggered": "未触发短窗补查。"}[b.Status]
+		}
+		if v := b.DatabasePlan; v != nil {
+			summary += "\n证据范围 · " + v.Coverage + "\n验收 · " + v.Verify
+		}
+		if b.Code != nil {
+			summary += "\n" + b.Code.text()
+		}
+		report.BugReport += "\n\n## 短窗分析（北京时间）\n\n" + b.Service + " · " + strings.ReplaceAll(summary, "\n", "  \n") + "\n"
+	}
 	if format == "markdown" && (len(terminals) > 0 || report.Incident != nil) {
 		var b strings.Builder
 		b.WriteString("\n\n## 业务结果与执行状态\n\n")

@@ -88,6 +88,19 @@ func (r fleetReport) reviewIncident(ctx context.Context, mode string, items []te
 		if g.Level == "info" {
 			continue
 		}
+		if g.Reason == "latency_burst" {
+			v.Focus = g.Service
+			v.Choice = &incidentOption{"downstream_latency", "compare_latency"}
+			v.Summary = "可能存在下游延迟，核对各层耗时和超时设置。"
+			if finding := r.Burst.databaseFinding(); finding != "" {
+				v.Choice = &incidentOption{"database_latency", "compare_request_traces"}
+				v.Summary = finding + "。尚不能确认其为接口延迟的根因。"
+			} else if name := r.Burst.databaseCandidate(); name != "" {
+				v.Choice = &incidentOption{"database_latency", "inspect_database_waits"}
+				v.Summary = name + " 同期有慢查询，未确认具体原因。"
+			}
+			return v
+		}
 		p := incidentPrompt{Signal: g.Reason, Options: optionsForIncident(g.Reason)}
 		for _, x := range items {
 			if x.Service == g.Service && (x.RPC != nil || x.Lifecycle != nil && x.Lifecycle.Attempts > 0) {

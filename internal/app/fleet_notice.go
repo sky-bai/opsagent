@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 )
 
 type fleetNotice struct {
+	urgent     bool              // local decision only, never supplied by a model
 	Escalated  int               `json:"escalated,omitempty"`
 	Checks     []*noticeDecision `json:"checks,omitempty"`
 	Suppressed int               `json:"suppressed,omitempty"`
@@ -26,6 +28,7 @@ type fleetNotice struct {
 }
 
 type fleetNoticeActive struct {
+	Urgent bool   `json:"urgent,omitempty"`
 	Source string `json:"source"`
 	Clean  int    `json:"clean"`
 }
@@ -141,8 +144,12 @@ func (r fleetReport) noticeGrade(name string) (string, bool) {
 		for _, rule := range incidentReasons {
 			if g.Level == rule.level && g.Reason == rule.reason {
 				label := map[string]string{"urgent": "紧急", "review": "待核查", "info": "信息"}[rule.level]
+				if rule.reason == "unverified_errors" {
+					// The same evidence gap applies to every unverified service.
+					return label, false
+				}
 				if label != "" {
-					return " · " + label + "\n" + rule.summary, rule.level == "urgent"
+					return label + "\n" + rule.summary, rule.level == "urgent"
 				}
 			}
 		}
@@ -158,7 +165,7 @@ func (r fleetReport) noticeHint(name string, checked bool) string {
 	if p == nil || p.Service != name {
 		return ""
 	}
-	label := "待验证"
+	label := "核查建议（待验证）"
 	if p.Source == "model" && p.Fallback == "" {
 		label = "模型建议（待验证）"
 	} else if checked || p.Source != "rules" {
@@ -166,10 +173,92 @@ func (r fleetReport) noticeHint(name string, checked bool) string {
 	}
 	for _, o := range proposalOptions(p.Signal) {
 		if p.Hypothesis == o.Hypothesis && p.Check == o.Check && p.Refute == o.Refute {
+			if p.Source == "rules" && p.Hypothesis == "repeated_logging" {
+				return "\n建议（待验证） · 按请求去重，确认错误是否来自重复打印。"
+			}
 			return "\n" + name + " " + label + " · " + o.note
 		}
 	}
 	return ""
+}
+
+// Only non-zero counts are useful on a phone. Include both dates when the
+// evaluated interval crosses midnight in the delivery budget's time zone.
+func noticeHeader(end time.Time, minutes, opened, escalated, recovered int) string {
+	to := end.UTC().Add(8 * time.Hour)
+	from := to.Add(-time.Duration(minutes) * time.Minute)
+	layout := "15:04"
+	if from.Day() != to.Day() {
+		layout = "2006-01-02 15:04"
+	}
+	var b strings.Builder
+	b.WriteString("OpsAgent")
+	for _, v := range []struct {
+		label string
+		count int
+	}{{"新告警", opened}, {"恶化", escalated}, {"恢复", recovered}} {
+		if v.count > 0 {
+			fmt.Fprintf(&b, " · %s %d", v.label, v.count)
+		}
+	}
+	fmt.Fprintf(&b, "\n北京时间 %s–%s", from.Format("2006-01-02 15:04"), to.Format(layout))
+	return b.String()
+}
+
+const unverifiedNotice = "\n影响 · 未确认失败请求数。\n建议 · 按请求去重，核对业务返回码和下游响应。"
+
+// Group only plain, unverified openings. A service with distinct evidence,
+// a local finding or a model hint keeps its own block.
+func (r fleetReport) opening(t fleetTrend, d *noticeDecision, burst string) (text string, urgent, shared bool) {
+	if burst != "" {
+		title := "请求耗时突增"
+		if v := r.Burst.Routes; v != nil {
+			switch v.Scope {
+			case "all_observed":
+				title = "活跃接口全部变慢"
+			case "multiple":
+				title = "多个接口变慢"
+			case "single":
+				title = "发现 1 个慢接口"
+			}
+		}
+		return "【紧急】告警 " + t.Service + " · " + title + "\n" + burst, true, false
+	}
+	grade, high := r.noticeGrade(t.Service)
+	label, advice, _ := strings.Cut(grade, "\n")
+	if label == "" {
+		label = "待核查"
+	}
+	signal := fmt.Sprintf("记录到 %d 行错误", t.Latest)
+	switch t.Kind {
+	case "spike":
+		signal = fmt.Sprintf("错误日志突增（上窗 %d 行，本窗 %d 行）", t.Previous.Errors, t.Latest)
+	case "sustained":
+		signal = fmt.Sprintf("错误占比连续 %d 窗偏高，本窗 %d 行错误", t.HighWindows, t.Latest)
+	}
+	line := fmt.Sprintf("【%s】告警 %s · %s", label, t.Service, signal)
+	hint := r.noticeHint(t.Service, d != nil)
+	if label == "待核查" && d == nil && advice == "" && hint == "" {
+		return line, false, true
+	}
+	switch {
+	case d != nil:
+		summary, _, _ := strings.Cut(d.Summary, "\n线索 · ")
+		line += "\n影响 · " + summary
+	case !high && label == "待核查":
+		line += "\n影响 · 未确认失败请求数。"
+	}
+	if hint != "" && !high {
+		// Keep one check per service instead of repeating generic advice.
+		return line + hint, high, false
+	}
+	switch {
+	case d != nil && d.Reason == "business_nonzero" && !high:
+		advice = "核对非零业务码的含义，检查取消来源。"
+	case advice == "":
+		advice = "按请求去重，核对业务返回码和下游响应。"
+	}
+	return line + "\n建议 · " + advice + hint, high, false
 }
 
 // Construct the outbound text from counters, approved aliases and local templates.
@@ -178,10 +267,12 @@ func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetN
 	result := fleetNotice{Status: "quiet"}
 	next := fleetNoticeState{Cases: prev.Cases, Schema: 1, End: r.End, Minutes: r.Minutes, Active: map[string]fleetNoticeActive{}, Last: prev.Last, Used: prev.Used}
 	for name, a := range prev.Active {
-		next.Active[name] = fleetNoticeActive{Source: a.Source}
+		next.Active[name] = fleetNoticeActive{Source: a.Source, Urgent: a.Urgent}
 	}
 	adjacent := r.End.Sub(prev.End) == time.Duration(r.Minutes)*time.Minute
-	var lines, urgent []string
+	type block struct{ name, text string }
+	var lines, urgent, bursts, shared []block
+	sharedAt := 0
 	for i, t := range analyzeFleetTrends(r) {
 		name := t.Service
 		source := r.Services[i].Source
@@ -189,34 +280,42 @@ func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetN
 		if active && a.Source != source {
 			return next, result, "", errFleetNoticeState
 		}
-		if !active {
-			if t.Latest < 20 && t.Kind != "spike" && t.Kind != "sustained" {
+		burst := r.burstNotice(name)
+		if !active || (burst != "" && !a.Urgent) {
+			if burst == "" && t.Latest < 20 && t.Kind != "spike" && t.Kind != "sustained" {
 				continue
 			}
 			d := r.checkFor(name)
-			if d != nil && d.Reason == "isolated_cancellations" {
+			if burst == "" && d != nil && d.Reason == "isolated_cancellations" {
 				result.Suppressed++
 				continue
 			}
-			next.Active[name] = fleetNoticeActive{Source: source}
-			result.Opened++
-			grade, high := r.noticeGrade(name)
-			line := fmt.Sprintf("告警 %s · %d 行错误 / %d 行日志", name, t.Latest, t.Current.Lines) + grade
-			if d != nil {
-				line += "\n" + d.Summary
-			}
-			// Keep the hint in the same bounded block as its opening. A
-			// truncated service must not leave behind an orphan suggestion.
-			line += r.noticeHint(name, d != nil)
-			if high {
-				urgent = append(urgent, line)
+			line, high, common := r.opening(t, d, burst)
+			next.Active[name] = fleetNoticeActive{Source: source, Urgent: high}
+			if active {
+				result.Escalated++
 			} else {
-				lines = append(lines, line)
+				result.Opened++
+			}
+			item := block{name, line}
+			switch {
+			case burst != "":
+				bursts = append(bursts, item)
+			case high:
+				urgent = append(urgent, item)
+			case common:
+				if len(shared) == 0 {
+					sharedAt = len(lines)
+				}
+
+				shared = append(shared, item)
+			default:
+				lines = append(lines, item)
 			}
 			continue
 		}
 		c := t.Current
-		if c == nil || c.Lines < 20 || c.Labeled != c.Lines || c.Errors != 0 || (t.Previous != nil && c.Lines <= t.Previous.Lines/5) {
+		if burst != "" || c == nil || c.Lines < 20 || c.Labeled != c.Lines || c.Errors != 0 || (t.Previous != nil && c.Lines <= t.Previous.Lines/5) {
 			continue
 		}
 		if !adjacent || t.Previous == nil || t.Previous.Errors > 0 || t.Previous.Lines < 20 || t.Previous.Labeled != t.Previous.Lines {
@@ -229,25 +328,74 @@ func (r fleetReport) noticePlan(prev fleetNoticeState) (fleetNoticeState, fleetN
 		}
 		delete(next.Active, name)
 		result.Recovered++
-		lines = append(lines, "恢复 "+name+" · 连续 3 窗未见错误行")
+		lines = append(lines, block{name, fmt.Sprintf("恢复 %s · 连续 %d 分钟未见错误日志", name, 3*r.Minutes)})
 	}
-	if len(next.Active) > 256 {
-		return next, result, "", errFleetNoticeState
+	sharedAdvice := unverifiedNotice
+	if len(bursts) > 0 {
+		sharedAdvice = ""
+		counts := map[string]int{}
+		for _, service := range r.Services {
+			counts[service.Service] = service.latestErrors()
+		}
+		for i := range shared {
+			shared[i].text = fmt.Sprintf("%s %d 行", shared[i].name, counts[shared[i].name])
+		}
 	}
-	lines = append(urgent, lines...)
+	urgent = append(bursts, urgent...)
+	result.urgent = len(urgent) > 0
+	// Preserve the first occurrence, so a model hint cannot promote a
+	// low-priority service ahead of earlier openings.
+	lines = append(urgent, slices.Insert(lines, sharedAt, shared...)...)
+	sharedAt += len(urgent)
+	sharedEnd := sharedAt + len(shared)
 	if len(lines) == 0 {
 		return next, result, "", nil
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "OpsAgent · 新告警 %d · 恢复 %d\n%s UTC · 最近 %d 分钟\n", result.Opened, result.Recovered, r.End.UTC().Format("2006-01-02 15:04"), r.Minutes)
+	b.WriteString(noticeHeader(r.End, r.Minutes, result.Opened, result.Escalated, result.Recovered))
 	for i, line := range lines {
-		if b.Len()+len(line) > 1500 {
-			fmt.Fprintf(&b, "另有 %d 项，详见本地报告。\n", len(lines)-i)
+		separator, reserve := "\n\n", 0
+		if i >= sharedAt && i < sharedEnd {
+			reserve = len(sharedAdvice)
+			if len(bursts) > 0 {
+				separator = "\n\n同期错误日志 · "
+				if i > sharedAt {
+					separator = "，"
+				}
+			} else if i > sharedAt {
+				separator = "\n"
+			}
+		}
+		if b.Len()+len(line.text)+len(separator)+reserve > 1500 {
+			// Keep the batch totals visible, but never treat a hidden opening,
+			// escalation or recovery as a confirmed delivery.
+			for _, hidden := range lines[i:] {
+				old, ok := prev.Active[hidden.name]
+				if !ok {
+					delete(next.Active, hidden.name)
+					continue
+				}
+				if _, pending := next.Active[hidden.name]; pending {
+					old.Clean = 0
+				} else {
+					old.Clean = 2
+				}
+				next.Active[hidden.name] = old
+			}
+			if i > sharedAt && i < sharedEnd {
+				b.WriteString(sharedAdvice)
+			}
+			fmt.Fprintf(&b, "\n\n另有 %d 项，详见本地报告。", len(lines)-i)
 			break
 		}
-		b.WriteString(line + "\n")
+		b.WriteString(separator + line.text)
+		if i == sharedEnd-1 && i >= sharedAt {
+			b.WriteString(sharedAdvice)
+		}
 	}
-	b.WriteString("请按请求核对业务结果，错误行数不代表失败请求数。")
+	if len(next.Active) > 256 {
+		return next, result, "", errFleetNoticeState
+	}
 	return next, result, b.String(), nil
 }
 
@@ -289,6 +437,8 @@ func (r fleetReport) deliverNoticeAt(ctx context.Context, path string, send func
 	prev.End = r.End
 	for name, a := range prev.Active {
 		if updated, ok := next.Active[name]; ok {
+			// An escalation only becomes confirmed after successful delivery.
+			updated.Urgent = a.Urgent
 			prev.Active[name] = updated
 		} else {
 			a.Clean = 2
@@ -300,14 +450,16 @@ func (r fleetReport) deliverNoticeAt(ctx context.Context, path string, send func
 
 // Preview uses the same gate against a disposable copy of state. Only the
 // live path below reserves against wall time and consumes failed attempts.
-func noticeLimit(prev *fleetNoticeState, now time.Time) string {
+func noticeLimit(prev *fleetNoticeState, now time.Time, urgent bool) string {
 	if !prev.Last.IsZero() && now.Sub(prev.Last) < fleetNoticeInterval {
 		return "cooldown"
 	}
 	if noticeDay(prev.Last) != noticeDay(now) {
 		prev.Used = 0
 	}
-	if prev.Used >= fleetNoticeDaily {
+	// The last attempt belongs to a locally verified urgent batch.
+	// Old state already at six remains exhausted, including for emergencies.
+	if prev.Used >= fleetNoticeDaily || (!urgent && prev.Used >= fleetNoticeDaily-1) {
 		return "daily_limit"
 	}
 	return ""
@@ -317,7 +469,7 @@ func commitNotice(ctx context.Context, path string, send func(context.Context, s
 	if text == "" {
 		return n, writeNoticeState(path, next)
 	}
-	if limit := noticeLimit(&prev, now); limit != "" {
+	if limit := noticeLimit(&prev, now, n.urgent); limit != "" {
 		n.Status = limit
 		return n, writeNoticeState(path, prev)
 	}

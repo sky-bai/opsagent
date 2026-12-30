@@ -205,7 +205,7 @@ func (r *fleetReport) investigate(ctx context.Context, in fleetInputs, mode stri
 	if err := r.runFleetChecks(ctx, in, checksMode, query); err != nil {
 		return err
 	}
-	if in.propose {
+	if in.propose && (r.Burst == nil || r.Burst.Peak == nil) {
 		r.Proposal, err = proposeFleet(ctx, *r, in, mode, query, time.Now().UTC())
 		if err != nil {
 			return err

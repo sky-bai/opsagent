@@ -15,6 +15,7 @@ import (
 var caseKeyPattern = regexp.MustCompile("^[0-9a-f]{32}$")
 
 type caseDecision struct {
+	urgent    bool
 	End       time.Time      `json:"end"`
 	Status    string         `json:"status"`
 	Opened    int            `json:"opened"`
@@ -36,10 +37,10 @@ func caseNoticeSummary(c investigationResult, minutes int, latest bool) string {
 	var b strings.Builder
 	v := c.Impact
 	if v.Requests > 0 {
-		fmt.Fprintf(&b, " · 事件样本去重后 %d 个请求，明确失败 %d，结果未知 %d，失败率%s", v.Requests, v.Failed, v.Unknown, pctInvestigation(v.FailureRate))
+		fmt.Fprintf(&b, "\n事件样本去重后 %d 个请求，明确失败 %d，结果未知 %d，失败率%s", v.Requests, v.Failed, v.Unknown, pctInvestigation(v.FailureRate))
 	}
 	if p := c.postmortem(minutes); p != nil {
-		fmt.Fprintf(&b, " · 观测跨度 %d 分钟（含恢复确认期）", p.ElapsedMinutes)
+		fmt.Fprintf(&b, "\n观测跨度 %d 分钟（含恢复确认期）", p.ElapsedMinutes)
 		if p.Gaps {
 			b.WriteString("，采集有缺口")
 		}
@@ -76,9 +77,9 @@ func (a caseAction) alertSummary() string {
 		return a.summary
 	}
 	if a.step.Failed != nil {
-		return fmt.Sprintf(" · 本窗已确认 %d 个失败请求，请核对入口与依赖", *a.step.Failed)
+		return fmt.Sprintf("\n本窗已确认 %d 个失败请求，请核对入口与依赖", *a.step.Failed)
 	}
-	return " · 请求影响未知，请先按入口请求去重核对"
+	return "\n请求影响未知，请先按入口请求去重核对"
 }
 
 // Keep a previously confirmed recovery eligible after a cooldown while
@@ -173,12 +174,12 @@ func casePlan(at time.Time, actions []caseAction, prev fleetNoticeState) (fleetN
 	if len(lines) == 0 {
 		return next, d
 	}
-	var body, b strings.Builder
+	var body strings.Builder
 	// State and counts must describe only the lines seen by recipients.
 	for i, line := range lines {
-		if body.Len()+len(line.text)+1 > 1350 {
+		if body.Len()+len(line.text)+2 > 1350 {
 			d.Reasons["truncated"] = len(lines) - i
-			fmt.Fprintf(&body, "另有 %d 项，请查看本地报告。\n", len(lines)-i)
+			fmt.Fprintf(&body, "\n\n另有 %d 项，请查看本地报告。", len(lines)-i)
 			break
 		}
 		switch line.kind {
@@ -192,12 +193,10 @@ func casePlan(at time.Time, actions []caseAction, prev fleetNoticeState) (fleetN
 			d.Escalated++
 			next.Cases[line.key] = line.value
 		}
-		body.WriteString(line.text + "\n")
+		body.WriteString("\n\n" + line.text)
 	}
-	fmt.Fprintf(&b, "OpsAgent · 新告警 %d · 恶化 %d · 恢复 %d\n%s UTC · 最近 %d 分钟\n", d.Opened, d.Escalated, d.Recovered, at.Format("2006-01-02 15:04"), prev.Minutes)
-	b.WriteString(body.String())
-	b.WriteString("请核对独立请求和上下游记录，错误行数不代表失败请求数。")
-	d.Preview = b.String()
+	d.Preview = noticeHeader(at, prev.Minutes, d.Opened, d.Escalated, d.Recovered) + body.String()
+	d.urgent = len(urgent) > 0
 	d.Status = "would_send"
 	return next, d
 }
@@ -212,7 +211,7 @@ func (r *investigationReport) replay(preview bool) {
 	for _, t := range times {
 		next, d := casePlan(t, r.windows[t], state)
 		if d.Status == "would_send" {
-			if limit := noticeLimit(&state, t); limit != "" {
+			if limit := noticeLimit(&state, t, d.urgent); limit != "" {
 				d.Status = limit
 			} else {
 				next.Last = t
@@ -252,7 +251,7 @@ func (r *investigationReport) deliver(ctx context.Context, o investigationOption
 		return errFleetNoticeState
 	}
 	prev.End = r.End
-	n := fleetNotice{Status: "quiet", Opened: d.Opened, Recovered: d.Recovered, Escalated: d.Escalated}
+	n := fleetNotice{urgent: d.urgent, Status: "quiet", Opened: d.Opened, Recovered: d.Recovered, Escalated: d.Escalated}
 	n, err = commitNotice(ctx, o.state, send, now, prev, next, n, d.Preview)
 	r.Delivery = &n
 	d.Status, d.Preview = n.Status, ""

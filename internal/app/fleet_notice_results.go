@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/sky-bai/opsagent/pkg/correlation"
 )
@@ -103,7 +104,22 @@ func (r fleetReport) assessResults(e noticeResultEvidence) *noticeDecision {
 	}
 	// These checks only add context. Even complete success cannot cross the
 	// separate suppression gate for a fully verified local cancellation.
-	summary := fmt.Sprintf("取消 %d 行，超时 %d 行，严重 %d 行。%s %s 关联 %d 组：成功 %d，失败 %d，取消 %d，未知 %d，传输失败 %d。未匹配 %d，多候选 %d，时间不符 %d，缺编号 %d 行。",
-		e.Canceled, e.Timeouts, e.Critical, scope, e.ResultService, e.Traces, v.Success, v.Failure, v.Cancelled, v.Unknown, v.TransportFailed, v.Missing, v.Ambiguous, v.TimeMismatch, v.Untraced)
+	var counts []string
+	for _, stat := range []struct {
+		name string
+		n    int
+	}{
+		{"失败", v.Failure}, {"传输失败", v.TransportFailed}, {"取消", v.Cancelled},
+		{"未知", v.Unknown}, {"成功", v.Success}, {"未匹配", v.Missing},
+		{"多候选", v.Ambiguous}, {"时间不符", v.TimeMismatch},
+	} {
+		if stat.n > 0 {
+			counts = append(counts, fmt.Sprintf("%s %d", stat.name, stat.n))
+		}
+	}
+	summary := fmt.Sprintf("%s %s 的 %d 组追踪记录中，%s。", scope, e.ResultService, e.Traces, strings.Join(counts, "，"))
+	if v.Untraced > 0 {
+		summary += fmt.Sprintf("另有 %d 行缺少跟踪编号。", v.Untraced)
+	}
 	return &noticeDecision{critical: e.Critical > 0, Service: e.Service, Reason: "correlated", Results: &v, Summary: summary}
 }

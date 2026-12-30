@@ -16,6 +16,7 @@ type incidentGrade struct {
 // Earlier entries have precedence within a service. The templates are fixed:
 // no collector output, evidence keys or external model text can enter them.
 var incidentReasons = []struct{ level, reason, summary string }{
+	{"urgent", "latency_burst", "短时间内请求集中变慢，优先检查依赖耗时。"},
 	{"urgent", "system_fault", "业务码匹配系统异常规则，优先核查异常分支和依赖状态。"},
 	{"urgent", "transport_failed", "已匹配的调用出现传输失败，优先核查上下游连接与超时。"},
 	{"urgent", "device_failed", "设备回执明确失败，核对指令执行结果及重试记录。"},
@@ -68,7 +69,7 @@ func (r fleetReport) gradeIncidents(items []terminalReport, carried []terminalCa
 	var out []incidentGrade
 	for _, s := range r.Services {
 		v := byService[s.Service]
-		reasons := map[string]bool{}
+		reasons := map[string]bool{"latency_burst": r.burstNotice(s.Service) != ""}
 		var current *fleetWindow
 		if n := len(s.Windows); n > 0 {
 			current = s.Windows[n-1]
