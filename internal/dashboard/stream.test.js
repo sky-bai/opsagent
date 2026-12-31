@@ -632,3 +632,46 @@ test("disabled, omitted, old, malformed and abstaining casebook reports are dist
     assert.doesNotMatch(panel.textContent, /KB-0003|ignored|undefined|NaN/);
   }
 });
+
+test("case IDs match whole local or cited references and the status of the same route", () => {
+  const ref = {id: "KB-0001", revision: 2, matched_signals: ["http"], next_check: "check the gateway"};
+  const route = (r, reference) => ({...r, rca: {review: {primary: "http"},
+    case_recall: {status: "matched", references: [reference]}}});
+  const local = route(discovered, ref);
+  const cited = route(anomaly, {...ref, id: "KB-00010", cited: true});
+  const record = {id: "event-a", service: "orders", status: "alert",
+    discovery: {...discovery, casebook_status: "enabled", routes: [cited, local]}};
+
+  assert.deepEqual(historyHints(record, "  kb-0001 "), ["GET /orders/:id · 正常"]);
+  assert.deepEqual(historyHints(record, "KB-00010"), ["POST /pay · 告警"]);
+  assert.equal(dashboard.matchesEvent(record, "kb-0001", "alert"), false);
+  assert.equal(dashboard.matchesEvent(record, "kb-00010", "alert"), true);
+  for (const term of ["kb-000", "kb-0001x", "kb-0002", "gateway"]) {
+    assert.equal(dashboard.matchesEvent(record, term, ""), false);
+  }
+
+  const both = {...record, discovery: {...discovery, routes: [local, route(anomaly, ref)]}};
+  assert.deepEqual(historyHints(both, "KB-0001"), ["GET /orders/:id · 正常"]);
+  assert.equal(getElementById("count").textContent, "1 / 1 条");
+  assert.equal(dashboard.discoveryHint(both.discovery, "kb-0001", "alert"), "POST /pay · 告警");
+});
+
+test("case searches only consider references that the evidence panel can display", () => {
+  const ref = {id: "KB-0001", revision: 1, matched_signals: ["http"], next_check: "check",
+    past_cause: "KB-0099", incident_id: "ref_secret"};
+  const recall = {status: "matched", references: [ref]};
+  function finds(casebook_status, case_recall, term = "kb-0001") {
+    const routes = [{...anomaly, rca: {case_recall}}];
+    return dashboard.matchesEvent({id: "event-b", service: "payments",
+      discovery: {...discovery, casebook_status, routes}}, term, "");
+  }
+  assert.equal(finds(undefined, recall), true);
+  assert.equal(finds(undefined, undefined), false);
+  assert.equal(finds("disabled", recall), false);
+  assert.equal(finds("omitted", recall), false);
+  assert.equal(finds("enabled", {...recall, status: "no_match"}), false);
+  assert.equal(finds("enabled", {...recall, references: [null, {...ref, revision: 0}]}), false);
+  assert.equal(finds("enabled", {...recall, references: [null, null, null, ref]}), false);
+  assert.equal(finds("enabled", recall, "kb-0099"), false);
+  assert.equal(finds("enabled", recall, "ref_secret"), false);
+});

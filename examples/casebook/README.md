@@ -70,6 +70,8 @@ go run ./cmd/opsagent monitor --live --once --service orders-api \
 
 `discovery.casebook_status` 用 `disabled` 表示未开启，用 `enabled` 表示已开启，`omitted` 表示空间不足。极限空间下状态本身也可能省略。旧报告没有这个字段时，面板会读取已有的接口检索结果，没有结果则显示未记录。通知不包含历史详情。
 
+在「事件历史」中输入完整案例编号（如 `KB-0001`），可查找当前已加载事件里的本地命中和 AI 引用。搜索忽略大小写和首尾空格，不会把 `KB-00010` 算作命中。选择接口状态后，同一接口必须同时满足编号和状态条件。列表提示显示匹配的接口，每个事件只显示一次。搜索不会查询案例正文或临时引用。
+
 ## 可选的模型引用
 
 仅配置 `--ai` 与本地案例库时，模型请求保持原样。只有同时提供 `--ai-case-references --ai --discovery-rca --casebook <file> --casebook-env <env>`，才会在原有白名单之外发送历史命中的固定信号和本次随机引用。开启前确认获准外发并了解[费用和限制](../../docs/monitor-ai.md)。无命中会跳过该接口，不消耗请求预算。该开关不允许对固定回放发起模型请求。
@@ -112,6 +114,8 @@ In an extracted v0.10.0 native archive, replace `go run ./cmd/opsagent` with `./
 Use a trusted, sanitized JSON file with `schema: 1`, up to 128 cases and a total size of 64 KiB. Keep one revision per ID. Only confirmed cases with matching service and environment, all required signals, and `reviewed_at <= window end < valid_until` qualify. Revoked cases never qualify. Rank by required signal count, review recency and ascending ID. Only the top three are returned. This is deterministic retrieval. No embedding or generation provider is required.
 
 Pass both flags with `--discovery-rca`. Use separate history when enabling, disabling or changing the casebook environment. Restart after replacing the file. Old journal entries retain their original citations. Scope labels are operator input, not authorization. Only the local search command displays past narrative. Monitor reports contain scoped IDs, revision numbers, matching signals and fixed read-only checks. A historical match does not establish causation or change alerts or notifications. Expand the evidence panel on the latest window or an event to see separate historical references. Disabled retrieval, insufficient evidence, no match, size omissions and legacy reports without results have distinct messages.
+
+In event history, enter a full case ID such as `KB-0001` to find local matches and AI citations in the loaded events. Case and surrounding spaces are ignored. `KB-00010` is a different ID. With a route status filter, the same route must match both conditions. Each event appears once with a matching route in its hint. Search excludes past narratives and temporary handles.
 
 Model inputs stay unchanged unless you also set `--ai-case-references` with `--ai`, `--discovery-rca` and both casebook flags. Get approval before sending matched signal names and per-decision handles. No match skips that route. Each handle belongs to one candidate and expires after the decision, including at most one budgeted correction. The model can omit the handle but must cite current evidence. Only validated references get `cited: true` locally. Stable IDs, narrative and checks stay local. Run the Go and Node commands above with synthetic data and mock responses. No API key is required.
 

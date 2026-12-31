@@ -425,6 +425,27 @@ function discoveryName(r) {
   return [r.method, r.template || r.id].filter(Boolean).join(" ");
 }
 
+const caseID = /^KB-[0-9]{4,10}$/;
+
+function caseReferences(recall) {
+  if (recall?.status !== "matched" || !Array.isArray(recall.references)) return [];
+  return recall.references.slice(0, 3).filter(ref =>
+    typeof ref?.id === "string" && caseID.test(ref.id) &&
+    Number.isSafeInteger(ref.revision) && ref.revision > 0 && ref.revision <= 999999 &&
+    Array.isArray(ref.matched_signals) && ref.matched_signals.length > 0 &&
+    ref.matched_signals.length <= Object.keys(reviewNames).length &&
+    ref.matched_signals.every(key => typeof key === "string" && Object.hasOwn(reviewNames, key)) &&
+    typeof ref.next_check === "string" && ref.next_check.trim());
+}
+
+function caseRoute(d, term, status) {
+  if (!term || !d || d.casebook_status === "disabled" || d.casebook_status === "omitted") return;
+  const id = term.trim().toUpperCase();
+  if (!caseID.test(id)) return;
+  return discoveredRoutes(d).find(r => (!status || r.status === status) &&
+    caseReferences(r.rca?.case_recall).some(ref => ref.id === id));
+}
+
 function discoveryMatch(r, term) {
   return discoveryName(r).toLowerCase().includes(term) || r.id.toLowerCase().includes(term);
 }
@@ -432,7 +453,8 @@ function discoveryMatch(r, term) {
 function discoveryHint(d, term, status) {
   const rows = discoveredRoutes(d);
   const pending = unresolvedIDs(d);
-  const match = term && rows.find(r => discoveryMatch(r, term) && (!status || r.status === status));
+  const match = caseRoute(d, term, status) ||
+    (term && rows.find(r => discoveryMatch(r, term) && (!status || r.status === status)));
   if (match) return discoveryName(match) + " · " + label(discoveryStatuses, match.status);
   const id = term && pending.find(id => id.toLowerCase().includes(term));
   if (id) return id + " · 先前告警待确认";
@@ -512,13 +534,7 @@ function casebookPanel(a, status) {
   if (recall?.status !== "matched" || !Array.isArray(recall.references)) {
     return note("此报告未记录案例检索结果。");
   }
-  const refs = recall.references.slice(0, 3).filter(ref =>
-    typeof ref?.id === "string" && /^KB-[0-9]{4,10}$/.test(ref.id) &&
-    Number.isSafeInteger(ref.revision) && ref.revision > 0 && ref.revision <= 999999 &&
-    Array.isArray(ref.matched_signals) && ref.matched_signals.length > 0 &&
-    ref.matched_signals.length <= Object.keys(reviewNames).length &&
-    ref.matched_signals.every(key => typeof key === "string" && Object.hasOwn(reviewNames, key)) &&
-    typeof ref.next_check === "string" && ref.next_check.trim());
+  const refs = caseReferences(recall);
   if (!refs.length) return note("历史引用不完整，无法展示。");
   note("命中信号相似，仍需用当前请求验证，不能据此确认根因。");
   for (const ref of refs) {
@@ -962,6 +978,7 @@ function showDetail(record) {
 }
 
 function matchesEvent(row, term, status) {
+  if (caseRoute(row.discovery, term, status)) return true;
   const general = [row.service, row.id].some(text => text.toLowerCase().includes(term));
   if (general && (!status || row.status === status)) return true;
   if (discoveredRoutes(row.discovery).some(r => (!status || r.status === status ||
@@ -1055,7 +1072,7 @@ async function load(background = false) {
     }
     if (selectedID === historyRows[0]?.id) selectedID = undefined;
     historyRows = data.incidents;
-    const searchHint = historyRows.some(row => row.discovery) ? "搜索服务、接口或 ID" :
+    const searchHint = historyRows.some(row => row.discovery) ? "搜索服务、接口、事件或案例 ID" :
       historyRows.some(row => routesOf(row).length) ? "搜索服务、接口别名或事件 ID" : "搜索服务或事件 ID";
     query.placeholder = searchHint;
     query.setAttribute("aria-label", searchHint);
